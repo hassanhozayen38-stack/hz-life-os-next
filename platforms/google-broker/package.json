@@ -1,0 +1,9 @@
+{
+  "name": "hz-life-os-google-broker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node server.mjs" },
+  "engines": { "node": ">=22" },
+  "dependencies": { "@google-cloud/firestore": "^8.0.0" }
+}

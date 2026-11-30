@@ -1,0 +1,249 @@
+const { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, protocol, safeStorage, shell, Tray } = require('electron');
+const { createHash, randomUUID } = require('node:crypto');
+const fs = require('node:fs/promises');
+const { resolve, join, dirname, basename, sep } = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+const appId = 'io.github.hassanhozayen38_stack.HZLifeOS';
+const origin = 'hzlife://app';
+const webRoot = join(__dirname, 'web');
+const icon = join(__dirname, 'hz-logo.png');
+const alarms = new Map();
+let active = 'local';
+let win;
+let tray;
+let keepInTray = true;
+let quitting = false;
+let serial = Promise.resolve();
+let deepLink;
+const appNames = new Set(['home', 'tasks', 'calendar', 'para', 'habits', 'focus', 'library', 'knowledge', 'finances', 'relationships', 'journal', 'settings']);
+
+protocol.registerSchemesAsPrivileged([{
+  scheme: 'hzlife', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
+}]);
+app.setDesktopName(appId + '.desktop');
+
+function rootFor(scope) {
+  if (typeof scope !== 'string' || scope.length > 254) throw new Error('معرّف مساحة غير صالح');
+  return join(app.getPath('userData'), 'Vault', createHash('sha256').update(scope).digest('hex'));
+}
+
+function absolute(root, file) {
+  if (typeof file !== 'string' || file.length > 240 || /[\\\u0000-\u001f]/.test(file) ||
+      file.split('/').some(part => !part || part.startsWith('.'))) throw new Error('مسار غير صالح');
+  const path = resolve(root, file);
+  if (!path.startsWith(root + sep)) throw new Error('مسار غير صالح');
+  return path;
+}
+
+async function checkedPath(root, path) {
+  const full = absolute(root, path);
+  let directory = dirname(full);
+  while (directory.startsWith(root)) {
+    const stat = await fs.lstat(directory).catch(error => { if (error.code !== 'ENOENT') throw error; });
+    if (stat?.isSymbolicLink()) throw new Error('الروابط الرمزية غير مدعومة داخل ملفات Markdown');
+    if (directory === root) break;
+    directory = dirname(directory);
+  }
+  const stat = await fs.lstat(full).catch(error => { if (error.code !== 'ENOENT') throw error; });
+  if (stat?.isSymbolicLink()) throw new Error('الروابط الرمزية غير مدعومة داخل ملفات Markdown');
+  return full;
+}
+
+const isAttachment = path => /^Attachments\/crop-[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}\.jpg$/.test(path);
+
+async function listVault(root, prefix = '') {
+  const directory = prefix ? absolute(root, prefix.slice(0, -1)) : root;
+  await fs.mkdir(directory, { recursive: true, mode: 0o700 });
+  const entries = await fs.readdir(directory, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    const path = prefix + entry.name;
+    if (entry.name.startsWith('.') || entry.isSymbolicLink()) continue;
+    if (entry.isDirectory()) files.push(...await listVault(root, path + '/'));
+    else if (entry.isFile() && (entry.name.endsWith('.md') || isAttachment(path))) files.push({ path, text: await fs.readFile(absolute(root, path), isAttachment(path) ? 'base64' : 'utf8') });
+  }
+  return files;
+}
+
+async function atomicWrite(path, contents) {
+  const temporary = join(dirname(path), '.hz-' + randomUUID());
+  await fs.mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  try {
+    await fs.writeFile(temporary, contents, { mode: 0o600, flag: 'wx' });
+    await fs.rename(temporary, path);
+  } finally {
+    await fs.rm(temporary, { force: true });
+  }
+}
+
+async function writeVault(root, changes) {
+  const current = new Map((await listVault(root)).map(file => [file.path, file.text]));
+  for (const { before, after } of changes) {
+    if ((before && current.get(before.path) !== before.text) ||
+        (after && after.path !== before?.path && current.has(after.path))) {
+      throw new Error('تغيّر الملف محليًا. ستُعاد القراءة.');
+    }
+  }
+  for (const { before, after } of changes) {
+    if (after) await atomicWrite(await checkedPath(root, after.path), isAttachment(after.path) ? Buffer.from(after.text, 'base64') : after.text);
+    if (before && before.path !== after?.path) await fs.unlink(await checkedPath(root, before.path));
+  }
+}
+
+function showWindow() {
+  if (!win) createWindow();
+  win.show();
+  win.focus();
+}
+
+function openItem(appName, item) {
+  if (!appNames.has(appName)) return;
+  deepLink = { appName, item };
+  showWindow();
+  win.webContents.send('hz.open-item', appName, item);
+}
+
+function schedule(item) {
+  const remaining = item.at - Date.now();
+  if (remaining < -60_000) return {};
+  const timer = setTimeout(() => {
+    if (item.at > Date.now() + 1000) {
+      alarms.set(item.id, { item, ...schedule(item) });
+      return;
+    }
+    if (!Notification.isSupported()) return;
+    const notification = new Notification({ title: item.title, body: 'HZ Life OS', icon });
+    notification.on('click', () => openItem(item.app, item.item));
+    notification.show();
+    alarms.set(item.id, { item, notification });
+  }, Math.min(2_147_000_000, Math.max(0, remaining)));
+  return { timer };
+}
+
+function applyReminders(scope, reminders) {
+  const next = new Map(reminders.map(reminder => [reminder.id, reminder]));
+  for (const [id, alarm] of alarms) {
+    const fresh = next.get(id);
+    if (scope !== active || !fresh || fresh.at !== alarm.item.at) {
+      clearTimeout(alarm.timer);
+      alarm.notification?.close();
+      alarms.delete(id);
+    }
+  }
+  active = scope;
+  for (const reminder of reminders) if (!alarms.has(reminder.id)) alarms.set(reminder.id, { item: reminder, ...schedule(reminder) });
+}
+
+function makeTray() {
+  try {
+    tray = new Tray(icon);
+    tray.setToolTip('HZ Life OS');
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: 'فتح HZ Life OS', click: showWindow },
+      { type: 'separator' },
+      { label: 'خروج', click: () => app.quit() },
+    ]));
+    tray.on('click', showWindow);
+  } catch { keepInTray = false; }
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1440, height: 920, minWidth: 390, minHeight: 580, title: 'HZ Life OS', icon,
+    autoHideMenuBar: true, backgroundColor: '#090e1a',
+    webPreferences: { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
+  });
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith(origin + '/')) {
+      event.preventDefault();
+      if (url.startsWith('https://')) void shell.openExternal(url);
+    }
+  });
+  win.on('close', event => {
+    if (!quitting && keepInTray && tray) {
+      event.preventDefault();
+      win.hide();
+    }
+  });
+  win.on('closed', () => { win = undefined; });
+  void win.loadURL(origin + '/');
+}
+
+async function handle(operation, payload) {
+  const accountFile = join(app.getPath('userData'), 'google-session');
+  switch (operation) {
+    case 'vault.list': return listVault(rootFor(payload.scope));
+    case 'vault.write': return writeVault(rootFor(payload.scope), payload.changes);
+    case 'vault.open': {
+      const folder = rootFor(payload.scope);
+      await fs.mkdir(folder, { recursive: true, mode: 0o700 });
+      const error = await shell.openPath(folder);
+      if (error) throw new Error(error);
+      return;
+    }
+    case 'google.session.get':
+      try {
+        return JSON.parse(safeStorage.decryptString(await fs.readFile(accountFile)));
+      } catch (error) {
+        if (error.code === 'ENOENT') return null;
+        throw new Error('تعذر قراءة جلسة Google من مخزن النظام');
+      }
+    case 'google.session.set':
+      if (!safeStorage.isEncryptionAvailable() || safeStorage.getSelectedStorageBackend() === 'basic_text') {
+        throw new Error('فعّل KWallet أو خدمة الأسرار لحفظ جلسة Google على لينكس');
+      }
+      return atomicWrite(accountFile, safeStorage.encryptString(JSON.stringify(payload)));
+    case 'browser.open': {
+      const url = new URL(payload.url);
+      if (url.origin !== 'https://accounts.google.com') throw new Error('رابط Google غير صالح');
+      return shell.openExternal(url.href);
+    }
+    case 'system.clear': return applyReminders('local', []);
+    case 'system.update':
+      keepInTray = Boolean(payload.tray);
+      applyReminders(payload.scope, payload.reminders);
+      if (deepLink) {
+        win?.webContents.send('hz.open-item', deepLink.appName, deepLink.item);
+        deepLink = undefined;
+      }
+      return;
+    case 'export.text': {
+      const result = await dialog.showSaveDialog(win, { defaultPath: basename(payload.name) });
+      if (!result.canceled && result.filePath) await atomicWrite(result.filePath, payload.type === 'image/jpeg' ? Buffer.from(payload.text, 'base64') : payload.text);
+      return;
+    }
+    default: throw new Error('إجراء نظام غير مدعوم');
+  }
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', showWindow);
+  app.on('before-quit', () => { quitting = true; });
+  app.on('window-all-closed', () => app.quit());
+  app.whenReady().then(() => {
+    protocol.handle('hzlife', async request => {
+      const url = new URL(request.url);
+      if (url.hostname !== 'app') return new Response('Not found', { status: 404 });
+      try {
+        const path = absolute(webRoot, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).slice(1));
+        return net.fetch(pathToFileURL(path).href);
+      } catch { return new Response('Not found', { status: 404 }); }
+    });
+    ipcMain.handle('hz.native', (event, operation, payload) => {
+      if (!event.senderFrame || event.senderFrame.parent || !event.senderFrame.url.startsWith(origin + '/')) {
+        throw new Error('رفض طلب خارج واجهة التطبيق');
+      }
+      const next = serial.then(() => handle(operation, payload));
+      serial = next.catch(() => {});
+      return next;
+    });
+    makeTray();
+    createWindow();
+  });
+}

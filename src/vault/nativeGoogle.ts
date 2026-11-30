@@ -1,0 +1,187 @@
+import { decodeBase64, encodeBase64, isAttachmentPath, decodeRecord, indexFiles, sameFile, type VaultFile } from './markdown';
+import { nativeRequest } from './platform';
+import type { GoogleAccount } from './google';
+import type { VaultTarget } from './vault';
+
+interface NativeSession {
+  account: GoogleAccount;
+  refreshToken: string;
+}
+
+const broker = (import.meta.env.VITE_GOOGLE_BROKER_URL as string | undefined)?.replace(/\/$/, '');
+export const nativeGoogleConfigured = Boolean(broker);
+let access: { account: string; token: string; expires: number } | undefined;
+
+async function brokerRequest<T>(path: string, data: unknown): Promise<T> {
+  if (!broker || !broker.startsWith('https://')) throw new Error('خدمة تفويض Google غير مهيأة في هذا الإصدار');
+  const response = await fetch(broker + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'تعذر تفويض Google');
+  return result as T;
+}
+
+const readSession = () => nativeRequest<NativeSession | null>('google.session.get');
+
+export async function nativeGoogleAccount() {
+  return (await readSession())?.account;
+}
+
+export async function connectNativeGoogle(): Promise<GoogleAccount | undefined> {
+  const { authorizationUrl, ticket, secret } = await brokerRequest<{
+    authorizationUrl: string; ticket: string; secret: string;
+  }>('/oauth/start', {});
+  await nativeRequest('browser.open', { url: authorizationUrl });
+  const expires = Date.now() + 5 * 60_000;
+  while (Date.now() < expires) {
+    const result = await brokerRequest<{
+      status: 'pending' | 'cancelled' | 'authorized';
+      session?: NativeSession;
+      accessToken?: string;
+      expiresIn?: number;
+    }>('/oauth/poll', { ticket, secret });
+    if (result.status === 'cancelled') return;
+    if (result.status === 'authorized' && result.session?.refreshToken) {
+      await nativeRequest('google.session.set', result.session);
+      access = result.accessToken ? { account: result.session.account.id, token: result.accessToken, expires: Date.now() + (result.expiresIn ?? 300) * 1000 } : undefined;
+      return result.session.account;
+    }
+    await new Promise(resolve => window.setTimeout(resolve, 2500));
+  }
+  return undefined;
+}
+
+async function tokenFor(account: string) {
+  if (access?.account === account && access.expires > Date.now() + 90_000) return access.token;
+  const saved = await readSession();
+  if (!saved || saved.account.id !== account) throw new Error('تغيّر الحساب النشط. أعد فتح المساحة.');
+  const refreshed = await brokerRequest<{ accessToken: string; expiresIn: number }>('/oauth/refresh', { refreshToken: saved.refreshToken });
+  access = { account, token: refreshed.accessToken, expires: Date.now() + refreshed.expiresIn * 1000 };
+  return access.token;
+}
+
+async function driveRequest(account: string, path: string, query?: Record<string, string>, options?: RequestInit) {
+  const url = new URL('https://www.googleapis.com' + path);
+  for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value);
+  const token = await tokenFor(account);
+  const headers = new Headers(options?.headers);
+  headers.set('Authorization', 'Bearer ' + token);
+  const response = await fetch(url, { ...options, headers });
+  if (response.status === 412) throw new Error('تغيّر ملف Drive أثناء المزامنة. ستُعاد المحاولة.');
+  if (!response.ok) throw new Error('تعذر تنفيذ طلب Google (' + response.status + ')');
+  return response;
+}
+
+async function pages<T>(account: string, path: string, query: Record<string, string>, field: string) {
+  let pageToken: string | undefined;
+  const all: T[] = [];
+  do {
+    const response = await driveRequest(account, path, { ...query, ...(pageToken ? { pageToken } : {}) });
+    const result = await response.json();
+    all.push(...(result[field] ?? []));
+    pageToken = result.nextPageToken;
+  } while (pageToken);
+  return all;
+}
+
+const folderRole = 'hz-life-os-markdown-v1';
+const folderMime = 'application/vnd.google-apps.folder';
+const filePath = '/drive/v3/files';
+
+async function folder(account: string) {
+  const matches = await pages<{ id: string }>(account, filePath, {
+    q: `trashed = false and mimeType = '${folderMime}' and appProperties has { key='hzRole' and value='${folderRole}' }`,
+    fields: 'files(id),nextPageToken', orderBy: 'createdTime',
+  }, 'files');
+  if (matches.length > 1) throw new Error('يوجد أكثر من مجلد HZ Life OS في Drive. يلزم تسوية المجلدات.');
+  if (matches.length) return matches[0].id;
+  const response = await driveRequest(account, filePath, { fields: 'id' }, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'HZ Life OS', mimeType: folderMime, appProperties: { hzRole: folderRole } }),
+  });
+  return (await response.json()).id as string;
+}
+
+async function getFiles(account: string, root: string) {
+  const metadata = await pages<{ id: string; name: string; appProperties?: { hzDirectory?: string } }>(account, filePath, {
+    q: `'${root}' in parents and trashed = false`, fields: 'files(id,name,appProperties),nextPageToken', pageSize: '1000',
+  }, 'files');
+  const files: Array<{ file: VaultFile; id: string; etag?: string }> = [];
+  for (const item of metadata) {
+    const directory = item.appProperties?.hzDirectory;
+    const path = directory ? directory + '/' + item.name : item.name;
+    const image = isAttachmentPath(path);
+    if (!image && !path.endsWith('.md')) continue;
+    const response = await driveRequest(account, filePath + '/' + item.id, { alt: 'media' });
+    files.push({
+      id: item.id,
+      etag: response.headers.get('etag') ?? undefined,
+      file: { path, text: image ? encodeBase64(await response.arrayBuffer()) : await response.text() },
+    });
+  }
+  return files;
+}
+
+export async function nativeGoogleRpc(operation: string, account: string, payload: unknown): Promise<unknown> {
+  if (operation === 'drive.list') return (await getFiles(account, await folder(account))).map(result => result.file);
+  if (operation === 'drive.write') {
+    const root = await folder(account);
+    const current = new Map((await getFiles(account, root)).map(item => [decodeRecord(item.file).key, item]));
+    const changes = payload as Parameters<VaultTarget['write']>[0];
+    indexFiles(changes.flatMap(change => change.after ? [change.after] : []));
+    for (const change of changes) {
+      if (!sameFile(current.get(change.key)?.file, change.before)) throw new Error('تغيّر ملف Drive أثناء المزامنة. ستُعاد المحاولة.');
+    }
+    for (const { key, after } of changes) {
+      const existing = current.get(key);
+      const headers = new Headers();
+      if (existing?.etag) headers.set('If-Match', existing.etag);
+      if (!after) {
+        headers.set('Content-Type', 'application/json');
+        await driveRequest(account, filePath + '/' + existing!.id, {}, { method: 'PATCH', headers, body: '{"trashed":true}' });
+        continue;
+      }
+      const parts = after.path.split('/');
+      const name = parts.pop()!;
+      const image = isAttachmentPath(after.path);
+      const mimeType = image ? 'image/jpeg' : 'text/markdown';
+      const meta = { name, mimeType, appProperties: { hzDirectory: parts.join('/') || null }, ...(existing ? {} : { parents: [root] }) };
+      const boundary = 'hz_' + crypto.randomUUID();
+      headers.set('Content-Type', 'multipart/related; boundary=' + boundary);
+      const prefix = '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'
+        + JSON.stringify(meta) + '\r\n--' + boundary + '\r\nContent-Type: ' + mimeType + '\r\n\r\n';
+      const body = new Blob([prefix, image ? decodeBase64(after.text) : after.text, '\r\n--' + boundary + '--']);
+      await driveRequest(account, '/upload' + filePath + (existing ? '/' + existing.id : ''), { uploadType: 'multipart' },
+        { method: existing ? 'PATCH' : 'POST', headers, body });
+    }
+    return true;
+  }
+  if (operation === 'calendar.list') {
+    const { start, end } = payload as { start: string; end: string };
+    return pages(account, '/calendar/v3/calendars/primary/events', {
+      timeMin: start, timeMax: end, singleEvents: 'true', maxResults: '250',
+      fields: 'nextPageToken,items(id,summary,start,end,location,status)',
+    }, 'items');
+  }
+  if (operation === 'drive.pdf') {
+    const response = await driveRequest(account, filePath + '/' + encodeURIComponent(String(payload)), {
+      fields: 'mimeType,size,capabilities(canDownload)',
+    });
+    const metadata = await response.json();
+    if (metadata.mimeType !== 'application/pdf' || !metadata.capabilities?.canDownload || !Number(metadata.size)) {
+      throw new Error('لا يمكن قراءة ملف PDF بهذا الحساب');
+    }
+    return { token: await tokenFor(account), size: Number(metadata.size) };
+  }
+  if (operation === 'drive.picker') {
+    const config = await brokerRequest<{ projectNumber: string; developerKey: string }>('/picker', {});
+    return { token: await tokenFor(account), ...config };
+  }
+  if (operation === 'covers.search' || operation === 'covers.select') {
+    return brokerRequest(operation === 'covers.search' ? '/covers/search' : '/covers/select', {
+      value: payload, accessToken: await tokenFor(account),
+    });
+  }
+  throw new Error('إجراء Google غير مدعوم');
+}

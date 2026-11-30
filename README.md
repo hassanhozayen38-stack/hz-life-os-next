@@ -26,4 +26,3 @@ npm run build:gas
 - [نتائج الاختبار والفجوات المتبقية](docs/acceptance.md)
 - [ملفات Markdown والمزامنة والاستعادة](docs/markdown.md)
 - [دليل البناء والتوقيع والنشر](docs/deployment.md)
-- [مسودة سياسة الخصوصية](docs/privacy.md)

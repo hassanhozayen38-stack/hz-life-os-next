@@ -1,0 +1,688 @@
+import { encodeBase64, isAttachmentPath, jpegPrefix } from '../vault/markdown';
+import { ACCENTS, resolveAccent, type Accent } from '../data/accents';
+import React, { useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Cloud,
+  FileCode2,
+  FolderSync,
+  HardDrive,
+  Laptop,
+  RefreshCw,
+  RotateCcw,
+  Shield,
+  Smartphone,
+  Trash2,
+  WifiOff,
+  X,
+} from 'lucide-react';
+import { useLifeOS } from '../store/LifeOSContext';
+import { TODAY_ISO } from '../utils/lifeOsLogic';
+
+import { decodeRecord, encodeRecord, indexFiles, type VaultFile } from '../vault/markdown';
+import { nativeRequest, platform } from '../vault/platform';
+import { downloadText } from '../vault/download';
+
+export function SyncSettingsApp() {
+  const {
+    sync,
+    account,
+    connectAccount,
+    syncNow,
+    vault,
+    attachFolder,
+    reloadFolder,
+    settings,
+    updateSettings,
+    uiState,
+    setUiState,
+    tasks,
+    restoreTask,
+    notes,
+    restoreNote,
+    habits,
+    restoreHabit,
+    books,
+    flashcards,
+    pushToast,
+  } = useLifeOS();
+
+  const [tab, setTab] = useState<'sync' | 'vault' | 'preferences' | 'widgets' | 'trash'>('sync');
+
+  const [selectedPath, setSelectedPath] = useState('');
+  const [editor, setEditor] = useState('');
+  const [editorBaseline, setEditorBaseline] = useState('');
+  const [importPreview, setImportPreview] = useState<VaultFile[]>([]);
+  const [busy, setBusy] = useState(false);
+  const snapshot = React.useSyncExternalStore(vault.subscribe, vault.getSnapshot);
+  const selectedFile = snapshot.files.find(file => file.path === selectedPath);
+  const totalTrash = tasks.filter(task => task.deletedAt).length + notes.filter(note => note.deletedAt).length +
+    habits.filter(habit => habit.deletedAt).length + snapshot.trash.length;
+  const deletedTasks = tasks.filter(task => task.deletedAt);
+  const deletedNotes = notes.filter(note => note.deletedAt);
+  const deletedHabits = habits.filter(habit => habit.deletedAt);
+
+  async function act(action: () => void | Promise<void>, success?: string) {
+    try {
+      await action();
+      if (success) pushToast({ message: success, tone: 'success' });
+    } catch (error) {
+      if ((error as Error).name !== 'AbortError') pushToast({ message: (error as Error).message, tone: 'error' });
+    }
+  }
+
+  const selectFile = (file: VaultFile) => { setSelectedPath(file.path); setEditor(file.text); setEditorBaseline(file.text); };
+  const resolveConflict = (choice: 'local' | 'external') => {
+    const conflict = snapshot.conflicts[0];
+    if (!conflict) return;
+    void act(() => { vault.resolve(conflict.key, choice); void syncNow(); }, 'تم حفظ النسخة المختارة');
+  };
+  const handleConnect = () => {
+    setBusy(true);
+    void act(connectAccount).finally(() => setBusy(false));
+  };
+  const importFiles = async (files: FileList) => {
+    const imported: VaultFile[] = [];
+    for (const file of [...files]) {
+      const path = 'Attachments/' + file.name;
+      if (file.name.endsWith('.jpg') && isAttachmentPath(path)) {
+        imported.push({ path, text: encodeBase64(await file.arrayBuffer()) });
+        continue;
+      }
+      if (!file.name.endsWith('.json') && !file.name.endsWith('.md')) continue;
+      const text = await file.text();
+      if (file.name.endsWith('.json')) {
+        const data = JSON.parse(text);
+        if (data.format !== 'hz-markdown-backup-v1' || !Array.isArray(data.files)) throw new Error('ملف النسخة الاحتياطية غير صالح');
+        imported.push(...data.files);
+        continue;
+      }
+      if (!file.name.toLowerCase().endsWith('.md')) continue;
+      const entry = { path: file.webkitRelativePath || file.name, text };
+      if (/^hz_schema: /m.test(text)) {
+        decodeRecord(entry);
+        imported.push(entry);
+      } else {
+        const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(entry.path));
+        const id = 'obs-' + Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('').slice(0, 32);
+        imported.push(encodeRecord('notes', {
+          id, title: file.name.replace(/\.md$/i, ''), category: 'Obsidian', tags: [], attachments: [],
+          revisions: [], pinned: false, favorite: false, updatedAt: TODAY_ISO, source: entry.path, content: text,
+        }));
+      }
+    }
+    indexFiles(imported);
+    if (!imported.length) throw new Error('اختر ملف Markdown أو نسخة احتياطية');
+    setImportPreview(imported);
+  };
+  const backup = () => downloadText('HZ-Life-OS-' + TODAY_ISO + '.json',
+    JSON.stringify({ format: 'hz-markdown-backup-v1', files: snapshot.files }, null, 2), 'application/json');
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">المزامنة والإعدادات</h1>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          Google Drive للمزامنة · ملفات Markdown القابلة للتعديل مثل Obsidian · المظهر والخصوصية · نماذج Android Widgets
+        </p>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 w-fit">
+        {([
+          ['sync', 'مزامنة Google والأجهزة'],
+          ['vault', 'ملفات Markdown وObsidian'],
+          ['preferences', 'المظهر والخصوصية والحالات'],
+          ['widgets', 'نماذج Android Widgets'],
+          ['trash', `السلة والاستعادة (${totalTrash})`],
+        ] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setTab(id)}
+            className={`px-3.5 py-2 rounded-lg text-xs font-semibold ${
+              tab === id ? 'bg-sky-600 text-white' : 'text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* TAB 1: Google Link Flow, Status, Offline/Errors/Conflicts & Devices */}
+      {tab === 'sync' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <section className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-sky-500/15 text-sky-500 flex items-center justify-center">
+                  <Cloud className="w-6 h-6" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold">
+                    {sync.connected ? `مرتبط بـ ${sync.email}` : 'ربط مساحة العمل بحساب Google'}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    المساحة: {sync.workspaceName} · الوجهة: {sync.driveFolder}
+                  </p>
+                </div>
+              </div>
+
+              {!sync.connected ? (
+                <button
+                  type="button"
+                  onClick={handleConnect} disabled={busy}
+                  className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold shrink-0"
+                >
+                  ربط حساب Google
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void syncNow()}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>مزامنة الآن</span>
+                </button>
+              )}
+            </div>
+
+            {/* Live Sync Status Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/80 dark:border-slate-800">
+                <div className="text-slate-500">آخر نجاح</div>
+                <div className="font-semibold mt-1">{sync.lastSyncAt}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/80 dark:border-slate-800">
+                <div className="text-slate-500">تعديلات معلّقة</div>
+                <div className="font-mono-num font-bold text-base mt-0.5">{sync.pendingCount}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/80 dark:border-slate-800">
+                <div className="text-slate-500">وضع الشبكة</div>
+                <div className="font-semibold mt-1">{sync.offline ? 'أوفلاين محلي' : 'متصل'}</div>
+              </div>
+            </div>
+
+            {sync.syncError && <p role="alert" className="text-xs text-amber-600 dark:text-amber-300">{sync.syncError}</p>}
+
+            {/* Conflict Resolution Preview */}
+            {sync.conflictFile && (
+              <div className="p-4 rounded-xl border border-amber-500/40 bg-amber-500/8 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-bold text-amber-600 dark:text-amber-300">
+                  <AlertTriangle className="w-4 h-4" />
+                  <span>تعارض تعديل مكتشف في {sync.conflictFile.path} ({sync.conflictFile.externalEditor})</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px] font-mono">
+                  <div className="p-2.5 rounded-lg bg-white dark:bg-[#0B1222] border border-slate-200 dark:border-slate-800 whitespace-pre-wrap">
+                    <div className="font-sans font-semibold text-sky-500 mb-1">النسخة المحلية:</div>
+                    {sync.conflictFile.localSnippet}
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-white dark:bg-[#0B1222] border border-slate-200 dark:border-slate-800 whitespace-pre-wrap">
+                    <div className="font-sans font-semibold text-violet-400 mb-1">النسخة الخارجية:</div>
+                    {sync.conflictFile.externalSnippet}
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => resolveConflict('external')}
+                    className="px-3 py-1.5 rounded-lg bg-sky-600 text-white font-semibold"
+                  >
+                    اعتماد التعديل الخارجي
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => resolveConflict('local')}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 font-medium"
+                  >
+                    الإبقاء على النسخة المحلية
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Separate Non-Daily Recovery / Re-link Controls */}
+            <div className="pt-4 border-t border-slate-200/70 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-slate-500">مسارات الصيانة المنفصلة عن الاستخدام اليومي:</span>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleConnect} disabled={busy}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  {account ? 'تغيير حساب Google' : 'ربط حساب Google'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void act(backup)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  تنزيل نسخة احتياطية
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* Connected Devices (Web / Linux / Android) */}
+          <aside className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-4">
+            <h2 className="text-sm font-bold">الأجهزة المفوّضة لنفس المساحة</h2>
+            <div className="space-y-2.5">
+              {sync.devices.length === 0 && <p className="text-xs text-slate-500">{account ? 'هذا الجهاز · ' + platform : 'مساحة محلية · ' + platform}</p>}
+              {sync.devices.map((dev) => (
+                <div
+                  key={dev.id}
+                  className="p-3 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 text-xs"
+                >
+                  <div className="flex items-center gap-2.5">
+                    {dev.platform === 'Android' ? (
+                      <Smartphone className="w-4 h-4 text-emerald-500" />
+                    ) : (
+                      <Laptop className="w-4 h-4 text-sky-500" />
+                    )}
+                    <div>
+                      <div className="font-semibold">{dev.name}</div>
+                      <div className="text-[11px] text-slate-500">{dev.lastSeen}</div>
+                    </div>
+                  </div>
+                  <span className="text-emerald-500 font-semibold">مفوّض</span>
+                </div>
+              ))}
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {tab === 'vault' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <section className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-4">
+            <div className="flex items-center gap-2.5">
+              <FolderSync className="w-5 h-5 text-violet-400" />
+              <div>
+                <h2 className="text-sm font-bold">ملفات Markdown المحلية والسحابية</h2>
+                <p className="text-xs text-slate-500">{snapshot.files.length} ملفات</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button className="px-3 py-2 rounded-xl bg-sky-600 text-white text-xs" onClick={() => void act(attachFolder)}>
+                {platform === 'Web' ? 'اختيار مجلد Markdown' : 'فتح مجلد Markdown'}
+              </button>
+              <button className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs" onClick={() => void act(reloadFolder, 'تمت مراجعة ملفات Markdown')}>
+                إعادة قراءة بعد تعديل خارجي / AI
+              </button>
+              <label className="px-3 py-2 rounded-xl border border-violet-500/40 text-violet-500 text-xs cursor-pointer">
+                استيراد ملفات أو استعادة نسخة
+                <input type="file" accept=".md,.jpg,.json" multiple className="sr-only" onChange={event => {
+                  const files = event.currentTarget.files;
+                  if (files?.length) void act(() => importFiles(files));
+                }} />
+              </label>
+              <label className="px-3 py-2 rounded-xl border border-violet-500/40 text-violet-500 text-xs cursor-pointer">
+                معاينة مجلد Obsidian
+                <input type="file" multiple {...{ webkitdirectory: '' }} className="sr-only" onChange={event => {
+                  const files = event.currentTarget.files;
+                  if (files?.length) void act(() => importFiles(files));
+                }} />
+              </label>
+            </div>
+            {importPreview.length > 0 && (
+              <div className="rounded-xl bg-violet-500/10 border border-violet-500/30 p-3 text-xs space-y-2">
+                <p>{importPreview.length} ملفات جاهزة للاستيراد. المعرفات الموجودة ستحتفظ بنسختيها عند اختلاف المحتوى.</p>
+                <button className="px-3 py-2 rounded-lg bg-violet-600 text-white" onClick={() => void act(() => {
+                  vault.mergeImport(importPreview);
+                  setImportPreview([]);
+                }, 'تم استيراد ملفات Markdown')}>تأكيد الاستيراد</button>
+              </div>
+            )}
+            <div className="space-y-1.5 max-h-[26rem] overflow-auto">
+              {snapshot.files.map(file => (
+                <button key={file.path} type="button" dir="ltr" onClick={() => selectFile(file)}
+                  className={`w-full p-3 rounded-xl border text-left font-mono text-xs flex items-center justify-between ${selectedPath === file.path ? 'border-sky-500 bg-sky-500/10' : 'border-slate-200 dark:border-slate-800'}`}>
+                  <span className="truncate">{file.path}</span><FileCode2 className="w-4 h-4 shrink-0" />
+                </button>
+              ))}
+            </div>
+          </section>
+          <section className="lg:col-span-7 rounded-2xl border border-slate-800 bg-[#0B1222] text-slate-200 p-5 space-y-3">
+            <div className="flex flex-wrap justify-between gap-2 text-xs text-slate-400">
+              <span dir="ltr">{selectedFile?.path}</span><span>صيغة Markdown + YAML Frontmatter</span>
+            </div>
+            {selectedFile ? (
+              <>
+                {isAttachmentPath(selectedFile.path)
+                  ? <img src={jpegPrefix + selectedFile.text} alt="معاينة القصاصة" className="max-h-80 rounded-lg mx-auto" />
+                  : <textarea dir="auto" aria-label="تحرير ملف Markdown" className="w-full min-h-72 p-4 rounded-xl bg-[#070B15] border border-slate-800 text-xs font-mono" value={editor}
+                      onChange={event => setEditor(event.target.value)} />}
+                <div className="flex flex-wrap gap-2">
+                  {!isAttachmentPath(selectedFile.path) && <button className="px-3 py-2 rounded-lg bg-sky-600 text-white text-xs"
+                    onClick={() => void act(() => { vault.editFile(selectedFile.path, editor, editorBaseline); setEditorBaseline(editor); }, 'تم حفظ الملف')}>حفظ Markdown</button>}
+                  <button className="px-3 py-2 rounded-lg border border-slate-700 text-xs"
+                    onClick={() => void act(() => downloadText(selectedFile.path.split('/').at(-1)!, selectedFile.text, isAttachmentPath(selectedFile.path) ? 'image/jpeg' : 'text/markdown'))}>تنزيل الملف</button>
+                  <button className="px-3 py-2 rounded-lg border border-slate-700 text-xs"
+                    onClick={() => void act(() => { vault.deleteFile(selectedFile.path); setSelectedPath(''); }, 'تم نقل الملف إلى السلة')}>إلى السلة</button>
+                </div>
+              </>
+            ) : <p className="text-xs text-slate-400">اختر ملفًا لتحريره أو أنشئ سجلًا من أي وحدة.</p>}
+          </section>
+        </div>
+      )}
+
+      {/* TAB 3: Appearance, Font, Sound, Reduced Motion, Privacy & System States Preview */}
+      {tab === 'preferences' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-4">
+            <h2 className="text-sm font-bold">الهوية، المظهر وإمكانية الوصول</h2>
+
+            <fieldset className="space-y-2 py-2 border-b border-slate-100 dark:border-slate-800">
+              <legend className="text-xs font-semibold">لون التمييز</legend>
+              <div className="grid grid-cols-2 min-[390px]:grid-cols-3 xl:grid-cols-6 gap-2">
+                {(Object.entries(ACCENTS) as [Accent, (typeof ACCENTS)[Accent]][]).map(([value, option]) => {
+                  const selected = resolveAccent(settings.accent) === value;
+                  return <label key={value} className={`flex gap-2 items-center px-2 py-2 rounded-lg border cursor-pointer text-xs ${selected ? 'border-sky-500 bg-sky-500/10' : 'border-slate-200 dark:border-slate-700'}`}>
+                    <input type="radio" name="accent" value={value} checked={selected} onChange={() => updateSettings({ accent: value })}
+                      className="sr-only" />
+                    <span aria-hidden="true" className="size-3.5 rounded-full shrink-0 border border-black/10 dark:border-white/20" style={{ backgroundColor: option.swatch }} />
+                    <span>{option.label}</span>
+                  </label>;
+                })}
+              </div>
+            </fieldset>
+
+
+            <div className="flex items-center justify-between text-xs py-2 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <div className="font-semibold">المظهر (داكن كحلي / فاتح)</div>
+                <div className="text-slate-500">مريح للعين مع تباين واضح في الوضعين</div>
+              </div>
+              <div className="flex gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#0D1526]">
+                <button
+                  type="button"
+                  onClick={() => updateSettings({ theme: 'dark' })}
+                  className={`px-3 py-1 rounded ${settings.theme === 'dark' ? 'bg-sky-600 text-white font-semibold' : ''}`}
+                >
+                  داكن
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateSettings({ theme: 'light' })}
+                  className={`px-3 py-1 rounded ${settings.theme === 'light' ? 'bg-sky-600 text-white font-semibold' : ''}`}
+                >
+                  فاتح
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-xs py-2 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <div className="font-semibold">حجم الخط</div>
+                <div className="text-slate-500">تكييف مريح للويب ولينكس وأندرويد</div>
+              </div>
+              <div className="flex gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#0D1526]">
+                {([
+                  ['small', 'مضغوط'],
+                  ['normal', 'قياسي'],
+                  ['large', 'مريح'],
+                ] as const).map(([sc, label]) => (
+                  <button
+                    key={sc}
+                    type="button"
+                    onClick={() => updateSettings({ fontScale: sc })}
+                    className={`px-2.5 py-1 rounded ${settings.fontScale === sc ? 'bg-sky-600 text-white font-semibold' : ''}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {[
+              {
+                label: 'تقليل الحركة (Reduced Motion)',
+                desc: 'تعطيل الانتقالات السريعة والحركات لتجربة هادئة',
+                val: settings.reducedMotion,
+                toggle: () => updateSettings({ reducedMotion: !settings.reducedMotion }),
+              },
+              {
+                label: 'أصوات HZ Life OS التفاعلية',
+                desc: 'نغمة خفيفة عند إكمال المهام والعادات وانتهاء التركيز',
+                val: settings.soundEnabled,
+                toggle: () => updateSettings({ soundEnabled: !settings.soundEnabled }),
+              },
+              {
+                label: 'إخفاء الماليات والمعلومات الخاصة افتراضيًا',
+                desc: 'تُخفى الأرقام في الرئيسية والويدجت والإشعارات حتى تضغط إظهار',
+                val: settings.privacyHidden,
+                toggle: () => updateSettings({ privacyHidden: !settings.privacyHidden }),
+              },
+            ].map((row) => (
+              <div
+                key={row.label}
+                className="flex items-center justify-between gap-3 text-xs py-2 border-b border-slate-100 dark:border-slate-800 last:border-0"
+              >
+                <div>
+                  <div className="font-semibold">{row.label}</div>
+                  <div className="text-slate-500">{row.desc}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={row.toggle}
+                  className={`px-3 py-1.5 rounded-lg font-semibold shrink-0 ${
+                    row.val ? 'bg-sky-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {row.val ? 'مفعّل' : 'مغلق'}
+                </button>
+              </div>
+            ))}
+          </section>
+
+          {/* System States Tester (Loading, Offline, Error) */}
+          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-4">
+            <h2 className="text-sm font-bold flex items-center gap-2">
+              <Shield className="w-4 h-4 text-sky-500" />
+              <span>معاينة حالات النظام (التحميل، عدم الاتصال، الخطأ)</span>
+            </h2>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              جرّب كيف يتعامل HZ Life OS بصريًا مع حالات التحميل أو انقطاع الشبكة أو أخطاء المزامنة في أي نسخة تصميم.
+            </p>
+            {platform === 'Android' && <button type="button" className="px-3 py-2 rounded-lg bg-sky-600 text-white text-xs"
+              onClick={() => void act(() => nativeRequest<void>('system.notifications'))}>إدارة إذن الإشعارات</button>}
+            {platform === 'Linux' && <label className="flex gap-2 text-xs"><input type="checkbox" checked={settings.linuxTrayEnabled}
+              onChange={event => updateSettings({ linuxTrayEnabled: event.target.checked })} /> تابع المزامنة والتنبيهات من Tray عند إغلاق النافذة</label>}
+            <div className="grid grid-cols-2 gap-2.5 text-xs">
+              {([
+                ['normal', 'الحالة الطبيعية', CheckCircle2],
+                ['loading', 'حالة التحميل (Skeleton)', HardDrive],
+                ['offline', 'حالة عدم الاتصال (Offline)', WifiOff],
+                ['error', 'حالة خطأ الشبكة', AlertTriangle],
+              ] as const).map(([stateKey, label, Icon]) => (
+                <button
+                  key={stateKey}
+                  type="button"
+                  onClick={() => setUiState(stateKey)}
+                  className={`p-3 rounded-xl border text-right flex items-center gap-2 font-semibold ${
+                    uiState === stateKey
+                      ? 'border-sky-500 bg-sky-500/15 text-sky-600 dark:text-sky-300'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0D1526]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* TAB 4: Native-Styled Android Home Screen Widgets Showcase */}
+      {tab === 'widgets' && (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold">نماذج Android Widgets — نفس هوية HZ Life OS</h2>
+              <p className="text-xs text-slate-500">
+                تحترم إعداد الخصوصية افتراضيًا (الأرقام المالية والتفاصيل الخاصة مخفية تلقائيًا على الشاشة الرئيسية للهاتف)
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {/* Widget 1: Tasks */}
+            <div className="rounded-3xl bg-[#0F172A] text-white border border-slate-700/80 p-4 space-y-3 shadow-xl">
+              <div className="flex items-center justify-between text-xs text-sky-400 font-semibold">
+                <span>HZ · مهام اليوم</span>
+                <span className="font-mono-num">{tasks.filter((t) => !t.deletedAt && t.dueDate === TODAY_ISO).length}</span>
+              </div>
+              <div className="space-y-2 text-xs">
+                {tasks
+                  .filter((t) => !t.deletedAt && t.dueDate === TODAY_ISO)
+                  .slice(0, 3)
+                  .map((t) => (
+                    <div key={t.id} className="flex items-center gap-2">
+                      <span className={`w-3.5 h-3.5 rounded-full border ${t.status === 'done' ? 'bg-emerald-500 border-emerald-500' : 'border-sky-400'}`} />
+                      <span className={`truncate ${t.status === 'done' ? 'line-through text-slate-400' : ''}`}>{t.title}</span>
+                    </div>
+                  ))}
+              </div>
+            </div>
+
+            {/* Widget 2: Habits */}
+            <div className="rounded-3xl bg-[#0F172A] text-white border border-slate-700/80 p-4 space-y-3 shadow-xl">
+              <div className="text-xs text-emerald-400 font-semibold">HZ · عادات اليوم</div>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                {habits.slice(0, 4).map((h) => (
+                  <div key={h.id} className="p-2 rounded-xl text-white font-medium truncate" style={{ backgroundColor: `${h.color}cc` }}>
+                    {h.title}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Widget 3: Focus Pomodoro */}
+            <div className="rounded-3xl bg-gradient-to-br from-[#0F172A] to-[#1E1B4B] text-white border border-violet-500/30 p-4 flex flex-col justify-between shadow-xl">
+              <div className="text-xs text-violet-300 font-semibold">HZ · التركيز</div>
+              <div className="text-3xl font-bold font-mono-num my-2">25:00</div>
+              <div className="text-[11px] text-slate-300">جلسة تركيز · اضغط للبدء الفوري</div>
+            </div>
+
+            {/* Widget 4: Reading */}
+            <div className="rounded-3xl bg-[#0F172A] text-white border border-slate-700/80 p-4 space-y-2 shadow-xl">
+              <div className="text-xs text-sky-400 font-semibold">HZ · القراءة الحالية</div>
+              <div className="text-sm font-bold truncate">{books[0]?.title}</div>
+              <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                <div
+                  className="h-full bg-sky-400"
+                  style={{ width: `${Math.round(((books[0]?.currentPage ?? 0) / (books[0]?.totalPages ?? 1)) * 100)}%` }}
+                />
+              </div>
+              <div className="text-[11px] font-mono-num text-slate-400">
+                ص {books[0]?.currentPage} / {books[0]?.totalPages}
+              </div>
+            </div>
+
+            {/* Widget 5: SRS Review */}
+            <div className="rounded-3xl bg-[#0F172A] text-white border border-slate-700/80 p-4 space-y-2 shadow-xl">
+              <div className="text-xs text-purple-400 font-semibold">HZ · المراجعة المتباعدة</div>
+              <div className="text-2xl font-bold font-mono-num">
+                {flashcards.filter((c) => c.dueDate <= TODAY_ISO).length} بطاقات مستحقة
+              </div>
+              <div className="text-[11px] text-slate-400">German B1 واقتباسات الكتب</div>
+            </div>
+
+            {/* Widget 6: Calendar & Privacy-Protected Finance */}
+            <div className="rounded-3xl bg-[#0F172A] text-white border border-slate-700/80 p-4 space-y-2 shadow-xl">
+              <div className="text-xs text-teal-400 font-semibold">HZ · التقويم والملخص المالي</div>
+              <div className="text-xs text-slate-300">12:00 · Design Review (Google Calendar)</div>
+              <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-xs">
+                <span className="text-slate-400">الرصيد:</span>
+                <span className="font-mono-num font-bold text-slate-200">
+                  {settings.privacyHidden ? '••••• (محمي بالخصوصية)' : '60,750 ج.م'}
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* TAB 5: Trash & Restore (السلة والاستعادة) */}
+      {tab === 'trash' && (
+        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-4">
+          <div className="flex items-center gap-2">
+            <Trash2 className="w-4 h-4 text-slate-400" />
+            <h2 className="text-base font-bold">السلة والاستعادة</h2>
+          </div>
+
+          {totalTrash === 0 ? (
+            <div className="py-10 text-center text-sm text-slate-500">
+              السلة فارغة حاليًا. عند حذف أي مهمة أو ملاحظة يمكنك استعادتها من هنا بالكامل.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {snapshot.trash.map((file, index) => (
+              <div key={file.path + index} className="flex flex-wrap justify-between gap-2 p-3 border border-slate-200 dark:border-slate-800 rounded-lg text-xs">
+                <span dir="ltr">{file.path}</span>
+                <div className="flex gap-2">
+                  <button className="text-sky-500" onClick={() => void act(() => vault.restore(file), 'تمت الاستعادة')}>استعادة</button>
+                  <button className="text-slate-500" onClick={() => void act(() => downloadText(file.path.split('/').at(-1)!, file.text, isAttachmentPath(file.path) ? 'image/jpeg' : 'text/markdown'))}>تنزيل</button>
+                </div>
+              </div>
+            ))}
+            {deletedTasks.map((t) => (
+                <div
+                  key={t.id}
+                  className="p-3 rounded-xl bg-slate-50 dark:bg-[#0D1526] flex items-center justify-between gap-2 text-xs"
+                >
+                  <span>مهمة: {t.title}</span>
+                  <button
+                    type="button"
+                    onClick={() => restoreTask(t.id)}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold flex items-center gap-1"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>استعادة</span>
+                  </button>
+                </div>
+              ))}
+              {deletedNotes.map((n) => (
+                <div
+                  key={n.id}
+                  className="p-3 rounded-xl bg-slate-50 dark:bg-[#0D1526] flex items-center justify-between gap-2 text-xs"
+                >
+                  <span>ملاحظة: {n.title}</span>
+                  <button
+                    type="button"
+                    onClick={() => restoreNote(n.id)}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold flex items-center gap-1"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>استعادة</span>
+                  </button>
+                </div>
+              ))}
+              {deletedHabits.map((h) => (
+                <div
+                  key={h.id}
+                  className="p-3 rounded-xl bg-slate-50 dark:bg-[#0D1526] flex items-center justify-between gap-2 text-xs"
+                >
+                  <span>عادة: {h.title}</span>
+                  <button
+                    type="button"
+                    onClick={() => restoreHabit(h.id)}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold flex items-center gap-1"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>استعادة</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Simulated Google Link Wizard Modal (Choose Gmail -> Permissions -> Sync -> Return) */}
+    </div>
+  );
+}

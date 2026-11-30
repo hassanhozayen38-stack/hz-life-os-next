@@ -1,0 +1,34 @@
+<svg
+      viewBox="0 0 40 40"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <rect width="40" height="40" rx="11" fill="url(#hz-bg)" />
+      <rect x="1" y="1" width="38" height="38" rx="10" stroke="url(#hz-stroke)" stroke-opacity="0.45" stroke-width="1.2" />
+      <path
+        d="M11 12V28M11 20H19M19 12V28"
+        stroke="#E0F2FE"
+        stroke-width="2.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <path
+        d="M22.5 13H30L22.5 27H30"
+        stroke="#38BDF8"
+        stroke-width="2.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <circle cx="30" cy="13" r="1.6" fill="#A78BFA" />
+      <defs>
+        <linearGradient id="hz-bg" x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#0F172A" />
+          <stop offset="0.6" stop-color="#172554" />
+          <stop offset="1" stop-color="#2E1065" />
+        </linearGradient>
+        <linearGradient id="hz-stroke" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#38BDF8" />
+          <stop offset="1" stop-color="#8B5CF6" />
+        </linearGradient>
+      </defs>
+    </svg>

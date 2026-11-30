@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=HZ Life OS
+Comment=مساحة شخصية للمهام والعادات والقراءة والمعرفة والماليات
+Exec=hz-life-os
+Icon=io.github.hassanhozayen38_stack.HZLifeOS
+Categories=Office;Utility;
+Terminal=false
+StartupWMClass=HZ Life OS

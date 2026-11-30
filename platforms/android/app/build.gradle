@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application' version '9.1.1'
+}
+
+android {
+    namespace 'io.github.hassanhozayen38_stack.hzlifeos'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'io.github.hassanhozayen38_stack.hzlifeos.next'
+        minSdk 26
+        targetSdk 35
+        versionCode 2
+        versionName '0.2.0'
+    }
+
+    signingConfigs {
+        release {
+            def keyFile = providers.environmentVariable('HZ_ANDROID_KEYSTORE').orNull
+            if (keyFile) {
+                storeFile file(keyFile)
+                storePassword providers.environmentVariable('HZ_ANDROID_STORE_PASSWORD').get()
+                keyAlias providers.environmentVariable('HZ_ANDROID_KEY_ALIAS').get()
+                keyPassword providers.environmentVariable('HZ_ANDROID_KEY_PASSWORD').get()
+            }
+        }
+    }
+
+    buildTypes {
+        debug { applicationIdSuffix '.debug' }
+        release {
+            if (providers.environmentVariable('HZ_ANDROID_KEYSTORE').isPresent()) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('staged-web').get().asFile)
+tasks.register('stageWeb', Sync) {
+    from rootProject.file('../../dist')
+    into layout.buildDirectory.dir('staged-web/web')
+    doFirst {
+        if (!rootProject.file('../../dist/index.html').isFile()) throw new GradleException('Build the shared web bundle first with npm run build')
+    }
+}
+tasks.named('preBuild').configure { dependsOn 'stageWeb' }

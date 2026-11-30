@@ -1,0 +1,19 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:layoutDirection="rtl" android:orientation="vertical" android:padding="12dp"
+    android:gravity="center_vertical" android:background="@drawable/widget_dark">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageView android:id="@+id/widget_icon" android:src="@drawable/hz_logo" android:layout_width="24dp" android:layout_height="24dp"
+            android:layout_marginEnd="6dp" android:contentDescription="@null"/>
+        <TextView android:id="@+id/widget_name" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium" android:textSize="14sp" android:textColor="#F1F5F9"
+            android:maxLines="1" android:ellipsize="end"/>
+    </LinearLayout>
+    <TextView android:id="@+id/widget_detail" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" android:textColor="#CBD5E1" android:textSize="12sp"
+        android:maxLines="2" android:ellipsize="end"/>
+    <Chronometer android:id="@+id/widget_clock" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" android:textColor="#CBD5E1" android:textSize="12sp"
+        android:countDown="true" android:visibility="gone" />
+</LinearLayout>

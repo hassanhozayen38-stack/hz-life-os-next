@@ -1,0 +1,856 @@
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Bell,
+  Clock,
+  Command,
+  Eye,
+  EyeOff,
+  Grid2x2,
+  Keyboard,
+  Moon,
+  Plus,
+  Search,
+  Smartphone,
+  Sun,
+  Undo2,
+  WifiOff,
+  X,
+} from 'lucide-react';
+import { APP_REGISTRY, getAppMeta } from '../data/appRegistry';
+import { useLifeOS } from '../store/LifeOSContext';
+import type { AppId } from '../types/lifeos';
+import { TODAY_ISO, validateTaskTitle } from '../utils/lifeOsLogic';
+import { DynamicIcon, HzLogoMark } from './BrandMark';
+
+export function Shell({ children }: { children: React.ReactNode }) {
+  const {
+    activeApp,
+    navigateToApp,
+    settings,
+    updateSettings,
+    notifications,
+    snoozeNotification,
+    dismissNotification,
+    searchOpen,
+    setSearchOpen,
+    quickAddOpen,
+    setQuickAddOpen,
+    notificationsOpen,
+    setNotificationsOpen,
+    shortcutsOpen,
+    setShortcutsOpen,
+    allAppsOpen,
+    setAllAppsOpen,
+    uiState,
+    setUiState,
+    toasts,
+    dismissToast,
+    tasks,
+    notes,
+    books,
+    paraItems,
+    people,
+    addTask,
+    addInboxCapture,
+    focusTimer,
+    startPauseFocus,
+  } = useLifeOS();
+
+  const currentMeta = getAppMeta(activeApp);
+  const unreadNotifCount = notifications.filter((n) => n.status === 'upcoming').length;
+  const dockApps = APP_REGISTRY.filter((a) => a.dockFavorite);
+
+  return (
+    <div className="min-h-screen flex flex-col overflow-x-clip bg-[#F5F7FB] dark:bg-[#090E1A] text-slate-900 dark:text-slate-100">
+      {/* Compact Top Bar — clean Favorites Dock header without fixed global right sidebar */}
+      <header className="sticky top-0 z-30 h-14 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-[#0B1222]/90 backdrop-blur-md">
+        <div className="max-w-[1440px] mx-auto h-full px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-3">
+          {/* Zone 1: Brand & Active App Breadcrumb */}
+          <div className="flex items-center gap-2 min-w-0 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigateToApp('home')}
+              className="flex items-center gap-2 whitespace-nowrap shrink-0"
+              aria-label="العودة إلى الرئيسية HZ Life OS"
+            >
+              <HzLogoMark className="w-8 h-8 shrink-0" />
+              <span className="font-display font-bold text-sm sm:text-base tracking-tight">HZ Life OS</span>
+            </button>
+
+            {activeApp !== 'home' && (
+              <div className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                <span aria-hidden="true">/</span>
+                <span className="font-semibold text-slate-900 dark:text-white whitespace-nowrap truncate max-w-[110px] sm:max-w-none">
+                  {currentMeta.nameAr}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Zone 2: Focused Utility Actions (Search, Privacy, Theme, Notifications, Quick Add) */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+
+            {/* Running Focus Mini-Indicator (functional button to jump to Focus or pause) */}
+            {focusTimer.running && activeApp !== 'focus' && (
+              <button
+                type="button"
+                onClick={() => navigateToApp('focus', { fromContext: 'العودة من جلسة التركيز' })}
+                className="hidden sm:flex items-center gap-1.5 h-9 px-2.5 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-600 dark:text-amber-300 text-xs font-mono-num font-semibold whitespace-nowrap shrink-0"
+                aria-label="الانتقال إلى مؤقت التركيز النشط"
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>
+                  {String(Math.floor(focusTimer.secondsLeft / 60)).padStart(2, '0')}:
+                  {String(focusTimer.secondsLeft % 60).padStart(2, '0')}
+                </span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="البحث العام (Ctrl+K)"
+              className="h-9 w-9 sm:w-auto sm:px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800/80 flex items-center justify-center gap-1.5 text-slate-600 dark:text-slate-300 transition-colors"
+            >
+              <Search className="w-4 h-4" />
+              <span className="hidden xl:inline text-xs text-slate-500 dark:text-slate-400">بحث...</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => updateSettings({ privacyHidden: !settings.privacyHidden })}
+              aria-label={settings.privacyHidden ? 'إظهار البيانات المالية والحساسة' : 'إخفاء البيانات المالية والحساسة'}
+              className="hidden sm:flex h-9 w-9 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800/80 items-center justify-center text-slate-600 dark:text-slate-300 transition-colors"
+              title={settings.privacyHidden ? 'البيانات الحساسة مخفية — اضغط للإظهار' : 'البيانات الحساسة ظاهرة — اضغط للإخفاء'}
+            >
+              {settings.privacyHidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4 text-sky-500" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => updateSettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' })}
+              aria-label={settings.theme === 'dark' ? 'تفعيل الوضع الفاتح' : 'تفعيل الوضع الداكن'}
+              className="hidden sm:flex h-9 w-9 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800/80 items-center justify-center text-slate-600 dark:text-slate-300 transition-colors"
+            >
+              {settings.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setNotificationsOpen(true)}
+              aria-label={`مركز التنبيهات (${unreadNotifCount} قادمة)`}
+              className="relative h-9 w-9 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800/80 flex items-center justify-center text-slate-600 dark:text-slate-300 transition-colors"
+            >
+              <Bell className="w-4 h-4" />
+              {unreadNotifCount > 0 && (
+                <span className="absolute -top-1 -left-1 min-w-[18px] h-[18px] px-1 rounded-full bg-sky-600 text-white text-[10px] font-mono-num font-bold flex items-center justify-center">
+                  {unreadNotifCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setQuickAddOpen(true)}
+              aria-label="إضافة سريعة (Ctrl+N)"
+              className="h-9 w-9 sm:w-auto sm:px-3 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span className="hidden sm:inline">إضافة</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Offline / Error State Banner when simulated or offline */}
+      {uiState === 'offline' && (
+        <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 text-xs text-amber-800 dark:text-amber-200 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <WifiOff className="w-4 h-4 shrink-0" />
+            <span>وضع عدم الاتصال (Offline): تعديلاتك محفوظة محليًا بصيغة Markdown وستُزامن تلقائيًا عند عودة الشبكة.</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setUiState('normal')}
+            className="font-semibold underline whitespace-nowrap"
+          >
+            استعادة الاتصال
+          </button>
+        </div>
+      )}
+
+      {uiState === 'error' && (
+        <div className="bg-rose-500/15 border-b border-rose-500/30 px-4 py-2.5 text-xs text-rose-800 dark:text-rose-200 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>تعذّر تحديث بيانات Google Drive مؤقتًا بسبب انتهاء مهلة الشبكة. بياناتك المحلية آمنة بالكامل.</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setUiState('normal')}
+            className="px-2.5 py-1 rounded-md bg-rose-600 text-white font-semibold whitespace-nowrap"
+          >
+            إعادة المحاولة
+          </button>
+        </div>
+      )}
+
+      {/* Main Content Area — leaves bottom breathing room for Favorites Dock */}
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-5 sm:py-6 pb-24 sm:pb-24">
+        {uiState === 'loading' ? (
+          <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="جارٍ تحميل البيانات">
+            <div className="flex items-center justify-between">
+              <div className="h-7 w-48 rounded-lg bg-slate-200 dark:bg-slate-800" />
+              <button
+                type="button"
+                onClick={() => setUiState('normal')}
+                className="text-xs font-medium text-sky-600 dark:text-sky-400 underline"
+              >
+                إنهاء محاكاة التحميل
+              </button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {[1, 2, 3].map((k) => (
+                <div key={k} className="h-44 rounded-2xl bg-slate-200/80 dark:bg-slate-800/70" />
+              ))}
+            </div>
+            <div className="h-64 rounded-2xl bg-slate-200/70 dark:bg-slate-800/60" />
+          </div>
+        ) : (
+          children
+        )}
+      </main>
+
+      {/* Persistent Favorites Dock (visible inside Home, Apps, and Detail Screens) */}
+      <nav
+        aria-label="شريط المفضّلة الثابت"
+        className="fixed bottom-0 inset-x-0 z-40 h-16 bg-white/95 dark:bg-[#0D1528]/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800/90"
+      >
+        <div className="max-w-3xl mx-auto h-full px-1 sm:px-4 grid grid-cols-6 items-center gap-0.5 sm:gap-1">
+          {dockApps.map((app) => {
+            const isActive = activeApp === app.id && !allAppsOpen;
+            return (
+              <button
+                key={app.id}
+                type="button"
+                onClick={() => navigateToApp(app.id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors px-0.5 ${
+                  isActive
+                    ? 'text-sky-600 dark:text-sky-400 bg-sky-500/10 font-semibold'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                <DynamicIcon name={app.iconName} className="w-5 h-5" />
+                <span className="text-[10px] sm:text-[11px] leading-tight truncate max-w-full">
+                  {app.id === 'home' ? 'اليوم' : app.nameAr}
+                </span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setAllAppsOpen(!allAppsOpen)}
+            aria-expanded={allAppsOpen}
+            className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors px-0.5 ${
+              allAppsOpen
+                ? 'text-violet-600 dark:text-violet-400 bg-violet-500/12 font-semibold'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            }`}
+          >
+            <Grid2x2 className="w-5 h-5" />
+            <span className="text-[10px] sm:text-[11px] leading-tight whitespace-nowrap">كل التطبيقات</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* All Apps Grid / Quick Switcher Overlay */}
+      {allAppsOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => setAllAppsOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="شبكة كل تطبيقات HZ Life OS"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-3xl rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 p-5 sm:p-6 max-h-[85vh] overflow-y-auto shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">كل تطبيقات HZ Life OS</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  انتقل فورًا لأي تطبيق مع الاحتفاظ بنفس البيانات الحية
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAllAppsOpen(false)}
+                aria-label="إغلاق شبكة التطبيقات"
+                className="w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              {APP_REGISTRY.map((app) => {
+                const isCurrent = activeApp === app.id;
+                return (
+                  <button
+                    key={app.id}
+                    type="button"
+                    onClick={() => navigateToApp(app.id)}
+                    className={`p-3.5 rounded-xl border text-right flex flex-col gap-2 transition-colors ${
+                      isCurrent
+                        ? 'border-sky-500 bg-sky-500/10'
+                        : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0D1526] hover:border-sky-500/50'
+                    }`}
+                  >
+                    <div
+                      className="w-10 h-10 rounded-xl flex items-center justify-center text-white"
+                      style={{ backgroundColor: app.accent }}
+                    >
+                      <DynamicIcon name={app.iconName} className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold text-slate-900 dark:text-white">{app.nameAr}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
+                        {app.shortDesc}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <button
+                type="button"
+                onClick={() => {
+                  setAllAppsOpen(false);
+                  setShortcutsOpen(true);
+                }}
+                className="flex items-center gap-1.5 hover:text-sky-500"
+              >
+                <Keyboard className="w-4 h-4" />
+                <span>اختصارات لوحة المفاتيح (?)</span>
+              </button>
+              <span className="text-[11px] text-slate-400">HZ Life OS · شريط المفضّلة الثابت</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Global Search Modal (Ctrl+K) */}
+      {searchOpen && (
+        <GlobalSearchModal
+          onClose={() => setSearchOpen(false)}
+          tasks={tasks}
+          notes={notes}
+          books={books}
+          paraItems={paraItems}
+          people={people}
+          onNavigate={navigateToApp}
+        />
+      )}
+
+      {/* Global Quick Add Modal (Ctrl+N) */}
+      {quickAddOpen && (
+        <GlobalQuickAddModal
+          onClose={() => setQuickAddOpen(false)}
+          onAddTask={(title, dueDate) => addTask({ title, dueDate })}
+          onAddCapture={addInboxCapture}
+          onStartFocus={() => {
+            if (!focusTimer.running) startPauseFocus();
+            navigateToApp('focus');
+          }}
+        />
+      )}
+
+      {/* Global Notification Center Drawer (Upcoming, Recent, Android Permissions & Linux Tray) */}
+      {notificationsOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex justify-end"
+          onClick={() => setNotificationsOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="مركز التنبيهات العام"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md h-full bg-white dark:bg-[#11192C] border-r border-slate-200 dark:border-slate-800 p-5 flex flex-col overflow-y-auto"
+          >
+            <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-200 dark:border-slate-800">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">مركز التنبيهات</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  التنبيهات القادمة والحديثة مع فتح السجل المصدر
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNotificationsOpen(false)}
+                aria-label="إغلاق التنبيهات"
+                className="w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Platform states: Android Permissions & Linux Tray */}
+            <div className="grid grid-cols-1 gap-2.5 my-4">
+              <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0D1526] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Smartphone className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                      أذونات إشعارات Android
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {settings.androidNotificationsGranted ? 'ممنوحة · التنبيهات الدقيقة مفعّلة' : 'موقوفة — يتطلب السماح من النظام'}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSettings({ androidNotificationsGranted: !settings.androidNotificationsGranted })
+                  }
+                  className="text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline shrink-0"
+                >
+                  {settings.androidNotificationsGranted ? 'محاكاة المنع' : 'تفعيل الإذن'}
+                </button>
+              </div>
+
+              <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0D1526] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Command className="w-4 h-4 text-sky-500 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                      خلفية Linux System Tray
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {settings.linuxTrayEnabled
+                        ? 'مستمر في الخلفية حتى بعد إغلاق النافذة'
+                        : 'متوقف — ستتوقف التنبيهات عند إغلاق التطبيق'}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => updateSettings({ linuxTrayEnabled: !settings.linuxTrayEnabled })}
+                  className="text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline shrink-0"
+                >
+                  {settings.linuxTrayEnabled ? 'إيقاف' : 'تفعيل'}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 flex-1">
+              {notifications.filter((n) => n.status !== 'done').length === 0 ? (
+                <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                  لا توجد تنبيهات معلّقة الآن.
+                </div>
+              ) : (
+                notifications
+                  .filter((n) => n.status !== 'done')
+                  .map((n) => (
+                    <div
+                      key={n.id}
+                      className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1526] space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="text-sm font-semibold text-slate-900 dark:text-white leading-snug">
+                          {n.title}
+                        </div>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                          {n.timeLabel}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        {n.sensitive && settings.privacyHidden
+                          ? 'تفاصيل التنبيه المالي مخفية لحماية الخصوصية (افتح الماليات للعرض).'
+                          : n.body}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigateToApp(n.sourceApp, { focusItemId: n.sourceId });
+                            setNotificationsOpen(false);
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-medium"
+                        >
+                          فتح المصدر
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => snoozeNotification(n.id, 'بعد ساعة')}
+                          className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
+                        >
+                          تأجيل ساعة
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => dismissNotification(n.id)}
+                          className="mr-auto text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                        >
+                          تمت القراءة
+                        </button>
+                      </div>
+                    </div>
+                  ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Keyboard Shortcuts Modal (?) */}
+      {shortcutsOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShortcutsOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="اختصارات لوحة المفاتيح"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold">اختصارات الكمبيوتر</h2>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(false)}
+                aria-label="إغلاق الاختصارات"
+                className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-2 text-sm">
+              {[
+                ['Ctrl / Cmd + K', 'فتح البحث العام والانتقال بين التطبيقات'],
+                ['Ctrl / Cmd + N', 'إضافة سريعة (مهمة أو فكرة للوارد)'],
+                ['Enter', 'تسجيل المهمة فورًا داخل حقل الإضافة السريعة'],
+                ['?', 'عرض أو إخفاء نافذة الاختصارات'],
+                ['Esc', 'إغلاق أي نافذة أو لوحة تفاصيل مفتوحة'],
+              ].map(([keys, desc]) => (
+                <div
+                  key={keys}
+                  className="flex items-center justify-between gap-3 py-2 border-b border-slate-200/70 dark:border-slate-800 last:border-0"
+                >
+                  <span className="text-slate-700 dark:text-slate-300">{desc}</span>
+                  <kbd
+                    dir="ltr"
+                    className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-xs shrink-0"
+                  >
+                    {keys}
+                  </kbd>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Undo / Feedback Toasts */}
+      <div
+        aria-live="polite"
+        className="fixed left-4 bottom-20 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"
+      >
+        {toasts.map((t) => (
+          <div
+            key={t.id}
+            className="pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-slate-900 dark:bg-[#1A2540] text-white border border-slate-700/80 shadow-lg text-sm"
+          >
+            <span className="leading-snug">{t.message}</span>
+            <div className="flex items-center gap-2 shrink-0">
+              {t.onUndo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    t.onUndo?.();
+                    dismissToast(t.id);
+                  }}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-300 hover:bg-sky-500/30 text-xs font-semibold"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                  <span>{t.undoLabel ?? 'تراجع'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => dismissToast(t.id)}
+                aria-label="إغلاق الإشعار"
+                className="text-slate-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function GlobalSearchModal({
+  onClose,
+  tasks,
+  notes,
+  books,
+  paraItems,
+  people,
+  onNavigate,
+}: {
+  onClose: () => void;
+  tasks: ReturnType<typeof useLifeOS>['tasks'];
+  notes: ReturnType<typeof useLifeOS>['notes'];
+  books: ReturnType<typeof useLifeOS>['books'];
+  paraItems: ReturnType<typeof useLifeOS>['paraItems'];
+  people: ReturnType<typeof useLifeOS>['people'];
+  onNavigate: ReturnType<typeof useLifeOS>['navigateToApp'];
+}) {
+  const [q, setQ] = useState('');
+
+  const results = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    const out: { id: string; title: string; subtitle: string; app: AppId; itemId?: string }[] = [];
+
+    for (const app of APP_REGISTRY) {
+      if (!term || app.nameAr.toLowerCase().includes(term) || app.nameEn.toLowerCase().includes(term)) {
+        out.push({ id: `app-${app.id}`, title: app.nameAr, subtitle: `تطبيق · ${app.nameEn}`, app: app.id });
+      }
+    }
+
+    if (term) {
+      for (const t of tasks.filter((x) => !x.deletedAt)) {
+        if (t.title.toLowerCase().includes(term) || t.tags.some((tg) => tg.toLowerCase().includes(term))) {
+          out.push({ id: t.id, title: t.title, subtitle: 'مهمة', app: 'tasks', itemId: t.id });
+        }
+      }
+      for (const p of paraItems) {
+        if (p.title.toLowerCase().includes(term)) {
+          out.push({ id: p.id, title: p.title, subtitle: `PARA · ${p.kind}`, app: 'para', itemId: p.id });
+        }
+      }
+      for (const b of books) {
+        if (b.title.toLowerCase().includes(term) || b.author.toLowerCase().includes(term) || b.isbn.includes(term)) {
+          out.push({ id: b.id, title: b.title, subtitle: `كتاب · ${b.author}`, app: 'library', itemId: b.id });
+        }
+      }
+      for (const n of notes.filter((x) => !x.deletedAt)) {
+        if (n.title.toLowerCase().includes(term) || n.content.toLowerCase().includes(term)) {
+          out.push({ id: n.id, title: n.title, subtitle: `ملاحظة · ${n.category}`, app: 'knowledge', itemId: n.id });
+        }
+      }
+      for (const per of people) {
+        if (per.name.toLowerCase().includes(term)) {
+          out.push({ id: per.id, title: per.name, subtitle: `علاقات · ${per.relation}`, app: 'relationships', itemId: per.id });
+        }
+      }
+    }
+
+    return out.slice(0, 12);
+  }, [q, tasks, notes, books, paraItems, people]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-start justify-center pt-16 px-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="البحث العام في HZ Life OS"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-xl rounded-2xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden"
+      >
+        <div className="flex items-center gap-2.5 px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+          <Search className="w-4 h-4 text-slate-400 shrink-0" />
+          <input
+            autoFocus
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="ابحث في المهام، الكتب، الملاحظات، PARA، الأشخاص أو افتح تطبيقًا..."
+            className="flex-1 bg-transparent text-sm outline-none text-slate-900 dark:text-white placeholder:text-slate-400"
+          />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="إغلاق البحث"
+            className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="max-h-80 overflow-y-auto p-2">
+          {results.length === 0 ? (
+            <div className="py-10 text-center space-y-1">
+              <div className="text-sm font-medium text-slate-700 dark:text-slate-300">لا توجد نتائج مطابقة لـ «{q}»</div>
+              <p className="text-xs text-slate-500">جرّب البحث باسم كتاب، مشروع، وسم، أو تطبيق.</p>
+            </div>
+          ) : (
+            results.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => {
+                  onNavigate(r.app, { focusItemId: r.itemId });
+                  onClose();
+                }}
+                className="w-full text-right px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/80 flex items-center justify-between gap-3 transition-colors"
+              >
+                <span className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{r.title}</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0">{r.subtitle}</span>
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GlobalQuickAddModal({
+  onClose,
+  onAddTask,
+  onAddCapture,
+  onStartFocus,
+}: {
+  onClose: () => void;
+  onAddTask: (title: string, dueDate?: string) => void;
+  onAddCapture: (text: string) => void;
+  onStartFocus: () => void;
+}) {
+  const [mode, setMode] = useState<'task' | 'capture'>('task');
+  const [text, setText] = useState('');
+  const [forToday, setForToday] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const err = validateTaskTitle(text);
+    if (err) {
+      setError(err);
+      return;
+    }
+    if (mode === 'task') {
+      onAddTask(text, forToday ? TODAY_ISO : undefined);
+    } else {
+      onAddCapture(text);
+    }
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <form
+        onSubmit={handleSubmit}
+        role="dialog"
+        aria-modal="true"
+        aria-label="إضافة سريعة"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl"
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#0D1526]">
+            <button
+              type="button"
+              onClick={() => setMode('task')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                mode === 'task' ? 'bg-white dark:bg-sky-600 text-sky-700 dark:text-white' : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              مهمة سريعة
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('capture')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                mode === 'capture' ? 'bg-white dark:bg-violet-600 text-violet-700 dark:text-white' : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              فكرة لصندوق وارد المعرفة
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="إغلاق الإضافة السريعة"
+            className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div>
+          <label htmlFor="quick-add-input" className="sr-only">
+            العنوان
+          </label>
+          <input
+            id="quick-add-input"
+            autoFocus
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              setError(null);
+            }}
+            placeholder={
+              mode === 'task'
+                ? 'اكتب عنوان المهمة واضغط Enter للتسجيل فورًا...'
+                : 'التقط أي فكرة أو رابط لتحويله لاحقًا لملاحظة أو مشروع...'
+            }
+            className="w-full px-3.5 py-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-sky-500"
+          />
+          {error && <p className="text-xs text-rose-500 mt-1.5">{error}</p>}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {mode === 'task' ? (
+            <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={forToday}
+                onChange={(e) => setForToday(e.target.checked)}
+                className="rounded border-slate-400 accent-sky-600"
+              />
+              <span>تحديد موعد الاستحقاق اليوم ({TODAY_ISO})</span>
+            </label>
+          ) : (
+            <span className="text-xs text-slate-500">تُحفظ في صندوق الوارد داخل تطبيق المعرفة</span>
+          )}
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onStartFocus();
+              }}
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              بدء تركيز سريع
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold"
+            >
+              حفظ (Enter)
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}
