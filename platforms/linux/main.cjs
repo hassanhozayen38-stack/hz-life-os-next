@@ -21,7 +21,14 @@ const appNames = new Set(['home', 'tasks', 'calendar', 'para', 'habits', 'focus'
 protocol.registerSchemesAsPrivileged([{
   scheme: 'hzlife', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
 }]);
-if (process.platform === 'linux') app.setDesktopName(appId + '.desktop');
+if (process.platform === 'linux') {
+  app.setDesktopName(appId + '.desktop');
+  const desktops = (process.env.XDG_CURRENT_DESKTOP ?? '').toLowerCase().split(':');
+  // Chromium does not select Secret Service automatically on Hyprland.
+  if (desktops.includes('hyprland') && !app.commandLine.hasSwitch('password-store')) {
+    app.commandLine.appendSwitch('password-store', 'gnome-libsecret');
+  }
+}
 if (process.platform === 'win32') app.setAppUserModelId(appId);
 
 function rootFor(scope) {
