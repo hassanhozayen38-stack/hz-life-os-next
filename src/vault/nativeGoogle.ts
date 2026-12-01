@@ -1,6 +1,6 @@
 import { decodeBase64, encodeBase64, isAttachmentPath, decodeRecord, indexFiles, sameFile, type VaultFile } from './markdown';
 import { nativeRequest } from './platform';
-import type { GoogleAccount } from './google';
+import { webRpc, type GoogleAccount } from './google';
 import type { VaultTarget } from './vault';
 
 interface NativeSession {
@@ -13,6 +13,8 @@ export const nativeGoogleConfigured = Boolean(broker);
 let access: { account: string; token: string; expires: number } | undefined;
 
 async function brokerRequest<T>(path: string, data: unknown): Promise<T> {
+  const shared = window.hzGoogle?.shared && window.hzGoogle.account;
+  if (shared) return webRpc<T>('shared.broker', shared.id, { path, data });
   const endpoint = window.hzGoogle?.cloud ? window.location.origin : broker;
   if (!endpoint || !endpoint.startsWith('https://')) throw new Error('خدمة تفويض Google غير مهيأة في هذا الإصدار');
   const response = await fetch(endpoint + path, {
@@ -58,6 +60,8 @@ async function tokenFor(account: string) {
   let refreshed: { accessToken: string; expiresIn: number };
   if (window.hzGoogle?.cloud) {
     refreshed = await brokerRequest('/web/access', { account });
+  } else if (window.hzGoogle?.shared) {
+    refreshed = await webRpc('shared.access', account);
   } else {
     const saved = await readSession();
     if (!saved || saved.account.id !== account) throw new Error('تغيّر الحساب النشط. أعد فتح المساحة.');

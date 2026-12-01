@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { connectGoogle, readNativeAccount, webAccount, type GoogleAccount } from './vault/google';
+import { appsScriptWorkspaceUrl, connectGoogle, googleWorkspaceScope, readNativeAccount, webAccount, webRpc, type GoogleAccount } from './vault/google';
 import { nativeRequest, platform } from './vault/platform';
 import { MarkdownVault } from './vault/vault';
 import { CalendarApp } from './apps/CalendarApp';
@@ -54,12 +54,55 @@ function AppRouter() {
   return <Shell>{renderApp()}</Shell>;
 }
 
+function SharedWorkspaceLink({ account }: { account: GoogleAccount }) {
+  const [authorization, setAuthorization] = useState('');
+  const [linked, setLinked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+
+  async function link(action: 'start' | 'finish') {
+    setBusy(true);
+    setMessage('');
+    try {
+      if (action === 'start') {
+        setAuthorization(await webRpc<string>('shared.start', account.id));
+      } else {
+        const status = await webRpc<string>('shared.finish', account.id);
+        setLinked(status === 'authorized');
+        if (status === 'pending') setMessage('كمّل موافقة Google في التبويب الآخر، وبعدها اضغط تم التفويض.');
+        if (status === 'cancelled') { setAuthorization(''); setMessage('اتلغى التفويض. تقدر تبدأ الربط من جديد.'); }
+      }
+    } catch (error) {
+      setMessage((error as Error).message);
+      if (action === 'finish') setAuthorization('');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <main dir="rtl" className="m-auto max-w-lg space-y-4 p-6">
+    <h1 className="text-2xl font-bold">ربط مساحة HZ Life OS المشتركة</h1>
+    {linked
+      ? <a className="block underline" href={appsScriptWorkspaceUrl('shared')} target="_top">فتح المساحة المشتركة</a>
+      : <div className="flex flex-wrap gap-4">
+        {authorization
+          ? <>
+            <a className="underline" href={authorization} target="_blank" rel="noreferrer">الموافقة في Google</a>
+            <button className="underline" disabled={busy} onClick={() => void link('finish')}>تم التفويض</button>
+          </>
+          : <button className="underline" disabled={busy} onClick={() => void link('start')}>ابدأ ربط Google</button>}
+      </div>}
+    {message && <p role="status">{message}</p>}
+    <a className="block underline" href={appsScriptWorkspaceUrl('legacy')} target="_top">فتح مساحة Apps Script الأصلية</a>
+  </main>;
+}
+
 export default function App() {
   const [account, setAccount] = useState<GoogleAccount | undefined>(webAccount);
   const [ready, setReady] = useState(platform === 'Web');
   const [workspace, setWorkspace] = useState<{ scope: string; vault: MarkdownVault }>();
   const [error, setError] = useState('');
-  const scope = account?.id ?? 'local';
+  const scope = googleWorkspaceScope(account);
   const demo = !account && new URLSearchParams(location.search).get('demo') === '1';
 
   useEffect(() => {
@@ -88,6 +131,7 @@ export default function App() {
     setAccount(selected);
   };
 
+  if (account && window.hzGoogle?.linkRequired) return <SharedWorkspaceLink account={account} />;
   if (error) return <p role="alert" className="p-6">تعذر فتح المساحة المحلية. {error}</p>;
   if (!ready || workspace?.scope !== scope) return <p className="p-6">جارٍ فتح المساحة المحلية…</p>;
   return (

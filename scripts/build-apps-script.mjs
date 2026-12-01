@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const build = resolve('dist');
@@ -23,7 +23,11 @@ for (const [expression, start, end] of [
 html = html.replace('</head>', '<script>window.hzGoogle = <?!= bootstrap ?>;</script></head>');
 await writeFile(resolve(destination, 'Index.html'), html);
 for (const [name, contents] of compiled) await writeFile(resolve(destination, name + '.html'), contents);
-await cp(resolve('platforms/apps-script/Code.gs'), resolve(destination, 'Code.gs'));
+const broker = process.env.VITE_GOOGLE_BROKER_URL?.trim().replace(/\/$/, '') ?? '';
+if (broker && new URL(broker).origin !== broker) throw new Error('Apps Script broker must be an HTTPS origin');
+if (broker && !broker.startsWith('https://')) throw new Error('Apps Script broker must use HTTPS');
+const server = await readFile(resolve('platforms/apps-script/Code.gs'), 'utf8');
+await writeFile(resolve(destination, 'Code.gs'), 'const SHARED_BROKER = ' + JSON.stringify(broker) + ';\n' + server);
 const manifest = JSON.parse(await readFile(resolve('platforms/apps-script/appsscript.json'), 'utf8'));
 // The existing personal deployment uses a default Cloud project that cannot enable Photos Picker.
 if (process.env.HZ_GOOGLE_PHOTOS_PICKER !== '1') {

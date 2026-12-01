@@ -61,7 +61,7 @@ import {
 } from '../utils/lifeOsLogic';
 import { playLifeOsSound } from '../utils/sound';
 import { MarkdownVault, useRecords, useVaultValue } from '../vault/vault';
-import { googleCalendar, googleConfigured, googleTarget, type GoogleAccount } from '../vault/google';
+import { googleCalendar, googleConfigured, googleTarget, googleWorkspaceScope, type GoogleAccount } from '../vault/google';
 import { directoryVault, nativeRequest, nativeVault, platform, storeDirectory } from '../vault/platform';
 import { APP_REGISTRY } from '../data/appRegistry';
 import { sendFocusWebhook, startBackgroundSound } from '../vault/focus';
@@ -264,7 +264,7 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   vault: MarkdownVault;
   demo?: boolean;
 }) {
-  const scope = account?.id ?? 'local';
+  const scope = googleWorkspaceScope(account);
   const vaultState = React.useSyncExternalStore(vault.subscribe, vault.getSnapshot);
   const attachments = useMemo(() => new Map(vaultState.files.filter(file => isAttachmentPath(file.path)).map(file => [file.path, file.text])), [vaultState.files]);
   const attachmentUrl = useCallback((reference?: string) => {
@@ -293,7 +293,7 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     connected: Boolean(account),
     email: account?.email,
     workspaceName: 'HZ Life OS',
-    driveFolder: 'My Drive / HZ Life OS',
+    driveFolder: window.hzGoogle?.shared || window.hzGoogle?.cloud ? 'My Drive / HZ Life OS · المساحة المشتركة' : 'My Drive / HZ Life OS',
     pendingCount: 0,
     offline: !navigator.onLine,
     lastSyncAt: localStorage.getItem('hz-last-sync.' + scope) ?? 'لم تبدأ المزامنة',
@@ -305,12 +305,12 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     try {
       await vault.sync('drive', googleTarget(account));
       const lastSyncAt = new Date().toLocaleString('ar-EG');
-      localStorage.setItem('hz-last-sync.' + account.id, lastSyncAt);
+      localStorage.setItem('hz-last-sync.' + scope, lastSyncAt);
       setSync(previous => ({ ...previous, lastSyncAt, offline: false, syncError: undefined }));
     } catch (error) {
       setSync(previous => ({ ...previous, offline: !navigator.onLine, syncError: (error as Error).message }));
     }
-  }, [account, demo, vault]);
+  }, [account, demo, scope, vault]);
   const reloadFolder = useCallback(async (selected = directory) => {
     if (demo) return;
     if (platform !== 'Web') await vault.sync('native', nativeVault(scope));

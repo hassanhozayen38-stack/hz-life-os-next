@@ -11,6 +11,10 @@ export interface GoogleAccount {
 interface WebConfig {
   deploymentUrl: string;
   cloud?: boolean;
+  sharedAvailable?: boolean;
+  shared?: boolean;
+  sharedActive?: boolean;
+  linkRequired?: boolean;
   account?: GoogleAccount;
   photosPicker?: boolean;
 }
@@ -34,6 +38,15 @@ declare global {
 
 export const googleConfigured = () => platform === 'Web' ? Boolean(window.hzGoogle?.deploymentUrl) : nativeGoogleConfigured;
 export const webAccount = () => window.hzGoogle?.account;
+export const googleWorkspaceScope = (account?: GoogleAccount) => account
+  ? account.id + (window.hzGoogle?.shared ? ':shared' : '')
+  : 'local';
+export const appsScriptWorkspaceUrl = (workspace: 'connect' | 'shared' | 'legacy') => {
+  if (!window.hzGoogle?.sharedAvailable) return;
+  const url = new URL(window.hzGoogle.deploymentUrl);
+  url.searchParams.set('workspace', workspace);
+  return url.href;
+};
 export const googlePhotosPickerAvailable = () => platform === 'Web' ? Boolean(window.hzGoogle?.photosPicker) : nativeGoogleConfigured;
 
 export function webRpc<T>(operation: string, account: string, payload: unknown = null): Promise<T> {
@@ -68,7 +81,7 @@ export async function connectGoogle(): Promise<GoogleAccount | undefined> {
 }
 
 export const googleRpc = <T>(operation: string, account: string, payload: unknown = null): Promise<T> =>
-  platform === 'Web' && !window.hzGoogle?.cloud
+  platform === 'Web' && !window.hzGoogle?.cloud && (!window.hzGoogle?.shared || operation.startsWith('covers.'))
     ? webRpc<T>(operation, account, payload)
     : nativeGoogleRpc(operation, account, payload) as Promise<T>;
 
@@ -143,7 +156,7 @@ export function uploadJournalPhoto(account: GoogleAccount, fileName: string, enc
 }
 
 export async function readJournalPhoto(account: GoogleAccount, id: string, signal: AbortSignal) {
-  if (platform !== 'Web' || window.hzGoogle?.cloud) return nativeGoogleRpc('drive.photo.read', account.id, id, signal) as Promise<Blob>;
+  if (platform !== 'Web' || window.hzGoogle?.cloud || window.hzGoogle?.shared) return nativeGoogleRpc('drive.photo.read', account.id, id, signal) as Promise<Blob>;
   const image = await googleRpc<{ mime: string; data: string }>('drive.photo.read', account.id, id);
   signal.throwIfAborted();
   return new Blob([decodeBase64(image.data)], { type: image.mime });
@@ -189,7 +202,7 @@ export async function collectPhotosSelection(account: GoogleAccount, session: Ph
 }
 
 export async function pdfRange(account: GoogleAccount, id: string, begin: number, end: number, signal?: AbortSignal) {
-  if (window.hzGoogle?.cloud) return nativeGoogleRpc('drive.range', account.id, { id, begin, end }, signal) as Promise<Uint8Array>;
+  if (window.hzGoogle?.cloud || window.hzGoogle?.shared) return nativeGoogleRpc('drive.range', account.id, { id, begin, end }, signal) as Promise<Uint8Array>;
   const width = 262144;
   const bytes = new Uint8Array(end - begin);
   for (let offset = begin; offset < end; offset += width) {

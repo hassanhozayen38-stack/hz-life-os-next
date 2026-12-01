@@ -5,12 +5,22 @@ const PHOTO_ROLE = 'hz-life-os-journal-photo-v1';
 const PHOTOS_SCOPE = 'https://www.googleapis.com/auth/photospicker.mediaitems.readonly';
 const PHOTOS_ROOT = 'https://photospicker.googleapis.com/v1';
 
-function doGet() {
+function doGet(event) {
+  const requested = event?.parameter?.workspace;
+  const props = PropertiesService.getUserProperties();
+  const sharedActive = props.getProperty('hzSharedActive') === '1';
+  const shared = Boolean(SHARED_BROKER) && (requested === 'shared' || requested === 'connect'
+    || (requested !== 'legacy' && sharedActive));
+  const linkRequired = shared && (requested === 'connect' || !props.getProperty('hzSharedSession'));
   const output = HtmlService.createTemplateFromFile('Index');
   output.bootstrap = JSON.stringify({
     deploymentUrl: ScriptApp.getService().getUrl(),
     account: account_(),
-    photosPicker: photosAuthorized_(),
+    sharedAvailable: Boolean(SHARED_BROKER),
+    shared,
+    sharedActive,
+    linkRequired,
+    photosPicker: shared || photosAuthorized_(),
   }).replace(/</g, '\\u003c');
   return output.evaluate().setTitle('HZ Life OS')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
@@ -29,6 +39,19 @@ function account_() {
 function hzRpc(operation, account, payload) {
   if (account !== account_().id) throw new Error('حساب Google تغيّر. افتح التطبيق من الحساب النشط.');
   switch (operation) {
+    case 'shared.start': return startSharedLink_();
+    case 'shared.finish': return finishSharedLink_(account);
+    case 'shared.legacy':
+      sharedSession_(account);
+      return driveList_(folder_());
+    case 'shared.activate': return activateSharedLink_(account);
+    case 'shared.access': return sharedAccess_(account);
+    case 'shared.broker':
+      sharedSession_(account);
+      if (!['/vault/folder', '/picker', '/photos/begin', '/photos/status', '/photos/end', '/photos/selection'].includes(payload?.path)) {
+        throw new Error('إجراء ربط غير مدعوم');
+      }
+      return sharedBroker_(payload.path, payload.data);
     case 'drive.list': return driveList_(folder_());
     case 'drive.write': return driveWrite_(payload);
     case 'drive.pdf': return pdfGrant_(payload);
@@ -47,6 +70,61 @@ function hzRpc(operation, account, payload) {
       return unsplash_('photos/' + payload + '/download', {});
     default: throw new Error('إجراء غير مدعوم');
   }
+}
+
+function sharedBroker_(path, data) {
+  if (!SHARED_BROKER) throw new Error('مساحة المزامنة المشتركة غير مهيأة');
+  const response = UrlFetchApp.fetch(SHARED_BROKER + path, {
+    method: 'post', contentType: 'application/json', payload: JSON.stringify(data),
+    muteHttpExceptions: true, followRedirects: false,
+  });
+  const result = JSON.parse(response.getContentText() || '{}');
+  if (response.getResponseCode() !== 200) throw new Error(result.error || 'تعذر الاتصال بمساحة Cloud Run');
+  return result;
+}
+
+function startSharedLink_() {
+  const login = sharedBroker_('/oauth/start', {});
+  if (!/^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/.test(login.authorizationUrl)
+      || !/^[A-Za-z0-9_-]{43}$/.test(login.ticket) || !/^[A-Za-z0-9_-]{43}$/.test(login.secret)) {
+    throw new Error('رابط تفويض Google غير صالح');
+  }
+  PropertiesService.getUserProperties().setProperty('hzSharedTicket', JSON.stringify({ ticket: login.ticket, secret: login.secret }));
+  return login.authorizationUrl;
+}
+
+function finishSharedLink_(account) {
+  const props = PropertiesService.getUserProperties();
+  const ticket = props.getProperty('hzSharedTicket');
+  if (!ticket) throw new Error('ابدأ الربط من جديد');
+  const result = sharedBroker_('/oauth/poll', JSON.parse(ticket));
+  if (result.status !== 'authorized') return result.status;
+  const session = result.session;
+  if (session?.account?.id !== account || typeof session.refreshToken !== 'string' || !session.refreshToken) {
+    props.deleteProperty('hzSharedTicket');
+    throw new Error('اختَر نفس حساب Google المفتوح في Apps Script');
+  }
+  props.setProperty('hzSharedSession', JSON.stringify(session));
+  props.deleteProperty('hzSharedTicket');
+  return 'authorized';
+}
+
+function sharedSession_(account) {
+  const stored = PropertiesService.getUserProperties().getProperty('hzSharedSession');
+  const session = stored && JSON.parse(stored);
+  if (!session || session.account.id !== account || !session.refreshToken) throw new Error('اربط مساحة Cloud Run من الإعدادات');
+  return session;
+}
+
+function sharedAccess_(account) {
+  const session = sharedSession_(account);
+  return sharedBroker_('/oauth/refresh', { refreshToken: session.refreshToken });
+}
+
+function activateSharedLink_(account) {
+  sharedAccess_(account);
+  PropertiesService.getUserProperties().setProperty('hzSharedActive', '1');
+  return true;
 }
 
 function url_(path, query) {

@@ -20,11 +20,11 @@ import {
 import { useLifeOS } from '../store/LifeOSContext';
 import { TODAY_ISO } from '../utils/lifeOsLogic';
 
-import { decodeRecord, encodeRecord, indexFiles, type VaultFile } from '../vault/markdown';
+import { decodeRecord, encodeRecord, indexFiles, sameFile, type VaultFile } from '../vault/markdown';
 import { nativeRequest, platform } from '../vault/platform';
 import { downloadText } from '../vault/download';
 import { trashedRecord } from '../vault/vault';
-import { readJournalPhoto, uploadJournalPhoto } from '../vault/google';
+import { appsScriptWorkspaceUrl, googleTarget, readJournalPhoto, uploadJournalPhoto, webRpc } from '../vault/google';
 import { parseWorkspaceBackup, replaceWorkspacePhotos, workspacePhotoReferences, type BackupPhoto } from '../vault/workspaceBackup';
 
 const trashTitles = { tasks: 'مهمة', notes: 'ملاحظة', habits: 'عادة' };
@@ -63,6 +63,8 @@ export function SyncSettingsApp() {
   const uploadedImportPhotos = React.useRef(new Map<string, string>());
   const [transferring, setTransferring] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [activating, setActivating] = useState(false);
+  const [sharedActive, setSharedActive] = useState(Boolean(window.hzGoogle?.sharedActive));
   const [purge, setPurge] = useState<{ items: TrashItem[]; all: boolean }>();
   const snapshot = React.useSyncExternalStore(vault.subscribe, vault.getSnapshot);
   const selectedFile = snapshot.files.find(file => file.path === selectedPath);
@@ -179,6 +181,20 @@ export function SyncSettingsApp() {
     setImportPhotos([]);
     pushToast({ message: 'تم استيراد ملفات Markdown', tone: 'success' });
   });
+  const activateShared = () => {
+    if (!account) return;
+    setActivating(true);
+    void act(async () => {
+      const [cloudFiles, originalFiles] = await Promise.all([
+        googleTarget(account).list(), webRpc<VaultFile[]>('shared.legacy', account.id),
+      ]);
+      const cloud = indexFiles(cloudFiles);
+      const differences = [...indexFiles(originalFiles)].filter(([key, file]) => !sameFile(cloud.get(key), file));
+      if (differences.length) throw new Error(`فيه ${differences.length} ملفات مختلفة أو ناقصة من مساحة Apps Script الأصلية. راجعها قبل استخدام المساحة المشتركة على الرابط المعتاد.`);
+      await webRpc('shared.activate', account.id);
+      setSharedActive(true);
+    }, 'رابط Apps Script المعتاد هيفتح مساحة المزامنة المشتركة').finally(() => setActivating(false));
+  };
 
   return (
     <div className="space-y-6">
@@ -308,13 +324,28 @@ export function SyncSettingsApp() {
             <div className="pt-4 border-t border-slate-200/70 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-slate-500">مسارات الصيانة المنفصلة عن الاستخدام اليومي:</span>
               <div className="flex flex-wrap gap-2">
-                <button
+                {appsScriptWorkspaceUrl('connect') ? (
+                  <a href={appsScriptWorkspaceUrl('connect')} target="_top"
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                    {window.hzGoogle?.shared ? 'تجديد ربط المساحة المشتركة' : 'ربط نفس مساحة Cloud Run'}
+                  </a>
+                ) : <button
                   type="button"
                   onClick={handleConnect} disabled={busy}
                   className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-muted dark:hover:bg-strong"
                 >
                   {account ? 'تغيير حساب Google' : 'ربط حساب Google'}
-                </button>
+                </button>}
+                {window.hzGoogle?.shared && !sharedActive && (
+                  <button type="button" disabled={activating || sync.pendingCount > 0} onClick={activateShared}
+                    className="px-3 py-1.5 rounded-lg border border-emerald-500">
+                    استخدم المساحة المشتركة على الرابط المعتاد
+                  </button>
+                )}
+                {window.hzGoogle?.shared && <a href={appsScriptWorkspaceUrl('legacy')} target="_top"
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                  فتح مساحة Apps Script الأصلية
+                </a>}
                 <button
                   type="button"
                   onClick={() => void act(backup)}
