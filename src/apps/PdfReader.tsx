@@ -7,9 +7,9 @@ import type { BookItem, BookHighlight } from '../types/lifeos';
 import { pdfAccess, pdfRange } from '../vault/google';
 import { platform } from '../vault/platform';
 
-const button = 'px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40';
-const panel = 'rounded-2xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 p-4';
-const input = 'w-full rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-800 p-2.5 text-sm';
+const button = 'px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-semibold hover:bg-muted dark:hover:bg-strong disabled:opacity-40';
+const panel = 'rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-4';
+const input = 'w-full rounded-xl bg-inset border border-slate-200 dark:border-slate-800 p-2.5 text-sm';
 
 interface Rect { x: number; y: number; width: number; height: number }
 interface Point { x: number; y: number }

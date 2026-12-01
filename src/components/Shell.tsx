@@ -62,9 +62,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const dockApps = APP_REGISTRY.filter((a) => a.dockFavorite);
 
   return (
-    <div className="min-h-screen flex flex-col overflow-x-clip bg-[#F5F7FB] dark:bg-[#090E1A] text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen flex flex-col overflow-x-clip bg-canvas text-slate-900 dark:text-slate-100">
       {/* Compact Top Bar — clean Favorites Dock header without fixed global right sidebar */}
-      <header className="sticky top-0 z-30 h-14 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-[#0B1222]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 h-14 border-b border-slate-200/80 dark:border-slate-800/80 bg-surface/90 dark:bg-inset/90 backdrop-blur-md">
         <div className="max-w-[1440px] mx-auto h-full px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-3">
           {/* Zone 1: Brand & Active App Breadcrumb */}
           <div className="flex items-center gap-2 min-w-0 shrink-0">
@@ -111,7 +111,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="البحث العام (Ctrl+K)"
-              className="h-9 w-9 sm:w-auto sm:px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800/80 flex items-center justify-center gap-1.5 text-slate-600 dark:text-slate-300 transition-colors"
+              className="h-9 w-9 sm:w-auto sm:px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-muted dark:hover:bg-strong/80 flex items-center justify-center gap-1.5 text-slate-600 dark:text-slate-300 transition-colors"
             >
               <Search className="w-4 h-4" />
               <span className="hidden xl:inline text-xs text-slate-500 dark:text-slate-400">بحث...</span>
@@ -121,7 +121,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => updateSettings({ privacyHidden: !settings.privacyHidden })}
               aria-label={settings.privacyHidden ? 'إظهار البيانات المالية والحساسة' : 'إخفاء البيانات المالية والحساسة'}
-              className="hidden sm:flex h-9 w-9 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800/80 items-center justify-center text-slate-600 dark:text-slate-300 transition-colors"
+              className="hidden sm:flex h-9 w-9 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-muted dark:hover:bg-strong/80 items-center justify-center text-slate-600 dark:text-slate-300 transition-colors"
               title={settings.privacyHidden ? 'البيانات الحساسة مخفية — اضغط للإظهار' : 'البيانات الحساسة ظاهرة — اضغط للإخفاء'}
             >
               {settings.privacyHidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4 text-sky-500" />}
@@ -131,7 +131,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => updateSettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' })}
               aria-label={settings.theme === 'dark' ? 'تفعيل الوضع الفاتح' : 'تفعيل الوضع الداكن'}
-              className="hidden sm:flex h-9 w-9 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800/80 items-center justify-center text-slate-600 dark:text-slate-300 transition-colors"
+              className="hidden sm:flex h-9 w-9 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-muted dark:hover:bg-strong/80 items-center justify-center text-slate-600 dark:text-slate-300 transition-colors"
             >
               {settings.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -140,7 +140,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setNotificationsOpen(true)}
               aria-label={`مركز التنبيهات (${unreadNotifCount} قادمة)`}
-              className="relative h-9 w-9 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800/80 flex items-center justify-center text-slate-600 dark:text-slate-300 transition-colors"
+              className="relative h-9 w-9 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-muted dark:hover:bg-strong/80 flex items-center justify-center text-slate-600 dark:text-slate-300 transition-colors"
             >
               <Bell className="w-4 h-4" />
               {unreadNotifCount > 0 && (
@@ -154,7 +154,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setQuickAddOpen(true)}
               aria-label="إضافة سريعة (Ctrl+N)"
-              className="h-9 w-9 sm:w-auto sm:px-3 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+              className="h-9 w-9 sm:w-auto sm:px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
               <span className="hidden sm:inline">إضافة</span>
@@ -201,7 +201,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {uiState === 'loading' ? (
           <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="جارٍ تحميل البيانات">
             <div className="flex items-center justify-between">
-              <div className="h-7 w-48 rounded-lg bg-slate-200 dark:bg-slate-800" />
+              <div className="h-7 w-48 rounded-lg bg-strong" />
               <button
                 type="button"
                 onClick={() => setUiState('normal')}
@@ -212,10 +212,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {[1, 2, 3].map((k) => (
-                <div key={k} className="h-44 rounded-2xl bg-slate-200/80 dark:bg-slate-800/70" />
+                <div key={k} className="h-44 rounded-2xl bg-strong/80 dark:bg-strong/70" />
               ))}
             </div>
-            <div className="h-64 rounded-2xl bg-slate-200/70 dark:bg-slate-800/60" />
+            <div className="h-64 rounded-2xl bg-strong/70 dark:bg-strong/60" />
           </div>
         ) : (
           children
@@ -225,7 +225,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {/* Persistent Favorites Dock (visible inside Home, Apps, and Detail Screens) */}
       <nav
         aria-label="شريط المفضّلة الثابت"
-        className="fixed bottom-0 inset-x-0 z-40 h-16 bg-white/95 dark:bg-[#0D1528]/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800/90"
+        className="fixed bottom-0 inset-x-0 z-40 h-16 bg-dock/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800/90"
       >
         <div className="max-w-3xl mx-auto h-full px-1 sm:px-4 grid grid-cols-6 items-center gap-0.5 sm:gap-1">
           {dockApps.map((app) => {
@@ -276,7 +276,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             aria-modal="true"
             aria-label="شبكة كل تطبيقات HZ Life OS"
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-3xl rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 p-5 sm:p-6 max-h-[85vh] overflow-y-auto shadow-2xl"
+            className="w-full sm:max-w-3xl rounded-t-3xl sm:rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5 sm:p-6 max-h-[85vh] overflow-y-auto shadow-2xl"
           >
             <div className="flex items-center justify-between gap-3 mb-4">
               <div>
@@ -289,7 +289,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => setAllAppsOpen(false)}
                 aria-label="إغلاق شبكة التطبيقات"
-                className="w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+                className="w-9 h-9 rounded-lg hover:bg-muted dark:hover:bg-strong flex items-center justify-center"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -306,7 +306,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     className={`p-3.5 rounded-xl border text-right flex flex-col gap-2 transition-colors ${
                       isCurrent
                         ? 'border-sky-500 bg-sky-500/10'
-                        : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0D1526] hover:border-sky-500/50'
+                        : 'border-slate-200 dark:border-slate-800 bg-subtle/70 dark:bg-subtle hover:border-sky-500/50'
                     }`}
                   >
                     <div
@@ -381,7 +381,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             aria-modal="true"
             aria-label="مركز التنبيهات العام"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md h-full bg-white dark:bg-[#11192C] border-r border-slate-200 dark:border-slate-800 p-5 flex flex-col overflow-y-auto"
+            className="w-full max-w-md h-full bg-surface border-r border-slate-200 dark:border-slate-800 p-5 flex flex-col overflow-y-auto"
           >
             <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-200 dark:border-slate-800">
               <div>
@@ -394,7 +394,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => setNotificationsOpen(false)}
                 aria-label="إغلاق التنبيهات"
-                className="w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+                className="w-9 h-9 rounded-lg hover:bg-muted dark:hover:bg-strong flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -402,7 +402,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
             {/* Platform states: Android Permissions & Linux Tray */}
             <div className="grid grid-cols-1 gap-2.5 my-4">
-              <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0D1526] flex items-center justify-between gap-2">
+              <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-subtle flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Smartphone className="w-4 h-4 text-emerald-500 shrink-0" />
                   <div className="min-w-0">
@@ -425,7 +425,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </button>
               </div>
 
-              <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0D1526] flex items-center justify-between gap-2">
+              <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-subtle flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Command className="w-4 h-4 text-sky-500 shrink-0" />
                   <div className="min-w-0">
@@ -460,7 +460,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   .map((n) => (
                     <div
                       key={n.id}
-                      className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1526] space-y-2"
+                      className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-surface dark:bg-subtle space-y-2"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="text-sm font-semibold text-slate-900 dark:text-white leading-snug">
@@ -482,14 +482,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
                             navigateToApp(n.sourceApp, { focusItemId: n.sourceId });
                             setNotificationsOpen(false);
                           }}
-                          className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-medium"
+                          className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-medium"
                         >
                           فتح المصدر
                         </button>
                         <button
                           type="button"
                           onClick={() => snoozeNotification(n.id, 'بعد ساعة')}
-                          className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
+                          className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-muted dark:hover:bg-strong text-slate-700 dark:text-slate-300"
                         >
                           تأجيل ساعة
                         </button>
@@ -520,7 +520,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             aria-modal="true"
             aria-label="اختصارات لوحة المفاتيح"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 p-5 space-y-4"
+            className="w-full max-w-md rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5 space-y-4"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold">اختصارات الكمبيوتر</h2>
@@ -528,7 +528,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => setShortcutsOpen(false)}
                 aria-label="إغلاق الاختصارات"
-                className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+                className="w-8 h-8 rounded-lg hover:bg-muted dark:hover:bg-strong flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -548,7 +548,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   <span className="text-slate-700 dark:text-slate-300">{desc}</span>
                   <kbd
                     dir="ltr"
-                    className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-xs shrink-0"
+                    className="px-2 py-0.5 rounded-md bg-muted dark:bg-strong border border-slate-300 dark:border-slate-700 font-mono text-xs shrink-0"
                   >
                     {keys}
                   </kbd>
@@ -567,7 +567,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-slate-900 dark:bg-[#1A2540] text-white border border-slate-700/80 shadow-lg text-sm"
+            className="pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-slate-900 dark:bg-raised text-white border border-slate-700/80 shadow-lg text-sm"
           >
             <span className="leading-snug">{t.message}</span>
             <div className="flex items-center gap-2 shrink-0">
@@ -670,7 +670,7 @@ function GlobalSearchModal({
         aria-modal="true"
         aria-label="البحث العام في HZ Life OS"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl rounded-2xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden"
+        className="w-full max-w-xl rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden"
       >
         <div className="flex items-center gap-2.5 px-4 py-3 border-b border-slate-200 dark:border-slate-800">
           <Search className="w-4 h-4 text-slate-400 shrink-0" />
@@ -685,7 +685,7 @@ function GlobalSearchModal({
             type="button"
             onClick={onClose}
             aria-label="إغلاق البحث"
-            className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+            className="w-8 h-8 rounded-lg hover:bg-muted dark:hover:bg-strong flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>
@@ -706,7 +706,7 @@ function GlobalSearchModal({
                   onNavigate(r.app, { focusItemId: r.itemId });
                   onClose();
                 }}
-                className="w-full text-right px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/80 flex items-center justify-between gap-3 transition-colors"
+                className="w-full text-right px-3 py-2.5 rounded-xl hover:bg-muted dark:hover:bg-strong/80 flex items-center justify-between gap-3 transition-colors"
               >
                 <span className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{r.title}</span>
                 <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0">{r.subtitle}</span>
@@ -761,15 +761,15 @@ function GlobalQuickAddModal({
         aria-modal="true"
         aria-label="إضافة سريعة"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl"
+        className="w-full max-w-lg rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl"
       >
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#0D1526]">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-muted">
             <button
               type="button"
               onClick={() => setMode('task')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
-                mode === 'task' ? 'bg-white dark:bg-sky-600 text-sky-700 dark:text-white' : 'text-slate-600 dark:text-slate-400'
+                mode === 'task' ? 'bg-surface dark:bg-sky-600 text-sky-700 dark:text-white' : 'text-slate-600 dark:text-slate-400'
               }`}
             >
               مهمة سريعة
@@ -778,7 +778,7 @@ function GlobalQuickAddModal({
               type="button"
               onClick={() => setMode('capture')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
-                mode === 'capture' ? 'bg-white dark:bg-violet-600 text-violet-700 dark:text-white' : 'text-slate-600 dark:text-slate-400'
+                mode === 'capture' ? 'bg-surface dark:bg-violet-600 text-violet-700 dark:text-white' : 'text-slate-600 dark:text-slate-400'
               }`}
             >
               فكرة لصندوق وارد المعرفة
@@ -788,7 +788,7 @@ function GlobalQuickAddModal({
             type="button"
             onClick={onClose}
             aria-label="إغلاق الإضافة السريعة"
-            className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+            className="w-8 h-8 rounded-lg hover:bg-muted dark:hover:bg-strong flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>
@@ -811,7 +811,7 @@ function GlobalQuickAddModal({
                 ? 'اكتب عنوان المهمة واضغط Enter للتسجيل فورًا...'
                 : 'التقط أي فكرة أو رابط لتحويله لاحقًا لملاحظة أو مشروع...'
             }
-            className="w-full px-3.5 py-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-sky-500"
+            className="w-full px-3.5 py-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-sky-500"
           />
           {error && <p className="text-xs text-rose-500 mt-1.5">{error}</p>}
         </div>
@@ -838,13 +838,13 @@ function GlobalQuickAddModal({
                 onClose();
                 onStartFocus();
               }}
-              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-muted dark:hover:bg-strong"
             >
               بدء تركيز سريع
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold"
+              className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
             >
               حفظ (Enter)
             </button>

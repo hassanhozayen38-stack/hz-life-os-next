@@ -1,7 +1,19 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme inline {
+  --color-canvas: var(--hz-canvas);
+  --color-surface: var(--hz-surface);
+  --color-inset: var(--hz-inset);
+  --color-subtle: var(--hz-subtle);
+  --color-muted: var(--hz-muted);
+  --color-strong: var(--hz-strong);
+  --color-raised: var(--hz-raised);
+  --color-dock: var(--hz-dock);
+}
+
 @theme static {
+  --color-sky-600: #0277b5;
   --color-amber-50: oklch(98.7% 0.022 95.277);
   --color-amber-100: oklch(96.2% 0.059 95.617);
   --color-amber-200: oklch(92.4% 0.12 95.746);
@@ -115,6 +127,20 @@ html[data-accent="rose"] {
   --color-sky-950: var(--color-rose-950);
 }
 
+html[data-accent="pink"] {
+  --color-sky-50: #fdf2f8;
+  --color-sky-100: #fce7f3;
+  --color-sky-200: #fbcfe8;
+  --color-sky-300: #f9a8d4;
+  --color-sky-400: #f472b6;
+  --color-sky-500: #ec4899;
+  --color-sky-600: #be185d;
+  --color-sky-700: #9d174d;
+  --color-sky-800: #831843;
+  --color-sky-900: #701a42;
+  --color-sky-950: #500724;
+}
+
 html[data-accent="amber"] {
   --color-sky-50: var(--color-amber-50);
   --color-sky-100: var(--color-amber-100);
@@ -136,15 +162,47 @@ html[data-accent="amber"] {
     --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
     --hz-canvas: #F5F7FB;
     --hz-surface: #FFFFFF;
-    --hz-surface-2: #EEF2F8;
-    --hz-border: rgba(15, 23, 42, 0.09);
+    --hz-inset: var(--color-slate-50);
+    --hz-subtle: var(--color-slate-50);
+    --hz-muted: var(--color-slate-100);
+    --hz-strong: var(--color-slate-200);
+    --hz-raised: var(--color-slate-200);
+    --hz-dock: var(--hz-surface);
+    color-scheme: light;
   }
 
   .dark {
     --hz-canvas: #090E1A;
     --hz-surface: #11192C;
-    --hz-surface-2: #17223B;
-    --hz-border: rgba(148, 163, 184, 0.14);
+    --hz-inset: #0B1222;
+    --hz-subtle: #0D1526;
+    --hz-muted: #0D1526;
+    --hz-strong: var(--color-slate-800);
+    --hz-raised: #19243D;
+    --hz-dock: #0D1528;
+    color-scheme: dark;
+  }
+
+  html[data-accent]:not([data-accent="sky"]) {
+    /* Keep tint in the surfaces so text, icons, and status colors retain their contrast. */
+    --hz-canvas: color-mix(in srgb, #fafafa, var(--hz-accent-tint) 8%);
+    --hz-surface: color-mix(in srgb, #fff, var(--hz-accent-tint) 3.5%);
+    --hz-inset: color-mix(in srgb, #fafafa, var(--hz-accent-tint) 5%);
+    --hz-subtle: color-mix(in srgb, #fafafa, var(--hz-accent-tint) 6.5%);
+    --hz-muted: color-mix(in srgb, #f5f5f5, var(--hz-accent-tint) 8%);
+    --hz-strong: color-mix(in srgb, #e9e9ea, var(--hz-accent-tint) 9%);
+    --hz-raised: color-mix(in srgb, #efeff0, var(--hz-accent-tint) 10%);
+  }
+
+  html.dark[data-accent]:not([data-accent="sky"]) {
+    --hz-canvas: color-mix(in srgb, #08080b, var(--hz-accent-tint) 9%);
+    --hz-surface: color-mix(in srgb, #17171b, var(--hz-accent-tint) 13%);
+    --hz-inset: color-mix(in srgb, #0e0e12, var(--hz-accent-tint) 10%);
+    --hz-subtle: color-mix(in srgb, #111115, var(--hz-accent-tint) 11%);
+    --hz-muted: color-mix(in srgb, #131318, var(--hz-accent-tint) 12%);
+    --hz-strong: color-mix(in srgb, #222228, var(--hz-accent-tint) 13%);
+    --hz-raised: color-mix(in srgb, #202028, var(--hz-accent-tint) 15%);
+    --hz-dock: var(--hz-subtle);
   }
 
   html {
@@ -212,6 +270,10 @@ html[data-reduced-motion="true"] *::after {
 .dark .bookshelf-ledge {
   background: linear-gradient(180deg, #273452 0%, #172036 52%, #0C1222 100%);
   box-shadow: 0 14px 26px -10px rgba(0, 0, 0, 0.75);
+}
+
+html.dark[data-accent]:not([data-accent="sky"]) .bookshelf-ledge {
+  background: linear-gradient(180deg, var(--hz-raised) 0%, var(--hz-surface) 52%, var(--hz-inset) 100%);
 }
 
 /* Subtle custom scrollbars */

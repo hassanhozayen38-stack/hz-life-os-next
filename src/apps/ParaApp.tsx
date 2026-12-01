@@ -91,7 +91,7 @@ export function ParaApp() {
           <button
             type="button"
             onClick={() => setShowTemplates((v) => !v)}
-            className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] text-xs font-medium flex items-center gap-1.5"
+            className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-surface text-xs font-medium flex items-center gap-1.5"
           >
             <Sparkles className="w-3.5 h-3.5 text-violet-400" />
             <span>قوالب جاهزة</span>
@@ -118,7 +118,7 @@ export function ParaApp() {
               setTab(targetKind);
               setSelectedId(created.id);
             }}
-            className="h-9 px-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-1.5"
+            className="h-9 px-3.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
             <span>إنشاء عنصر جديد</span>
@@ -154,7 +154,7 @@ export function ParaApp() {
                 setTab(tpl.kind);
                 setSelectedId(created.id);
               }}
-              className="p-3.5 rounded-xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 hover:border-violet-500/50 text-right flex items-center gap-3"
+              className="p-3.5 rounded-xl bg-surface border border-slate-200 dark:border-slate-800 hover:border-violet-500/50 text-right flex items-center gap-3"
             >
               <div
                 className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0"
@@ -172,7 +172,7 @@ export function ParaApp() {
       )}
 
       {/* PARA Tabs (English PARA section names + Arabic Unclassified) */}
-      <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 w-fit">
+      <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-surface border border-slate-200 dark:border-slate-800 w-fit">
         {([
           ['project', 'Projects', paraItems.filter((p) => p.kind === 'project').length],
           ['area', 'Areas', paraItems.filter((p) => p.kind === 'area').length],
@@ -190,7 +190,7 @@ export function ParaApp() {
             className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap ${
               tab === id
                 ? 'bg-sky-600 text-white'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-muted dark:hover:bg-strong'
             }`}
           >
             <span className={id !== 'unclassified' ? 'font-display' : ''}>{label}</span>
@@ -218,7 +218,7 @@ export function ParaApp() {
         />
       ) : tab === 'unclassified' ? (
         /* Unclassified bucket */
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-3">
+        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-3">
           <h2 className="text-base font-bold">عناصر غير مصنّفة داخل PARA</h2>
           <p className="text-xs text-slate-500">
             هذه المهام لا ترتبط بأي Project أو Area بعد — افتح أي مهمة لربطها مباشرة.
@@ -232,7 +232,7 @@ export function ParaApp() {
               {unclassifiedTasks.map((t) => (
                 <div
                   key={t.id}
-                  className="p-3 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3"
+                  className="p-3 rounded-xl bg-subtle border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3"
                 >
                   <span className="text-sm font-medium">{t.title}</span>
                   <button
@@ -256,7 +256,7 @@ export function ParaApp() {
             return (
               <article
                 key={item.id}
-                className="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] overflow-hidden flex flex-col justify-between transition-colors hover:border-sky-500/60"
+                className="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface overflow-hidden flex flex-col justify-between transition-colors hover:border-sky-500/60"
               >
                 {/* Visual Card Cover (Solid Color + Big Centered Icon OR Image with Scrim) */}
                 <div className="relative h-40 overflow-hidden">
@@ -322,7 +322,7 @@ export function ParaApp() {
                         </span>
                         <span className="font-bold text-sky-600 dark:text-sky-400">{prog.percent}%</span>
                       </div>
-                      <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                      <div className="h-1.5 rounded-full bg-strong overflow-hidden">
                         <div className="h-full bg-sky-500 rounded-full" style={{ width: `${prog.percent}%` }} />
                       </div>
                     </div>
@@ -441,7 +441,7 @@ function ParaDetailView({
           <button
             type="button"
             onClick={onCustomizeCover}
-            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] text-xs font-semibold flex items-center gap-1.5"
+            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-surface text-xs font-semibold flex items-center gap-1.5"
           >
             <ImageIcon className="w-3.5 h-3.5 text-sky-500" />
             <span>تغيير الغلاف / الأيقونة</span>
@@ -507,7 +507,7 @@ function ParaDetailView({
       {/* Project Next Action & Milestones */}
       {isProject && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-3">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-3">
             <h3 className="text-sm font-bold">الحالة والخطوة التالية</h3>
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div>
@@ -525,7 +525,7 @@ function ParaDetailView({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-3">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-3">
             <h3 className="text-sm font-bold">المراحل (Milestones)</h3>
             <div className="space-y-2">
               {(item.milestones ?? []).map((ms) => (
@@ -553,7 +553,7 @@ function ParaDetailView({
       {/* Connected Items Grid (Projects in Area, Linked Tasks, Habits, Resources, Notes) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {isArea && (
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-3">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-3">
             <h3 className="text-sm font-bold">المشروعات التابعة (Projects · {childProjects.length})</h3>
             <div className="space-y-2">
               {childProjects.map((cp) => {
@@ -563,7 +563,7 @@ function ParaDetailView({
                     key={cp.id}
                     type="button"
                     onClick={() => onOpenItem(cp.id)}
-                    className="w-full p-3 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-right hover:border-sky-500/50"
+                    className="w-full p-3 rounded-xl bg-subtle border border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-right hover:border-sky-500/50"
                   >
                     <span className="text-sm font-semibold">{cp.title}</span>
                     <span className="text-xs font-mono-num text-sky-500 font-bold">{cpProg.percent}%</span>
@@ -574,7 +574,7 @@ function ParaDetailView({
           </div>
         )}
 
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-3">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-3">
           <h3 className="text-sm font-bold">المهام المرتبطة ({linkedTasks.length})</h3>
           {linkedTasks.length === 0 ? (
             <p className="text-xs text-slate-500">لا توجد مهام مرتبطة بعد.</p>
@@ -583,7 +583,7 @@ function ParaDetailView({
               {linkedTasks.map((t) => (
                 <div
                   key={t.id}
-                  className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0D1526] flex items-center justify-between gap-2"
+                  className="p-2.5 rounded-xl bg-subtle flex items-center justify-between gap-2"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <button
@@ -612,7 +612,7 @@ function ParaDetailView({
           )}
         </div>
 
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-3">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-3">
           <h3 className="text-sm font-bold">
             الموارد والملاحظات والعادات ({linkedResources.length + linkedNotes.length + linkedHabits.length})
           </h3>
@@ -624,7 +624,7 @@ function ParaDetailView({
               </div>
             ))}
             {linkedNotes.map((n) => (
-              <div key={n.id} className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/70 dark:border-slate-800">
+              <div key={n.id} className="p-2.5 rounded-xl bg-subtle border border-slate-200/70 dark:border-slate-800">
                 <span className="font-semibold">ملاحظة: </span>
                 <span>{n.title}</span>
               </div>
@@ -731,7 +731,7 @@ function CoverPickerModal({
         aria-modal="true"
         aria-label={`تخصيص غلاف ${item.title}`}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl"
+        className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl"
       >
         <div className="flex items-center justify-between">
           <div>
@@ -742,19 +742,19 @@ function CoverPickerModal({
             type="button"
             onClick={onClose}
             aria-label="إغلاق نافذة الغلاف"
-            className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+            className="w-8 h-8 rounded-lg hover:bg-muted dark:hover:bg-strong flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Picker Mode Tabs */}
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#0D1526]">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-muted">
           <button
             type="button"
             onClick={() => setTab('color_icon')}
             className={`flex-1 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 ${
-              tab === 'color_icon' ? 'bg-white dark:bg-sky-600 text-sky-700 dark:text-white' : 'text-slate-600 dark:text-slate-400'
+              tab === 'color_icon' ? 'bg-surface dark:bg-sky-600 text-sky-700 dark:text-white' : 'text-slate-600 dark:text-slate-400'
             }`}
           >
             <Palette className="w-3.5 h-3.5" />
@@ -764,7 +764,7 @@ function CoverPickerModal({
             type="button"
             onClick={() => setTab('unsplash')}
             className={`flex-1 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 ${
-              tab === 'unsplash' ? 'bg-white dark:bg-sky-600 text-sky-700 dark:text-white' : 'text-slate-600 dark:text-slate-400'
+              tab === 'unsplash' ? 'bg-surface dark:bg-sky-600 text-sky-700 dark:text-white' : 'text-slate-600 dark:text-slate-400'
             }`}
           >
             <Search className="w-3.5 h-3.5" />
@@ -774,7 +774,7 @@ function CoverPickerModal({
             type="button"
             onClick={() => setTab('device')}
             className={`flex-1 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 ${
-              tab === 'device' ? 'bg-white dark:bg-sky-600 text-sky-700 dark:text-white' : 'text-slate-600 dark:text-slate-400'
+              tab === 'device' ? 'bg-surface dark:bg-sky-600 text-sky-700 dark:text-white' : 'text-slate-600 dark:text-slate-400'
             }`}
           >
             <Upload className="w-3.5 h-3.5" />
@@ -810,7 +810,7 @@ function CoverPickerModal({
                 value={iconQuery}
                 onChange={(e) => setIconQuery(e.target.value)}
                 placeholder="ابحث في مكتبة الأيقونات (مثل: رياضة، كتب، عمل، design)..."
-                className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-sky-500"
+                className="w-full h-9 px-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-sky-500"
               />
               <div className="grid grid-cols-5 sm:grid-cols-7 gap-2 max-h-40 overflow-y-auto p-1">
                 {filteredIcons.map(([key, meta]) => (
@@ -823,7 +823,7 @@ function CoverPickerModal({
                     className={`h-11 rounded-xl border flex items-center justify-center transition-colors ${
                       iconName === key
                         ? 'border-sky-500 bg-sky-500/15 text-sky-500'
-                        : 'border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        : 'border-slate-200 dark:border-slate-800 hover:bg-muted dark:hover:bg-strong'
                     }`}
                   >
                     <DynamicIcon name={key} className="w-5 h-5" />
@@ -836,7 +836,7 @@ function CoverPickerModal({
               <button
                 type="button"
                 onClick={() => onSave({ coverMode: 'color_icon', color, iconName })}
-                className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold"
+                className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
               >
                 اعتماد اللون والأيقونة
               </button>
@@ -850,7 +850,7 @@ function CoverPickerModal({
               value={unsplashQuery}
               onChange={(e) => setUnsplashQuery(e.target.value)}
               placeholder="ابحث في صور Unsplash (مثل: مكتب، جبال، workspace، architecture)..."
-              className="w-full h-10 px-3.5 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-sky-500"
+              className="w-full h-10 px-3.5 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-sky-500"
             />
 
             {!account && !demo && <p className="text-xs text-slate-500">اربط حساب Google لاستخدام بحث Unsplash.</p>}
@@ -891,7 +891,7 @@ function CoverPickerModal({
                 type="button"
                 disabled={!selectedPhoto || photoBusy}
                 onClick={() => void savePhoto()}
-                className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold"
+                className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
               >
                 اختيار هذه الصورة كغلاف
               </button>
@@ -905,7 +905,7 @@ function CoverPickerModal({
             <Upload className="w-8 h-8 text-sky-500 mx-auto" />
             <div className="text-sm font-semibold">اختر صورة غلاف من جهازك</div>
             <p className="text-xs text-slate-500">تدعم JPG وPNG وWebP وتُحفظ داخل مجلد أصول مساحة العمل</p>
-            <label className="inline-block px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer">
+            <label className="inline-block px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer">
               استعراض الملفات
               <input type="file" accept="image/*" onChange={handleDeviceUpload} className="hidden" />
             </label>

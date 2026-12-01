@@ -349,7 +349,7 @@ export function TasksApp() {
             className={`h-9 px-3 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors whitespace-nowrap ${
               gamificationConfig.enabled
                 ? 'border-violet-500/50 bg-violet-500/12 text-violet-700 dark:text-violet-300'
-                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700'
+                : 'border-slate-200 dark:border-slate-800 bg-surface text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700'
             }`}
           >
             <Gamepad2 className="w-4 h-4 shrink-0" />
@@ -367,7 +367,7 @@ export function TasksApp() {
             </span>
           </button>
 
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 shrink-0">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-surface border border-slate-200 dark:border-slate-800 shrink-0">
             {([
               ['list', 'قائمة وتفاصيل', List],
               ['kanban', 'لوحة Kanban', Kanban],
@@ -380,7 +380,7 @@ export function TasksApp() {
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                   viewMode === id
                     ? 'bg-sky-600 text-white'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-muted dark:hover:bg-strong'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -394,7 +394,7 @@ export function TasksApp() {
       {/* Main 3-Zone App Layout: Contextual Sidebar (PARA & Filters) + Task Canvas + Detail Pane */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Internal Sidebar (only inside Tasks app) */}
-        <aside className="lg:col-span-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-4 space-y-5">
+        <aside className="lg:col-span-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-4 space-y-5">
           <div>
             <label htmlFor="tasks-search" className="sr-only">
               بحث في المهام
@@ -404,7 +404,7 @@ export function TasksApp() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="ابحث في المهام أو الوسوم..."
-              className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-sky-500"
+              className="w-full h-9 px-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-sky-500"
             />
           </div>
 
@@ -430,7 +430,7 @@ export function TasksApp() {
                   className={`w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between transition-colors ${
                     active
                       ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-muted dark:hover:bg-strong/70'
                   }`}
                 >
                   <span>{label}</span>
@@ -467,7 +467,7 @@ export function TasksApp() {
                     className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center justify-between gap-1 border transition-colors ${
                       active
                         ? `${meta.badgeBg} ${meta.borderColor}`
-                        : 'border-slate-200/70 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                        : 'border-slate-200/70 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-muted dark:hover:bg-strong/70'
                     }`}
                   >
                     <span className="flex items-center gap-1.5 truncate">
@@ -495,14 +495,14 @@ export function TasksApp() {
                   className={`w-full px-3 py-2 rounded-xl text-xs text-right space-y-1 transition-colors ${
                     active
                       ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold'
-                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                      : 'text-slate-700 dark:text-slate-300 hover:bg-muted dark:hover:bg-strong/70'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate">{proj.title}</span>
                     <span className="font-mono-num text-[11px] shrink-0">{prog.percent}%</span>
                   </div>
-                  <div className="h-1 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                  <div className="h-1 rounded-full bg-strong overflow-hidden">
                     <div className="h-full bg-sky-500" style={{ width: `${prog.percent}%` }} />
                   </div>
                 </button>
@@ -522,7 +522,7 @@ export function TasksApp() {
                   className={`w-full px-3 py-1.5 rounded-xl text-xs text-right flex items-center justify-between transition-colors ${
                     active
                       ? 'bg-violet-500/15 text-violet-700 dark:text-violet-300 font-semibold'
-                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                      : 'text-slate-600 dark:text-slate-400 hover:bg-muted dark:hover:bg-strong/70'
                   }`}
                 >
                   <span className="truncate">{area.title}</span>
@@ -537,7 +537,7 @@ export function TasksApp() {
         <section
           className={`${
             viewMode === 'list' ? 'lg:col-span-5' : 'lg:col-span-9'
-          } rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-4 sm:p-5 space-y-4`}
+          } rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-4 sm:p-5 space-y-4`}
         >
           {/* Instant Enter Quick-Add Input + Flag & Duration Controls */}
           <form onSubmit={handleQuickSubmit} className="space-y-2.5">
@@ -550,11 +550,11 @@ export function TasksApp() {
                 }}
                 placeholder="اكتب عنوان المهمة واضغط Enter لتسجيلها فورًا..."
                 aria-label="إضافة مهمة جديدة بسرعة"
-                className="flex-1 min-w-0 h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-sky-500"
+                className="flex-1 min-w-0 h-11 px-3.5 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-sky-500"
               />
               <button
                 type="submit"
-                className="h-11 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0"
+                className="h-11 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0"
               >
                 <Plus className="w-4 h-4" />
                 <span>إضافة</span>
@@ -577,7 +577,7 @@ export function TasksApp() {
                       className={`px-2 py-1 rounded-lg border flex items-center gap-1 transition-colors ${
                         active
                           ? `${meta.badgeBg} ${meta.borderColor} font-bold`
-                          : 'border-slate-200/80 dark:border-slate-800 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                          : 'border-slate-200/80 dark:border-slate-800 text-slate-500 hover:bg-muted dark:hover:bg-strong/70'
                       }`}
                     >
                       <Flag
@@ -597,7 +597,7 @@ export function TasksApp() {
                   aria-label="المدة المقدرة للمهمة الجديدة"
                   value={quickDuration}
                   onChange={(e) => setQuickDuration(Number(e.target.value))}
-                  className="h-7 px-2 rounded-lg bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-mono-num text-[11px] outline-none"
+                  className="h-7 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-mono-num text-[11px] outline-none"
                 >
                   {DURATION_PRESETS.map((p) => (
                     <option key={p.minutes} value={p.minutes}>
@@ -638,7 +638,7 @@ export function TasksApp() {
                       className={`p-3 rounded-xl border flex items-start justify-between gap-2.5 transition-colors ${
                         isSelected
                           ? 'border-sky-500 bg-sky-500/8'
-                          : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0D1526] hover:border-slate-300 dark:hover:border-slate-700'
+                          : 'border-slate-200/80 dark:border-slate-800 bg-subtle/50 dark:bg-subtle hover:border-slate-300 dark:hover:border-slate-700'
                       }`}
                     >
                       <div className="flex items-start gap-2.5 min-w-0 flex-1">
@@ -747,7 +747,7 @@ export function TasksApp() {
                 return (
                   <div
                     key={statusKey}
-                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0D1526] p-3 space-y-2.5"
+                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-subtle/70 dark:bg-subtle p-3 space-y-2.5"
                   >
                     <div className="flex items-center justify-between text-xs font-bold px-1">
                       <span>{colTitle}</span>
@@ -759,7 +759,7 @@ export function TasksApp() {
                         return (
                           <div
                             key={t.id}
-                            className="p-3 rounded-xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 space-y-2"
+                            className="p-3 rounded-xl bg-surface border border-slate-200 dark:border-slate-800 space-y-2"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <button
@@ -789,7 +789,7 @@ export function TasksApp() {
                                 aria-label={`تغيير حالة ${t.title}`}
                                 value={t.status}
                                 onChange={(e) => updateTask(t.id, { status: e.target.value as TaskStatus })}
-                                className="bg-slate-100 dark:bg-slate-800 rounded px-1.5 py-0.5 text-[11px]"
+                                className="bg-muted dark:bg-strong rounded px-1.5 py-0.5 text-[11px]"
                               >
                                 <option value="todo">للتنفيذ</option>
                                 <option value="in_progress">قيد التنفيذ</option>
@@ -823,7 +823,7 @@ export function TasksApp() {
                         key={t.id}
                         type="button"
                         onClick={() => openTaskDetails(t.id)}
-                        className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0D1526] hover:border-sky-500/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-right"
+                        className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-subtle/70 dark:bg-subtle hover:border-sky-500/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-right"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <Flag
@@ -872,7 +872,7 @@ export function TasksApp() {
                       <span className="text-[11px] font-bold text-violet-600 dark:text-violet-300">
                         المهمة الختامية · مكافأة الترفيه عن النفس
                       </span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-white/70 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 font-semibold">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-surface/70 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 font-semibold">
                         {activeRewardKind.label}
                       </span>
                     </div>
@@ -885,7 +885,7 @@ export function TasksApp() {
                 <button
                   type="button"
                   onClick={() => setEditingReward((v) => !v)}
-                  className="h-8 px-2.5 rounded-lg border border-slate-300/70 dark:border-slate-700 bg-white/80 dark:bg-[#0D1526] text-[11px] font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 shrink-0 hover:border-violet-500"
+                  className="h-8 px-2.5 rounded-lg border border-slate-300/70 dark:border-slate-700 bg-surface/80 dark:bg-subtle text-[11px] font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 shrink-0 hover:border-violet-500"
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
                   <span>{editingReward ? 'إغلاق' : 'تعديل المكافأة'}</span>
@@ -915,7 +915,7 @@ export function TasksApp() {
                   </span>
                 </div>
 
-                <div className="h-2.5 rounded-full bg-white/80 dark:bg-slate-900/70 overflow-hidden border border-violet-500/15">
+                <div className="h-2.5 rounded-full bg-surface/80 dark:bg-slate-900/70 overflow-hidden border border-violet-500/15">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${
                       gamification.weightedPercent === 100 && gamification.totalTasks > 0
@@ -967,7 +967,7 @@ export function TasksApp() {
                     onClick={() => setRewardRunning((r) => !r)}
                     className={`h-8 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
                       gamification.earnedMinutes === 0
-                        ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                        ? 'bg-strong text-slate-400 cursor-not-allowed'
                         : rewardRunning
                           ? 'bg-amber-500 hover:bg-amber-400 text-white'
                           : 'bg-violet-600 hover:bg-violet-500 text-white'
@@ -984,7 +984,7 @@ export function TasksApp() {
                       setRewardSecondsLeft(gamification.earnedMinutes * 60);
                     }}
                     aria-label="إعادة ضبط مؤقت الترفيه"
-                    className="h-8 w-8 rounded-lg border border-slate-300/70 dark:border-slate-700 bg-white/70 dark:bg-[#0D1526] flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"
+                    className="h-8 w-8 rounded-lg border border-slate-300/70 dark:border-slate-700 bg-surface/70 dark:bg-subtle flex items-center justify-center hover:bg-muted dark:hover:bg-strong disabled:opacity-40"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                   </button>
@@ -1015,7 +1015,7 @@ export function TasksApp() {
                             className={`px-2.5 py-2 rounded-xl border flex items-center justify-center gap-1.5 font-semibold transition-colors ${
                               active
                                 ? 'bg-violet-600 text-white border-violet-600'
-                                : 'bg-white/80 dark:bg-[#0D1526] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                                : 'bg-surface/80 dark:bg-subtle border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
                             }`}
                           >
                             <KIcon className="w-3.5 h-3.5" />
@@ -1033,7 +1033,7 @@ export function TasksApp() {
                         value={gamificationConfig.rewardTitle}
                         onChange={(e) => updateRewardConfig({ rewardTitle: e.target.value })}
                         placeholder="مثال: لعب FIFA أو مشاهدة فيلم"
-                        className="w-full h-9 px-3 rounded-xl bg-white dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 outline-none focus:border-violet-500"
+                        className="w-full h-9 px-3 rounded-xl bg-surface dark:bg-inset border border-slate-200 dark:border-slate-700 outline-none focus:border-violet-500"
                       />
                     </label>
 
@@ -1051,7 +1051,7 @@ export function TasksApp() {
                           const val = Math.max(15, Math.min(360, Number(e.target.value) || 60));
                           updateRewardConfig({ maxRewardMinutes: val });
                         }}
-                        className="w-full h-9 px-3 rounded-xl bg-white dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 font-mono-num outline-none focus:border-violet-500"
+                        className="w-full h-9 px-3 rounded-xl bg-surface dark:bg-inset border border-slate-200 dark:border-slate-700 font-mono-num outline-none focus:border-violet-500"
                       />
                     </label>
                   </div>
@@ -1066,7 +1066,7 @@ export function TasksApp() {
                         className={`px-2.5 py-1 rounded-lg border font-mono-num font-semibold ${
                           gamificationConfig.maxRewardMinutes === preset.minutes
                             ? 'bg-violet-600 text-white border-violet-600'
-                            : 'bg-white/80 dark:bg-[#0D1526] border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                            : 'bg-surface/80 dark:bg-subtle border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
                         }`}
                       >
                         {preset.label}
@@ -1081,7 +1081,7 @@ export function TasksApp() {
 
         {/* Desktop Side Detail Pane (in List view) */}
         {viewMode === 'list' && (
-          <aside className="hidden lg:block lg:col-span-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 sticky top-20">
+          <aside className="hidden lg:block lg:col-span-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 sticky top-20">
             {selectedTask ? (
               <TaskDetailEditor
                 task={selectedTask}
@@ -1118,7 +1118,7 @@ export function TasksApp() {
             aria-modal="true"
             aria-label={`تفاصيل المهمة ${selectedTask.title}`}
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-lg max-h-[86vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 p-5"
+            className="w-full sm:max-w-lg max-h-[86vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5"
           >
             <div className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto mb-3 sm:hidden" />
             <div className="flex items-center justify-between mb-3">
@@ -1127,7 +1127,7 @@ export function TasksApp() {
                 type="button"
                 onClick={() => setMobileDetailOpen(false)}
                 aria-label="إغلاق تفاصيل المهمة"
-                className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+                className="w-8 h-8 rounded-lg hover:bg-muted dark:hover:bg-strong flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1224,7 +1224,7 @@ function TaskDetailEditor({
       </div>
 
       {/* Importance Flag Selector + Duration (Feeds Weighted Gamification Score) */}
-      <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/80 dark:border-slate-800 space-y-3 text-xs">
+      <div className="p-3 rounded-xl bg-subtle border border-slate-200/80 dark:border-slate-800 space-y-3 text-xs">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
@@ -1249,7 +1249,7 @@ function TaskDetailEditor({
                   className={`py-1.5 px-1 rounded-lg border flex flex-col items-center gap-0.5 transition-colors ${
                     active
                       ? `${meta.badgeBg} ${meta.borderColor} font-bold`
-                      : 'bg-white dark:bg-[#11192C] border-slate-200 dark:border-slate-800 text-slate-500 hover:border-slate-300'
+                      : 'bg-surface border-slate-200 dark:border-slate-800 text-slate-500 hover:border-slate-300'
                   }`}
                 >
                   <Flag
@@ -1285,7 +1285,7 @@ function TaskDetailEditor({
                   className={`px-2 py-1 rounded-lg border font-mono-num text-[11px] font-semibold transition-colors ${
                     active
                       ? 'bg-sky-600 text-white border-sky-600'
-                      : 'bg-white dark:bg-[#11192C] border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                      : 'bg-surface border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   {preset.label}
@@ -1303,14 +1303,14 @@ function TaskDetailEditor({
                 const val = Math.max(5, Math.min(480, Number(e.target.value) || 15));
                 onUpdate({ durationMinutes: val });
               }}
-              className="w-16 h-7 px-2 rounded-lg bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-700 font-mono-num text-[11px] outline-none"
+              className="w-16 h-7 px-2 rounded-lg bg-surface border border-slate-200 dark:border-slate-700 font-mono-num text-[11px] outline-none"
             />
           </div>
         </div>
       </div>
 
       {/* PARA Project & Area Link (Shows Live Project Progress Impact) */}
-      <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+      <div className="p-3 rounded-xl bg-subtle border border-slate-200/80 dark:border-slate-800 space-y-2.5">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
           <label className="space-y-1">
             <span className="text-slate-500 flex items-center gap-1">
@@ -1324,7 +1324,7 @@ function TaskDetailEditor({
                 const proj = projects.find((p) => p.id === pid);
                 onUpdate({ projectId: pid, areaId: proj?.areaId ?? task.areaId });
               }}
-              className="w-full h-9 px-2 rounded-lg bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-700"
+              className="w-full h-9 px-2 rounded-lg bg-surface border border-slate-200 dark:border-slate-700"
             >
               <option value="">غير مرتبط بمشروع</option>
               {projects.map((p) => (
@@ -1340,7 +1340,7 @@ function TaskDetailEditor({
             <select
               value={task.areaId ?? ''}
               onChange={(e) => onUpdate({ areaId: e.target.value || undefined })}
-              className="w-full h-9 px-2 rounded-lg bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-700"
+              className="w-full h-9 px-2 rounded-lg bg-surface border border-slate-200 dark:border-slate-700"
             >
               <option value="">غير مصنّفة</option>
               {areas.map((a) => (
@@ -1382,7 +1382,7 @@ function TaskDetailEditor({
             type="date"
             value={task.dueDate ?? ''}
             onChange={(e) => onUpdate({ dueDate: e.target.value || undefined })}
-            className="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 font-mono-num"
+            className="w-full h-9 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 font-mono-num"
           />
         </label>
 
@@ -1394,7 +1394,7 @@ function TaskDetailEditor({
           <select
             value={task.recurrence ?? 'none'}
             onChange={(e) => onUpdate({ recurrence: e.target.value as TaskItem['recurrence'] })}
-            className="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700"
+            className="w-full h-9 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700"
           >
             <option value="none">بدون تكرار</option>
             <option value="daily">يوميًا</option>
@@ -1412,7 +1412,7 @@ function TaskDetailEditor({
             type="time"
             value={task.startTime ?? ''}
             onChange={(e) => onUpdate({ startTime: e.target.value || undefined })}
-            className="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 font-mono-num"
+            className="w-full h-9 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 font-mono-num"
           />
         </label>
 
@@ -1422,7 +1422,7 @@ function TaskDetailEditor({
             type="time"
             value={task.endTime ?? ''}
             onChange={(e) => onUpdate({ endTime: e.target.value || undefined })}
-            className="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 font-mono-num"
+            className="w-full h-9 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 font-mono-num"
           />
         </label>
 
@@ -1432,7 +1432,7 @@ function TaskDetailEditor({
             value={task.reminder ?? ''}
             onChange={(e) => onUpdate({ reminder: e.target.value })}
             placeholder="مثل: قبل الموعد بـ 15 د"
-            className="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700"
+            className="w-full h-9 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700"
           />
         </label>
       </div>
@@ -1464,10 +1464,10 @@ function TaskDetailEditor({
             value={task.description}
             onChange={(e) => onUpdate({ description: e.target.value })}
             placeholder="أضف وصفًا بصيغة Markdown..."
-            className="w-full p-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-sky-500"
+            className="w-full p-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-sky-500"
           />
         ) : (
-          <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/80 dark:border-slate-800 min-h-[72px]">
+          <div className="p-3 rounded-xl bg-subtle border border-slate-200/80 dark:border-slate-800 min-h-[72px]">
             {task.description ? (
               <MarkdownPreview content={task.description} />
             ) : (
@@ -1513,7 +1513,7 @@ function TaskDetailEditor({
               }
             }}
             placeholder="أضف مهمة فرعية واضغط Enter..."
-            className="flex-1 h-8 px-2.5 rounded-lg bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-xs outline-none"
+            className="flex-1 h-8 px-2.5 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 text-xs outline-none"
           />
         </div>
       </div>
@@ -1536,7 +1536,7 @@ function TaskDetailEditor({
               }
             }}
             placeholder="+ وسم"
-            className="w-16 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-xs outline-none"
+            className="w-16 px-1.5 py-0.5 rounded bg-muted dark:bg-strong text-xs outline-none"
           />
         </div>
         {task.attachments.length > 0 && (

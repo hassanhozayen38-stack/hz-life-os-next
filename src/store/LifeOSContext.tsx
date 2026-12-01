@@ -1,6 +1,6 @@
 import { syncAndroidWorkspace } from '../vault/backgroundSync';
 import { createCropAttachment, encodeRecord, isAttachmentPath, jpegPrefix } from '../vault/markdown';
-import { resolveAccent } from '../data/accents';
+import { ACCENTS, resolveAccent } from '../data/accents';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   INITIAL_BOOKS,
@@ -475,7 +475,7 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   const soundRef = useRef(settings.soundEnabled);
   soundRef.current = settings.soundEnabled;
 
-  // Apply theme, reduced-motion, and font scale to <html>
+  // Apply the appearance and accessibility settings to the document.
   useEffect(() => {
     const html = document.documentElement;
     if (settings.theme === 'dark') {
@@ -483,7 +483,9 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     } else {
       html.classList.remove('dark');
     }
-    html.dataset.accent = resolveAccent(settings.accent);
+    const accent = resolveAccent(settings.accent);
+    html.style.setProperty('--hz-accent-tint', ACCENTS[accent].swatch);
+    html.dataset.accent = accent;
     html.setAttribute('data-reduced-motion', String(settings.reducedMotion));
     html.setAttribute('data-font-scale', settings.fontScale);
   }, [settings.theme, settings.reducedMotion, settings.fontScale, settings.accent]);

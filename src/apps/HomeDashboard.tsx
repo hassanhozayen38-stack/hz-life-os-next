@@ -172,7 +172,7 @@ export function HomeDashboard() {
     return (
       <div className="space-y-7">
         {/* Concise Today Summary Strip */}
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 sm:p-6 space-y-5">
+        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 sm:p-6 space-y-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <p className="text-xs font-medium text-sky-600 dark:text-sky-400">
@@ -191,11 +191,11 @@ export function HomeDashboard() {
                 }}
                 placeholder="أضف مهمة سريعة لليوم واضغط Enter..."
                 aria-label="إضافة مهمة سريعة لليوم"
-                className="flex-1 min-w-0 h-10 px-3.5 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-sky-500"
+                className="flex-1 min-w-0 h-10 px-3.5 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-sky-500"
               />
               <button
                 type="submit"
-                className="h-10 px-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                className="h-10 px-3.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold whitespace-nowrap shrink-0"
               >
                 إضافة
               </button>
@@ -208,7 +208,7 @@ export function HomeDashboard() {
             <button
               type="button"
               onClick={() => navigateToApp('tasks')}
-              className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0D1526] hover:border-sky-500/50 text-right transition-colors"
+              className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-subtle/70 dark:bg-subtle hover:border-sky-500/50 text-right transition-colors"
             >
               <div className="text-xs text-slate-500 dark:text-slate-400">مهام اليوم</div>
               <div className="text-xl font-bold font-mono-num text-slate-900 dark:text-white mt-1">
@@ -220,7 +220,7 @@ export function HomeDashboard() {
             <button
               type="button"
               onClick={() => navigateToApp('habits')}
-              className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0D1526] hover:border-emerald-500/50 text-right transition-colors"
+              className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-subtle/70 dark:bg-subtle hover:border-emerald-500/50 text-right transition-colors"
             >
               <div className="text-xs text-slate-500 dark:text-slate-400">العادات اليومية</div>
               <div className="text-xl font-bold font-mono-num text-slate-900 dark:text-white mt-1">
@@ -232,7 +232,7 @@ export function HomeDashboard() {
             <button
               type="button"
               onClick={() => navigateToApp('knowledge')}
-              className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0D1526] hover:border-violet-500/50 text-right transition-colors"
+              className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-subtle/70 dark:bg-subtle hover:border-violet-500/50 text-right transition-colors"
             >
               <div className="text-xs text-slate-500 dark:text-slate-400">بطاقات مستحقة</div>
               <div className="text-xl font-bold font-mono-num text-slate-900 dark:text-white mt-1">
@@ -244,7 +244,7 @@ export function HomeDashboard() {
             <button
               type="button"
               onClick={() => navigateToApp('finances')}
-              className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0D1526] hover:border-teal-500/50 text-right transition-colors"
+              className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-subtle/70 dark:bg-subtle hover:border-teal-500/50 text-right transition-colors"
             >
               <div className="text-xs text-slate-500 dark:text-slate-400">صافي الرصيد المدرج</div>
               <div className="text-xl font-bold font-mono-num text-slate-900 dark:text-white mt-1">
@@ -272,7 +272,7 @@ export function HomeDashboard() {
                 key={app.id}
                 type="button"
                 onClick={() => navigateToApp(app.id)}
-                className="group p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] hover:border-sky-500/60 text-right flex flex-col justify-between gap-4 transition-colors"
+                className="group p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface hover:border-sky-500/60 text-right flex flex-col justify-between gap-4 transition-colors"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div
@@ -334,11 +334,11 @@ export function HomeDashboard() {
               }}
               placeholder="مهمة فورية لليوم... اضغط Enter"
               aria-label="مهمة فورية لليوم"
-              className="flex-1 min-w-0 h-11 px-3.5 rounded-xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 text-sm outline-none focus:border-sky-500"
+              className="flex-1 min-w-0 h-11 px-3.5 rounded-xl bg-surface border border-slate-200 dark:border-slate-800 text-sm outline-none focus:border-sky-500"
             />
             <button
               type="submit"
-              className="h-11 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold whitespace-nowrap shrink-0"
+              className="h-11 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold whitespace-nowrap shrink-0"
             >
               إضافة
             </button>
@@ -351,7 +351,7 @@ export function HomeDashboard() {
           {/* Primary Column (7 cols): Immediate Actions — Tasks & Habits */}
           <div className="lg:col-span-7 space-y-5">
             {/* Immediate Action Block: Today's Tasks */}
-            <section className="rounded-2xl border border-sky-500/25 bg-white dark:bg-[#11192C] p-5 space-y-4">
+            <section className="rounded-2xl border border-sky-500/25 bg-surface p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <span className="text-[11px] font-semibold text-sky-600 dark:text-sky-400">إجراء فوري</span>
@@ -424,7 +424,7 @@ export function HomeDashboard() {
             </section>
 
             {/* Immediate Action Block: Today's Habits */}
-            <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-4">
+            <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">إجراء فوري</span>
@@ -487,7 +487,7 @@ export function HomeDashboard() {
                             ? 'bg-rose-500 text-white'
                             : done
                               ? 'bg-emerald-500 text-white'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
+                              : 'bg-muted dark:bg-strong text-slate-400'
                         }`}
                       >
                         {relapsed ? '✕' : <Check className="w-4 h-4" />}
@@ -502,7 +502,7 @@ export function HomeDashboard() {
           {/* Secondary Column (5 cols): Live Focus Timer + Inline SRS Card + Contextual Reports */}
           <div className="lg:col-span-5 space-y-5">
             {/* Inline Pomodoro Action */}
-            <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-4">
+            <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
                   <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">تركيز مباشر</span>
@@ -517,7 +517,7 @@ export function HomeDashboard() {
                 </button>
               </div>
 
-              <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/80 dark:border-slate-800">
+              <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-subtle border border-slate-200/80 dark:border-slate-800">
                 <div>
                   <div className="text-3xl font-bold font-mono-num text-slate-900 dark:text-white">{timerText}</div>
                   <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -528,7 +528,7 @@ export function HomeDashboard() {
                   <button
                     type="button"
                     onClick={startPauseFocus}
-                    className="h-10 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-1.5"
+                    className="h-10 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center gap-1.5"
                   >
                     {focusTimer.running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                     <span>{focusTimer.running ? 'إيقاف مؤقت' : 'ابدأ التركيز'}</span>
@@ -537,7 +537,7 @@ export function HomeDashboard() {
                     type="button"
                     onClick={resetFocus}
                     aria-label="إعادة ضبط المؤقت"
-                    className="h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center hover:bg-muted dark:hover:bg-strong"
                   >
                     <RotateCcw className="w-4 h-4" />
                   </button>
@@ -546,7 +546,7 @@ export function HomeDashboard() {
             </section>
 
             {/* Inline Spaced Repetition Review Card */}
-            <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-3">
+            <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
                   <span className="text-[11px] font-semibold text-violet-600 dark:text-violet-400">مراجعة من مكانها</span>
@@ -562,7 +562,7 @@ export function HomeDashboard() {
               </div>
 
               {firstDueCard ? (
-                <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/80 dark:border-slate-800 space-y-3">
+                <div className="p-4 rounded-xl bg-subtle border border-slate-200/80 dark:border-slate-800 space-y-3">
                   <div className="text-xs text-slate-500 dark:text-slate-400">{firstDueCard.deck}</div>
                   <div className="text-base font-bold text-slate-900 dark:text-white">{firstDueCard.front}</div>
                   {firstDueCard.pronunciation && (
@@ -618,7 +618,7 @@ export function HomeDashboard() {
             </section>
 
             {/* Quick Contextual Links to Full Reports (Calendar, Library, Finances, PARA) */}
-            <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-[#0D1426] p-4 space-y-2.5">
+            <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-muted/70 dark:bg-subtle p-4 space-y-2.5">
               <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                 التقارير والمتابعة التفصيلية
               </div>
@@ -626,7 +626,7 @@ export function HomeDashboard() {
                 <button
                   type="button"
                   onClick={() => navigateToApp('calendar', { fromContext: 'العودة لمساحة اليوم' })}
-                  className="p-3 rounded-xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 hover:border-sky-500/50 text-right"
+                  className="p-3 rounded-xl bg-surface border border-slate-200 dark:border-slate-800 hover:border-sky-500/50 text-right"
                 >
                   <div className="text-xs text-slate-500">التقويم</div>
                   <div className="text-sm font-bold mt-0.5">{todayEvents.length} مواعيد اليوم</div>
@@ -634,7 +634,7 @@ export function HomeDashboard() {
                 <button
                   type="button"
                   onClick={() => navigateToApp('library', { fromContext: 'العودة لمساحة اليوم' })}
-                  className="p-3 rounded-xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 hover:border-sky-500/50 text-right"
+                  className="p-3 rounded-xl bg-surface border border-slate-200 dark:border-slate-800 hover:border-sky-500/50 text-right"
                 >
                   <div className="text-xs text-slate-500">مكتبتي</div>
                   <div className="text-sm font-bold mt-0.5 truncate">{readingBooks[0]?.title ?? 'رف الكتب'}</div>
@@ -642,7 +642,7 @@ export function HomeDashboard() {
                 <button
                   type="button"
                   onClick={() => navigateToApp('para', { fromContext: 'العودة لمساحة اليوم' })}
-                  className="p-3 rounded-xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 hover:border-sky-500/50 text-right"
+                  className="p-3 rounded-xl bg-surface border border-slate-200 dark:border-slate-800 hover:border-sky-500/50 text-right"
                 >
                   <div className="text-xs text-slate-500">PARA</div>
                   <div className="text-sm font-bold mt-0.5">{activeProjects.length} مشاريع نشطة</div>
@@ -650,7 +650,7 @@ export function HomeDashboard() {
                 <button
                   type="button"
                   onClick={() => navigateToApp('finances', { fromContext: 'العودة لمساحة اليوم' })}
-                  className="p-3 rounded-xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 hover:border-sky-500/50 text-right"
+                  className="p-3 rounded-xl bg-surface border border-slate-200 dark:border-slate-800 hover:border-sky-500/50 text-right"
                 >
                   <div className="text-xs text-slate-500">الماليات</div>
                   <div className="text-sm font-bold font-mono-num mt-0.5">
@@ -691,11 +691,11 @@ export function HomeDashboard() {
               }}
               placeholder="إضافة مهمة سريعة لليوم (Enter)..."
               aria-label="إضافة مهمة سريعة لليوم"
-              className="flex-1 min-w-0 sm:w-72 h-10 px-3.5 rounded-xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 text-sm outline-none focus:border-sky-500"
+              className="flex-1 min-w-0 sm:w-72 h-10 px-3.5 rounded-xl bg-surface border border-slate-200 dark:border-slate-800 text-sm outline-none focus:border-sky-500"
             />
             <button
               type="submit"
-              className="h-10 px-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0"
+              className="h-10 px-3.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
               <span>أضف</span>
@@ -708,7 +708,7 @@ export function HomeDashboard() {
             className={`h-10 px-3 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
               customizing
                 ? 'border-sky-500 bg-sky-500/10 text-sky-600 dark:text-sky-300'
-                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] text-slate-700 dark:text-slate-300'
+                : 'border-slate-200 dark:border-slate-800 bg-surface text-slate-700 dark:text-slate-300'
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -742,7 +742,7 @@ export function HomeDashboard() {
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                     active
                       ? 'bg-sky-600 text-white border-sky-600'
-                      : 'bg-white dark:bg-[#11192C] border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                      : 'bg-surface border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
                   }`}
                 >
                   {active ? '✓ ' : '+ '}
@@ -763,7 +763,7 @@ export function HomeDashboard() {
               key={appId}
               type="button"
               onClick={() => navigateToApp(appId)}
-              className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] hover:border-sky-500/50 flex items-center gap-2.5 transition-colors"
+              className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-surface hover:border-sky-500/50 flex items-center gap-2.5 transition-colors"
             >
               <div
                 className="w-8 h-8 rounded-lg flex items-center justify-center text-white shrink-0"
@@ -787,7 +787,7 @@ export function HomeDashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           {/* Today's Tasks */}
           {showCard('tasks') && (
-            <section className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 flex flex-col justify-between gap-4">
+            <section className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 flex flex-col justify-between gap-4">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-bold flex items-center gap-2">
@@ -812,7 +812,7 @@ export function HomeDashboard() {
                     return (
                       <div
                         key={t.id}
-                        className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-[#0D1526]"
+                        className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-subtle"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <button
@@ -883,7 +883,7 @@ export function HomeDashboard() {
 
           {/* Habits Progress */}
           {showCard('habits') && (
-            <section className="lg:col-span-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 flex flex-col justify-between gap-4">
+            <section className="lg:col-span-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 flex flex-col justify-between gap-4">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-bold flex items-center gap-2">
@@ -947,7 +947,7 @@ export function HomeDashboard() {
 
           {/* Focus Timer Card */}
           {showCard('focus') && (
-            <section className="lg:col-span-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 flex flex-col justify-between gap-4">
+            <section className="lg:col-span-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 flex flex-col justify-between gap-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold flex items-center gap-2">
                   <Timer className="w-4 h-4 text-amber-500" />
@@ -975,7 +975,7 @@ export function HomeDashboard() {
                 <button
                   type="button"
                   onClick={startPauseFocus}
-                  className="flex-1 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                  className="flex-1 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
                 >
                   {focusTimer.running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                   <span>{focusTimer.running ? 'إيقاف مؤقت' : 'ابدأ الجلسة'}</span>
@@ -984,7 +984,7 @@ export function HomeDashboard() {
                   type="button"
                   onClick={resetFocus}
                   aria-label="إعادة ضبط مؤقت التركيز"
-                  className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center hover:bg-muted dark:hover:bg-strong"
                 >
                   <RotateCcw className="w-4 h-4" />
                 </button>
@@ -1006,7 +1006,7 @@ export function HomeDashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {/* Calendar Events */}
           {showCard('calendar') && (
-            <section className="rounded-2xl border border-slate-200/80 dark:border-slate-800/90 bg-slate-50/70 dark:bg-[#0D1426] p-5 space-y-3">
+            <section className="rounded-2xl border border-slate-200/80 dark:border-slate-800/90 bg-subtle/70 dark:bg-subtle p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-indigo-400" />
@@ -1024,7 +1024,7 @@ export function HomeDashboard() {
                 {todayEvents.map((ev) => (
                   <div
                     key={ev.id}
-                    className="p-2.5 rounded-xl bg-white dark:bg-[#11192C] border border-slate-200/70 dark:border-slate-800 text-xs"
+                    className="p-2.5 rounded-xl bg-surface border border-slate-200/70 dark:border-slate-800 text-xs"
                   >
                     <div className="font-semibold text-slate-900 dark:text-white">{ev.title}</div>
                     <div className="text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2">
@@ -1040,7 +1040,7 @@ export function HomeDashboard() {
 
           {/* Currently Reading Books */}
           {showCard('library') && (
-            <section className="rounded-2xl border border-slate-200/80 dark:border-slate-800/90 bg-slate-50/70 dark:bg-[#0D1426] p-5 space-y-3">
+            <section className="rounded-2xl border border-slate-200/80 dark:border-slate-800/90 bg-subtle/70 dark:bg-subtle p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold flex items-center gap-2">
                   <BookOpen className="w-4 h-4 text-violet-400" />
@@ -1062,7 +1062,7 @@ export function HomeDashboard() {
                       key={b.id}
                       type="button"
                       onClick={() => navigateToApp('library', { focusItemId: b.id })}
-                      className="w-full p-2.5 rounded-xl bg-white dark:bg-[#11192C] border border-slate-200/70 dark:border-slate-800 hover:border-violet-500/50 flex items-center gap-3 text-right transition-colors"
+                      className="w-full p-2.5 rounded-xl bg-surface border border-slate-200/70 dark:border-slate-800 hover:border-violet-500/50 flex items-center gap-3 text-right transition-colors"
                     >
                       {b.coverImage ? (
                         <img
@@ -1082,7 +1082,7 @@ export function HomeDashboard() {
                         <div className="text-[11px] text-slate-500 font-mono-num">
                           ص {b.currentPage} / {b.totalPages} ({pct}%)
                         </div>
-                        <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                        <div className="h-1.5 rounded-full bg-strong overflow-hidden">
                           <div className="h-full bg-violet-500 rounded-full" style={{ width: `${pct}%` }} />
                         </div>
                       </div>
@@ -1095,7 +1095,7 @@ export function HomeDashboard() {
 
           {/* Active PARA Projects */}
           {showCard('projects') && (
-            <section className="rounded-2xl border border-slate-200/80 dark:border-slate-800/90 bg-slate-50/70 dark:bg-[#0D1426] p-5 space-y-3">
+            <section className="rounded-2xl border border-slate-200/80 dark:border-slate-800/90 bg-subtle/70 dark:bg-subtle p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold flex items-center gap-2">
                   <FolderKanban className="w-4 h-4 text-sky-400" />
@@ -1117,7 +1117,7 @@ export function HomeDashboard() {
                       key={proj.id}
                       type="button"
                       onClick={() => navigateToApp('para', { focusItemId: proj.id })}
-                      className="w-full p-2.5 rounded-xl bg-white dark:bg-[#11192C] border border-slate-200/70 dark:border-slate-800 hover:border-sky-500/50 text-right space-y-1.5"
+                      className="w-full p-2.5 rounded-xl bg-surface border border-slate-200/70 dark:border-slate-800 hover:border-sky-500/50 text-right space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">
@@ -1127,7 +1127,7 @@ export function HomeDashboard() {
                           {prog.percent}%
                         </span>
                       </div>
-                      <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                      <div className="h-1.5 rounded-full bg-strong overflow-hidden">
                         <div className="h-full bg-sky-500 rounded-full" style={{ width: `${prog.percent}%` }} />
                       </div>
                     </button>
@@ -1139,7 +1139,7 @@ export function HomeDashboard() {
 
           {/* Due SRS Flashcards */}
           {showCard('srs') && (
-            <section className="rounded-2xl border border-slate-200/80 dark:border-slate-800/90 bg-slate-50/70 dark:bg-[#0D1426] p-5 flex flex-col justify-between gap-3">
+            <section className="rounded-2xl border border-slate-200/80 dark:border-slate-800/90 bg-subtle/70 dark:bg-subtle p-5 flex flex-col justify-between gap-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-purple-400" />
@@ -1162,7 +1162,7 @@ export function HomeDashboard() {
 
           {/* Privacy-Masked Finance Summary */}
           {showCard('finances') && (
-            <section className="rounded-2xl border border-slate-200/80 dark:border-slate-800/90 bg-slate-50/70 dark:bg-[#0D1426] p-5 flex flex-col justify-between gap-3">
+            <section className="rounded-2xl border border-slate-200/80 dark:border-slate-800/90 bg-subtle/70 dark:bg-subtle p-5 flex flex-col justify-between gap-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold">الملخص المالي</h3>
                 <button
@@ -1195,7 +1195,7 @@ export function HomeDashboard() {
 
           {/* Follow-ups & Journal */}
           {showCard('followups') && (
-            <section className="rounded-2xl border border-slate-200/80 dark:border-slate-800/90 bg-slate-50/70 dark:bg-[#0D1426] p-5 flex flex-col justify-between gap-3">
+            <section className="rounded-2xl border border-slate-200/80 dark:border-slate-800/90 bg-subtle/70 dark:bg-subtle p-5 flex flex-col justify-between gap-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold flex items-center gap-2">
                   <Users className="w-4 h-4 text-pink-400" />
@@ -1213,7 +1213,7 @@ export function HomeDashboard() {
                 {dueFollowups.slice(0, 1).map((p) => (
                   <div
                     key={p.id}
-                    className="p-2.5 rounded-xl bg-white dark:bg-[#11192C] border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2"
+                    className="p-2.5 rounded-xl bg-surface border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2"
                   >
                     <div>
                       <div className="font-semibold text-slate-900 dark:text-white">متابعة: {p.name}</div>
@@ -1232,7 +1232,7 @@ export function HomeDashboard() {
                   <button
                     type="button"
                     onClick={() => navigateToApp('journal')}
-                    className="w-full p-2.5 rounded-xl bg-white dark:bg-[#11192C] border border-slate-200/70 dark:border-slate-800 text-right"
+                    className="w-full p-2.5 rounded-xl bg-surface border border-slate-200/70 dark:border-slate-800 text-right"
                   >
                     <div className="font-semibold text-slate-900 dark:text-white truncate">{todayJournal.title}</div>
                     <div className="text-slate-500 mt-0.5">

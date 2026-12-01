@@ -19,6 +19,13 @@ export interface VaultTarget {
   write(changes: Array<{ key: string; before?: VaultFile; after?: VaultFile }>): Promise<void>;
 }
 
+export function trashedRecord(file: VaultFile) {
+  const { kind, record } = decodeRecord(file);
+  if ((kind === 'tasks' || kind === 'notes' || kind === 'habits') && record.deletedAt) {
+    return { kind, id: record.id, title: String(record.title) };
+  }
+}
+
 export class MarkdownVault {
   private readonly cache = new Map<Collection, unknown[]>();
   private readonly subscribers = new Set<() => void>();
@@ -185,12 +192,23 @@ export class MarkdownVault {
   }
 
   restore(file: VaultFile) {
+    if (!this.snapshot.trash.includes(file)) throw new Error('الملف غير موجود في السلة');
     const { key } = decodeRecord(file);
     const current = indexFiles(this.snapshot.files);
     if (current.has(key)) throw new Error('يوجد سجل نشط بالمعرّف نفسه');
     const files = [...current.values(), file];
     indexFiles(files);
     this.commit({ ...this.snapshot, files, trash: this.snapshot.trash.filter(item => item !== file) });
+  }
+
+  purgeTrash(selected: readonly VaultFile[]) {
+    const selection = new Set(selected);
+    const { files, trash } = this.snapshot;
+    const keptFiles = files.filter(file => !selection.has(file) || !trashedRecord(file));
+    const keptTrash = trash.filter(file => !selection.has(file));
+    const removed = files.length - keptFiles.length + trash.length - keptTrash.length;
+    if (removed) this.commit({ ...this.snapshot, files: keptFiles.length === files.length ? files : keptFiles, trash: keptTrash });
+    return removed;
   }
 
   resolve(key: string, choice: 'local' | 'external') {
@@ -236,8 +254,8 @@ export class MarkdownVault {
     const conflicts = new Map(this.snapshot.conflicts.map(conflict => [conflict.key, conflict]));
     const accepted = indexFiles(this.snapshot.files);
     const changes: Array<{ key: string; before?: VaultFile; after?: VaultFile }> = [];
-    const trash = [...this.snapshot.trash];
-    const trashed = (file: VaultFile) => { if (!trash.some(existing => sameFile(existing, file))) trash.push(file); };
+    const startingTrash = this.snapshot.trash;
+    const newlyTrashed: VaultFile[] = [];
 
     for (const key of keys) {
       const local = localBefore.get(key);
@@ -247,7 +265,7 @@ export class MarkdownVault {
       if (conflicts.has(key)) {
         const conflict = conflicts.get(key)!;
         if (!sameFile(previous, external)) {
-          if (conflict.external && !sameFile(conflict.external, external)) trashed(conflict.external);
+          if (conflict.external && !sameFile(conflict.external, external)) newlyTrashed.push(conflict.external);
           conflicts.set(key, { key, local, external });
         }
       } else if (sameFile(previous, external)) {
@@ -255,7 +273,7 @@ export class MarkdownVault {
       } else if (sameFile(previous, local)) {
         if (external) accepted.set(key, external);
         else {
-          if (local) trashed(local);
+          if (local && !trashedRecord(local)) newlyTrashed.push(local);
           accepted.delete(key);
         }
       } else {
@@ -290,7 +308,11 @@ export class MarkdownVault {
     }
     const files = [...accepted.values()];
     indexFiles(files);
-    for (const removed of this.snapshot.trash) trashed(removed);
+    const trash = [...this.snapshot.trash];
+    // Keep restorations and permanent deletions that happened while the target was writing.
+    for (const file of newlyTrashed) {
+      if (!startingTrash.some(existing => sameFile(existing, file)) && !trash.some(existing => sameFile(existing, file))) trash.push(file);
+    }
     this.commit({
       files: files.length === this.snapshot.files.length && files.every((file, index) => file === this.snapshot.files[index]) ? this.snapshot.files : files,
       baselines: { ...this.snapshot.baselines, [targetId]: [...remote.values()] },

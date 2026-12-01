@@ -107,7 +107,7 @@ export function KnowledgeApp() {
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 w-fit">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-surface border border-slate-200 dark:border-slate-800 w-fit">
           <button
             type="button"
             onClick={() => setSection('notes')}
@@ -144,7 +144,7 @@ export function KnowledgeApp() {
       {section === 'notes' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* Pane 1: Categories & Tags */}
-          <aside className="lg:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-3.5 space-y-3">
+          <aside className="lg:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-3.5 space-y-3">
             <button
               type="button"
               onClick={() => {
@@ -159,7 +159,7 @@ export function KnowledgeApp() {
                 });
                 setSelectedNoteId(created.id);
               }}
-              className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center justify-center gap-1"
+              className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center justify-center gap-1"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>ملاحظة جديدة</span>
@@ -175,7 +175,7 @@ export function KnowledgeApp() {
                   className={`w-full text-right px-2.5 py-1.5 rounded-lg text-xs ${
                     selectedCategory === cat
                       ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300 font-semibold'
-                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      : 'text-slate-600 dark:text-slate-400 hover:bg-muted dark:hover:bg-strong'
                   }`}
                 >
                   {cat}
@@ -185,12 +185,12 @@ export function KnowledgeApp() {
           </aside>
 
           {/* Pane 2: Notes List */}
-          <div className="lg:col-span-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-3.5 space-y-3">
+          <div className="lg:col-span-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-3.5 space-y-3">
             <input
               value={noteSearch}
               onChange={(e) => setNoteSearch(e.target.value)}
               placeholder="بحث في الملاحظات..."
-              className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-xs outline-none"
+              className="w-full h-9 px-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-xs outline-none"
             />
             <div className="space-y-1.5 max-h-[540px] overflow-y-auto">
               {filteredNotes.map((n) => (
@@ -201,7 +201,7 @@ export function KnowledgeApp() {
                   className={`w-full p-3 rounded-xl border text-right space-y-1 transition-colors ${
                     selectedNote?.id === n.id
                       ? 'border-sky-500 bg-sky-500/10'
-                      : 'border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0D1526]'
+                      : 'border-slate-200/70 dark:border-slate-800 bg-subtle/50 dark:bg-subtle'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
@@ -218,7 +218,7 @@ export function KnowledgeApp() {
           </div>
 
           {/* Pane 3: Open Note (Markdown Editor + Preview + WikiLinks + Backlinks + History) */}
-          <section className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-4">
+          <section className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-4">
             {selectedNote ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-slate-800">
@@ -249,7 +249,7 @@ export function KnowledgeApp() {
                     >
                       <Star className="w-3.5 h-3.5" />
                     </button>
-                    <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-100 dark:bg-[#0D1526]">
+                    <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-muted">
                       {(['edit', 'split', 'preview'] as const).map((m) => (
                         <button
                           key={m}
@@ -288,15 +288,15 @@ export function KnowledgeApp() {
                 </div>
 
                 <div className="flex flex-wrap gap-2 text-xs">
-                  <label>Project <select className="border dark:border-slate-700 rounded-lg p-1 dark:bg-[#0B1222]" value={selectedNote.projectId ?? ''}
+                  <label>Project <select className="border dark:border-slate-700 rounded-lg p-1 dark:bg-inset" value={selectedNote.projectId ?? ''}
                     onChange={event => updateNote(selectedNote.id, { projectId: event.target.value || undefined })}>
                     <option value="">بدون</option>{paraItems.filter(item => item.kind === 'project').map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
                   </select></label>
-                  <label>Area <select className="border dark:border-slate-700 rounded-lg p-1 dark:bg-[#0B1222]" value={selectedNote.areaId ?? ''}
+                  <label>Area <select className="border dark:border-slate-700 rounded-lg p-1 dark:bg-inset" value={selectedNote.areaId ?? ''}
                     onChange={event => updateNote(selectedNote.id, { areaId: event.target.value || undefined })}>
                     <option value="">بدون</option>{paraItems.filter(item => item.kind === 'area').map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
                   </select></label>
-                  <label>الكتاب <select className="border dark:border-slate-700 rounded-lg p-1 dark:bg-[#0B1222]" value={selectedNote.bookId ?? ''}
+                  <label>الكتاب <select className="border dark:border-slate-700 rounded-lg p-1 dark:bg-inset" value={selectedNote.bookId ?? ''}
                     onChange={event => updateNote(selectedNote.id, { bookId: event.target.value || undefined, bookPage: undefined })}>
                     <option value="">بدون</option>{books.map(book => <option key={book.id} value={book.id}>{book.title}</option>)}
                   </select></label>
@@ -313,11 +313,11 @@ export function KnowledgeApp() {
                       rows={12}
                       value={selectedNote.content}
                       onChange={(e) => updateNote(selectedNote.id, { content: e.target.value })}
-                      className="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-xs font-mono leading-relaxed outline-none focus:border-sky-500"
+                      className="w-full p-3.5 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-xs font-mono leading-relaxed outline-none focus:border-sky-500"
                     />
                   )}
                   {(editorMode === 'preview' || editorMode === 'split') && (
-                    <div className="p-4 rounded-xl bg-slate-50/70 dark:bg-[#0D1526] border border-slate-200/80 dark:border-slate-800 min-h-[240px]">
+                    <div className="p-4 rounded-xl bg-subtle/70 dark:bg-subtle border border-slate-200/80 dark:border-slate-800 min-h-[240px]">
                       <MarkdownPreview
                         content={selectedNote.content}
                         onWikiLinkClick={(targetTitle) => {
@@ -376,7 +376,7 @@ export function KnowledgeApp() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Decks & Add Card */}
           <aside className="lg:col-span-4 space-y-4">
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-4 space-y-2">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-4 space-y-2">
               <div className="text-xs font-bold">المجموعات (Decks)</div>
               {decks.map((d) => {
                 const due = flashcards.filter(
@@ -393,7 +393,7 @@ export function KnowledgeApp() {
                     className={`w-full px-3 py-2 rounded-xl text-xs flex items-center justify-between ${
                       selectedDeck === d
                         ? 'bg-violet-600 text-white font-semibold'
-                        : 'bg-slate-50 dark:bg-[#0D1526] text-slate-700 dark:text-slate-300'
+                        : 'bg-subtle text-slate-700 dark:text-slate-300'
                     }`}
                   >
                     <span className="truncate">{d}</span>
@@ -416,7 +416,7 @@ export function KnowledgeApp() {
                 setNewCardFront('');
                 setNewCardBack('');
               }}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-4 space-y-3 text-xs"
+              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-4 space-y-3 text-xs"
             >
               <div className="font-bold">إضافة بطاقة جديدة</div>
               <div className="flex gap-1.5">
@@ -424,7 +424,7 @@ export function KnowledgeApp() {
                   type="button"
                   onClick={() => setNewCardType('language')}
                   className={`flex-1 py-1.5 rounded-lg font-semibold ${
-                    newCardType === 'language' ? 'bg-violet-600 text-white' : 'bg-slate-100 dark:bg-slate-800'
+                    newCardType === 'language' ? 'bg-violet-600 text-white' : 'bg-muted dark:bg-strong'
                   }`}
                 >
                   تعلّم لغات
@@ -433,7 +433,7 @@ export function KnowledgeApp() {
                   type="button"
                   onClick={() => setNewCardType('concept')}
                   className={`flex-1 py-1.5 rounded-lg font-semibold ${
-                    newCardType === 'concept' ? 'bg-sky-600 text-white' : 'bg-slate-100 dark:bg-slate-800'
+                    newCardType === 'concept' ? 'bg-sky-600 text-white' : 'bg-muted dark:bg-strong'
                   }`}
                 >
                   مفهوم / اقتباس
@@ -443,17 +443,17 @@ export function KnowledgeApp() {
                 value={newCardFront}
                 onChange={(e) => setNewCardFront(e.target.value)}
                 placeholder={newCardType === 'language' ? 'الكلمة (مثل: die Erfahrung)' : 'السؤال'}
-                className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 outline-none"
+                className="w-full h-9 px-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 outline-none"
               />
               <input
                 value={newCardBack}
                 onChange={(e) => setNewCardBack(e.target.value)}
                 placeholder={newCardType === 'language' ? 'المعنى والمثال' : 'الإجابة'}
-                className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 outline-none"
+                className="w-full h-9 px-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 outline-none"
               />
               <button
                 type="submit"
-                className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold"
+                className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-semibold"
               >
                 حفظ البطاقة
               </button>
@@ -461,7 +461,7 @@ export function KnowledgeApp() {
           </aside>
 
           {/* Active Flashcard Review Stage */}
-          <section className="lg:col-span-8 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-6 sm:p-8 space-y-6">
+          <section className="lg:col-span-8 rounded-3xl border border-slate-200 dark:border-slate-800 bg-surface p-6 sm:p-8 space-y-6">
             {currentCard ? (
               <>
                 <div className="flex items-center justify-between text-xs text-slate-500">
@@ -471,7 +471,7 @@ export function KnowledgeApp() {
                   </span>
                 </div>
 
-                <div className="min-h-[220px] rounded-2xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/80 dark:border-slate-800 p-6 flex flex-col items-center justify-center text-center gap-3">
+                <div className="min-h-[220px] rounded-2xl bg-subtle border border-slate-200/80 dark:border-slate-800 p-6 flex flex-col items-center justify-center text-center gap-3">
                   <span className="text-[11px] font-semibold text-violet-500">
                     {currentCard.cardType === 'language' ? 'بطاقة لغة' : 'بطاقة معرفة / اقتباس'}
                   </span>
@@ -564,7 +564,7 @@ export function KnowledgeApp() {
 
       {/* SECTION 3: Quick Capture Inbox */}
       {section === 'inbox' && (
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-4">
+        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-4">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -578,7 +578,7 @@ export function KnowledgeApp() {
               value={captureInput}
               onChange={(e) => setCaptureInput(e.target.value)}
               placeholder="التقط فكرة سريعة ثم حوّلها لاحقًا إلى ملاحظة أو مهمة أو مشروع..."
-              className="flex-1 h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-sky-500"
+              className="flex-1 h-11 px-3.5 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-sky-500"
             />
             <button
               type="submit"
@@ -595,7 +595,7 @@ export function KnowledgeApp() {
               {inboxCaptures.map((cap) => (
                 <div
                   key={cap.id}
-                  className="p-4 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="p-4 rounded-xl bg-subtle border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div>
                     <div className="text-sm font-medium">{cap.text}</div>

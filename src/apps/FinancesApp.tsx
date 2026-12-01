@@ -174,7 +174,7 @@ export function FinancesApp() {
           <button
             type="button"
             onClick={() => updateSettings({ privacyHidden: !hidden })}
-            className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] text-xs font-semibold flex items-center gap-1.5"
+            className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-surface text-xs font-semibold flex items-center gap-1.5"
           >
             {hidden ? <Eye className="w-4 h-4 text-sky-500" /> : <EyeOff className="w-4 h-4 text-slate-400" />}
             <span>{hidden ? 'إظهار الأرقام' : 'إخفاء الأرقام'}</span>
@@ -183,7 +183,7 @@ export function FinancesApp() {
           <button
             type="button"
             onClick={() => setShowCsvModal(true)}
-            className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] text-xs font-medium flex items-center gap-1.5"
+            className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-surface text-xs font-medium flex items-center gap-1.5"
           >
             <FileSpreadsheet className="w-4 h-4 text-teal-500" />
             <span>استيراد CSV</span>
@@ -195,7 +195,7 @@ export function FinancesApp() {
               setPrefilledCat(null);
               setShowAddModal(true);
             }}
-            className="h-9 px-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-1.5"
+            className="h-9 px-3.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
             <span>معاملة / تحويل جديد</span>
@@ -205,7 +205,7 @@ export function FinancesApp() {
 
       {/* Sub-navigation */}
       <div className="max-w-full overflow-x-auto">
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 w-fit shrink-0">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-surface border border-slate-200 dark:border-slate-800 w-fit shrink-0">
           {([
             ['overview', 'نظرة عامة والمحافظ'],
             ['transactions', 'المعاملات اليومية'],
@@ -236,11 +236,11 @@ export function FinancesApp() {
         </>}
         {tab === 'debts' && <button className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs" onClick={() => setSetup({ type: 'debt' })}>إضافة دين</button>}
         {tab === 'priority-report' && <>
-          <select aria-label="فترة التقرير" className="rounded-lg border dark:border-slate-700 dark:bg-[#11192C] px-2 text-xs" value={period}
+          <select aria-label="فترة التقرير" className="rounded-lg border dark:border-slate-700 dark:bg-surface px-2 text-xs" value={period}
             onChange={event => setPeriod(event.target.value as typeof period)}>
             <option value="month">شهري</option><option value="day">يومي</option><option value="all">كل الفترات</option>
           </select>
-          {period !== 'all' && <input aria-label="تاريخ التقرير" className="rounded-lg border dark:border-slate-700 dark:bg-[#11192C] px-2 text-xs"
+          {period !== 'all' && <input aria-label="تاريخ التقرير" className="rounded-lg border dark:border-slate-700 dark:bg-surface px-2 text-xs"
             type={period === 'month' ? 'month' : 'date'} value={period === 'month' ? reportDate.slice(0,7) : reportDate}
             onChange={event => setReportDate(period === 'month' ? event.target.value + '-01' : event.target.value)} />}
           <button className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs" onClick={exportReport}>تصدير التقرير CSV</button>
@@ -250,23 +250,23 @@ export function FinancesApp() {
 
       {/* KPI Row (Strictly tabular figures & transfers separated) */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C]">
+        <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface">
           <div className="text-xs text-slate-500">إجمالي المحافظ المدرجة</div>
           <div className="text-2xl font-bold font-mono-num mt-1">{formatCurrency(summary.totalBalance, hidden)}</div>
         </div>
-        <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C]">
+        <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface">
           <div className="text-xs text-slate-500">إجمالي الدخل</div>
           <div className="text-2xl font-bold font-mono-num text-emerald-500 mt-1">
             +{formatCurrency(summary.totalIncome, hidden)}
           </div>
         </div>
-        <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C]">
+        <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface">
           <div className="text-xs text-slate-500">إجمالي المصروفات</div>
           <div className="text-2xl font-bold font-mono-num text-rose-500 mt-1">
             -{formatCurrency(summary.totalExpense, hidden)}
           </div>
         </div>
-        <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C]">
+        <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface">
           <div className="text-xs text-slate-500">تحويلات بين المحافظ (مستقلة)</div>
           <div className="text-2xl font-bold font-mono-num text-sky-500 mt-1">
             {formatCurrency(summary.totalTransfers, hidden)}
@@ -277,7 +277,7 @@ export function FinancesApp() {
       {tab === 'overview' && (
         <div className="space-y-6">
           {/* Compact 3-Tier Expense Priority Summary Card (Green Happy / Yellow Meh / Red Wow) */}
-          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-4">
+          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-bold">توزيع المصاريف حسب الأولوية (أساسي · عادي · ترفيهي)</h2>
@@ -295,7 +295,7 @@ export function FinancesApp() {
 
             {/* Stacked Proportion Bar */}
             <div
-              className="h-3.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex"
+              className="h-3.5 rounded-full bg-muted dark:bg-strong overflow-hidden flex"
               aria-label="شريط نسب المصاريف حسب الأولوية"
             >
               {priorityReport.tiers.map((tier) => {
@@ -323,7 +323,7 @@ export function FinancesApp() {
                       setReportSelectedTier(tier.priority);
                       setTab('priority-report');
                     }}
-                    className="p-3 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/80 dark:border-slate-800 hover:border-sky-500/40 flex items-center justify-between gap-3 text-right transition-colors"
+                    className="p-3 rounded-xl bg-subtle border border-slate-200/80 dark:border-slate-800 hover:border-sky-500/40 flex items-center justify-between gap-3 text-right transition-colors"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <ExpensePriorityEmoji priority={tier.priority} size="md" />
@@ -383,7 +383,7 @@ export function FinancesApp() {
 
           {/* Visual Income vs Expense & Recent Transactions with Circular Category Icons */}
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-4">
+            <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold">مقارنة التدفق المالي بين الفترات</h2>
                 <span className="text-xs text-slate-500">سبتمبر — نوفمبر 2026</span>
@@ -405,7 +405,7 @@ export function FinancesApp() {
               </div>
             </div>
 
-            <div className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-3">
+            <div className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold">أحدث المعاملات</h2>
                 <button
@@ -434,7 +434,7 @@ export function FinancesApp() {
                   return (
                     <div
                       key={tx.id}
-                      className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0D1526] flex items-center justify-between gap-2.5 text-xs"
+                      className="p-2.5 rounded-xl bg-subtle flex items-center justify-between gap-2.5 text-xs"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <FinanceCategoryBadge {...catVisual} size="sm" />
@@ -485,7 +485,7 @@ export function FinancesApp() {
                 className={`h-8 px-3 rounded-lg text-xs font-semibold transition-colors ${
                   txPriorityFilter === 'all'
                     ? 'bg-sky-600 text-white'
-                    : 'bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                    : 'bg-surface border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
                 }`}
               >
                 كل المعاملات
@@ -500,7 +500,7 @@ export function FinancesApp() {
                     className={`h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
                       active
                         ? meta.activeButtonClass
-                        : 'bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                        : 'bg-surface border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     <ExpensePriorityEmoji priority={meta.id} size="xs" />
@@ -515,16 +515,16 @@ export function FinancesApp() {
           </div>
 
           {groupedByDay.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-10 text-center text-sm text-slate-500">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-10 text-center text-sm text-slate-500">
               لا توجد معاملات مطابقة لهذا التصنيف حاليًا.
             </div>
           ) : (
             groupedByDay.map(([day, list]) => (
               <div
                 key={day}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] overflow-hidden"
+                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface overflow-hidden"
               >
-                <div className="px-4 py-2.5 bg-slate-50 dark:bg-[#0D1526] border-b border-slate-200 dark:border-slate-800 text-xs font-mono-num font-semibold text-slate-500">
+                <div className="px-4 py-2.5 bg-subtle border-b border-slate-200 dark:border-slate-800 text-xs font-mono-num font-semibold text-slate-500">
                   {day === TODAY_ISO ? `اليوم (${day})` : day}
                 </div>
                 <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -576,7 +576,7 @@ export function FinancesApp() {
                         <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
                           {resolvedPriority && (
                             <div
-                              className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#0B1222] border border-slate-200/70 dark:border-slate-800"
+                              className="flex items-center gap-1 p-1 rounded-xl bg-muted dark:bg-inset border border-slate-200/70 dark:border-slate-800"
                               role="group"
                               aria-label={`تغيير أولوية ${tx.category}`}
                             >
@@ -592,7 +592,7 @@ export function FinancesApp() {
                                     aria-pressed={isSel}
                                     className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all ${
                                       isSel
-                                        ? 'bg-white dark:bg-[#19243D] ring-2 ring-sky-500 scale-105 shadow-sm'
+                                        ? 'bg-surface dark:bg-raised ring-2 ring-sky-500 scale-105 shadow-sm'
                                         : 'opacity-45 hover:opacity-100'
                                     }`}
                                   >
@@ -634,7 +634,7 @@ export function FinancesApp() {
           {/* Top Visual Report Banner: Interactive SVG Donut Chart + 3 Emoji KPI Cards */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Donut Chart Card */}
-            <div className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 flex flex-col items-center justify-between gap-4">
+            <div className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 flex flex-col items-center justify-between gap-4">
               <div className="w-full flex items-center justify-between">
                 <div>
                   <h2 className="text-base font-bold">تقرير أولوية المصاريف</h2>
@@ -673,7 +673,7 @@ export function FinancesApp() {
                 return (
                   <div
                     key={tier.priority}
-                    className={`rounded-2xl border p-4 bg-white dark:bg-[#11192C] transition-all space-y-3 ${
+                    className={`rounded-2xl border p-4 bg-surface transition-all space-y-3 ${
                       isSelected
                         ? 'border-sky-500 ring-2 ring-sky-500/20'
                         : 'border-slate-200 dark:border-slate-800'
@@ -707,7 +707,7 @@ export function FinancesApp() {
                       </div>
                     </div>
 
-                    <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div className="h-2.5 rounded-full bg-muted dark:bg-strong overflow-hidden">
                       <div
                         className="h-full rounded-full transition-all"
                         style={{ width: `${tier.percentage}%`, backgroundColor: meta.color }}
@@ -722,7 +722,7 @@ export function FinancesApp() {
                           return (
                             <div
                               key={`${slice.category}/${slice.subCategory ?? ''}`}
-                              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/70 dark:border-slate-800 text-xs"
+                              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-subtle border border-slate-200/70 dark:border-slate-800 text-xs"
                             >
                               <FinanceCategoryBadge {...vis} size="xs" />
                               <span className="font-medium">
@@ -743,7 +743,7 @@ export function FinancesApp() {
           </div>
 
           {/* Detailed Expense List inside Report with Live Re-Classification */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] overflow-hidden">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface overflow-hidden">
             <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-bold">
@@ -761,7 +761,7 @@ export function FinancesApp() {
                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${
                     reportSelectedTier === 'all'
                       ? 'bg-sky-600 text-white'
-                      : 'bg-slate-100 dark:bg-[#0D1526] text-slate-600 dark:text-slate-300'
+                      : 'bg-muted text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   الكل
@@ -774,7 +774,7 @@ export function FinancesApp() {
                     className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${
                       reportSelectedTier === m.id
                         ? m.activeButtonClass
-                        : 'bg-slate-100 dark:bg-[#0D1526] text-slate-600 dark:text-slate-300'
+                        : 'bg-muted text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     <ExpensePriorityEmoji priority={m.id} size="xs" />
@@ -806,7 +806,7 @@ export function FinancesApp() {
                     </div>
 
                     <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                      <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#0B1222] border border-slate-200/70 dark:border-slate-800">
+                      <div className="flex items-center gap-1 p-1 rounded-xl bg-muted dark:bg-inset border border-slate-200/70 dark:border-slate-800">
                         {EXPENSE_PRIORITY_LIST.map((m) => {
                           const isSel = resolvedPriority === m.id;
                           return (
@@ -818,7 +818,7 @@ export function FinancesApp() {
                               aria-label={`تغيير أولوية ${tx.category} إلى ${m.label}`}
                               className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all ${
                                 isSel
-                                  ? 'bg-white dark:bg-[#19243D] ring-2 ring-sky-500 scale-105 shadow-sm'
+                                  ? 'bg-surface dark:bg-raised ring-2 ring-sky-500 scale-105 shadow-sm'
                                   : 'opacity-45 hover:opacity-100'
                               }`}
                             >
@@ -841,7 +841,7 @@ export function FinancesApp() {
 
       {/* Masarif-Style Categories Directory with Default Priority Badges & Customization */}
       {tab === 'categories' && (
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] overflow-hidden">
+        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface overflow-hidden">
           <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
@@ -850,7 +850,7 @@ export function FinancesApp() {
                   اضغط على القسم لتسجيل معاملة عليه مباشرة (رئيسي أو فرعي)، ويمكنك تعديل الأولوية الافتراضية لكل قسم من الإيموجي بجانبه
                 </p>
               </div>
-              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#0D1526] w-full sm:w-72">
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-muted w-full sm:w-72">
                 {([
                   ['income', 'الدخل'],
                   ['expense', 'المصروف'],
@@ -879,7 +879,7 @@ export function FinancesApp() {
                 onChange={(e) => setCatSearch(e.target.value)}
                 placeholder="بحث في الأقسام الرئيسية والفرعية..."
                 aria-label="بحث في الأقسام"
-                className="w-full h-10 pr-10 pl-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-emerald-500"
+                className="w-full h-10 pr-10 pl-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-emerald-500"
               />
             </div>
           </div>
@@ -900,7 +900,7 @@ export function FinancesApp() {
                 return (
                   <div key={parent.id}>
                     {/* Parent Category Row — directly selectable without subcategory */}
-                    <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-2 hover:bg-slate-50 dark:hover:bg-[#152039] transition-colors">
+                    <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-2 hover:bg-subtle dark:hover:bg-raised transition-colors">
                       <button
                         type="button"
                         onClick={() => openModalWithCategory(parent.group, parent.name)}
@@ -929,7 +929,7 @@ export function FinancesApp() {
                       <div className="flex items-center gap-2 shrink-0">
                         {showDefaultPriority && (
                           <div
-                            className="hidden sm:flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-100 dark:bg-[#0B1222] border border-slate-200/70 dark:border-slate-800"
+                            className="hidden sm:flex items-center gap-0.5 p-0.5 rounded-lg bg-muted dark:bg-inset border border-slate-200/70 dark:border-slate-800"
                             role="group"
                             aria-label={`الأولوية الافتراضية لقسم ${parent.name}`}
                           >
@@ -942,7 +942,7 @@ export function FinancesApp() {
                                 aria-label={`تعيين افتراضي ${parent.name} إلى ${m.label}`}
                                 className={`w-6 h-6 rounded-md flex items-center justify-center transition-all ${
                                   parentDefaultPrio === m.id
-                                    ? 'bg-white dark:bg-[#19243D] ring-1 ring-sky-500 shadow-sm'
+                                    ? 'bg-surface dark:bg-raised ring-1 ring-sky-500 shadow-sm'
                                     : 'opacity-40 hover:opacity-100'
                                 }`}
                               >
@@ -963,7 +963,7 @@ export function FinancesApp() {
 
                     {/* Indented Subcategory Rows */}
                     {parent.children && parent.children.length > 0 && (
-                      <div className="bg-slate-50/60 dark:bg-[#0C1324] divide-y divide-slate-100 dark:divide-slate-800/60 border-t border-slate-100 dark:border-slate-800/70">
+                      <div className="bg-subtle/60 dark:bg-inset divide-y divide-slate-100 dark:divide-slate-800/60 border-t border-slate-100 dark:border-slate-800/70">
                         {parent.children.map((sub) => {
                           const subDefaultPrio = getDefaultExpensePriority(
                             parent.name,
@@ -973,7 +973,7 @@ export function FinancesApp() {
                           return (
                             <div
                               key={sub.id}
-                              className="pr-10 sm:pr-14 pl-4 sm:pl-5 py-2.5 flex items-center justify-between gap-2 hover:bg-slate-100/80 dark:hover:bg-[#152039] transition-colors"
+                              className="pr-10 sm:pr-14 pl-4 sm:pl-5 py-2.5 flex items-center justify-between gap-2 hover:bg-muted/80 dark:hover:bg-raised transition-colors"
                             >
                               <button
                                 type="button"
@@ -1000,7 +1000,7 @@ export function FinancesApp() {
                               <div className="flex items-center gap-2 shrink-0">
                                 {showDefaultPriority && (
                                   <div
-                                    className="hidden sm:flex items-center gap-0.5 p-0.5 rounded-lg bg-white dark:bg-[#0B1222] border border-slate-200/70 dark:border-slate-800"
+                                    className="hidden sm:flex items-center gap-0.5 p-0.5 rounded-lg bg-surface dark:bg-inset border border-slate-200/70 dark:border-slate-800"
                                     role="group"
                                     aria-label={`الأولوية الافتراضية لقسم ${sub.name}`}
                                   >
@@ -1013,7 +1013,7 @@ export function FinancesApp() {
                                         aria-label={`تعيين افتراضي ${sub.name} إلى ${m.label}`}
                                         className={`w-6 h-6 rounded-md flex items-center justify-center transition-all ${
                                           subDefaultPrio === m.id
-                                            ? 'bg-slate-100 dark:bg-[#19243D] ring-1 ring-sky-500 shadow-sm'
+                                            ? 'bg-muted dark:bg-raised ring-1 ring-sky-500 shadow-sm'
                                             : 'opacity-40 hover:opacity-100'
                                         }`}
                                       >
@@ -1046,7 +1046,7 @@ export function FinancesApp() {
       {/* Budgets & Savings Goals */}
       {tab === 'budgets' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-4">
+          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-4">
             <h2 className="text-sm font-bold">الميزانيات الشهرية حسب التصنيف</h2>
             {budgets.map((b) => {
               const pct = Math.min(100, Math.round((b.spent / b.limit) * 100));
@@ -1064,7 +1064,7 @@ export function FinancesApp() {
                       {formatCurrency(b.spent, hidden)} / {formatCurrency(b.limit, hidden)} ({pct}%)
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div className="h-2 rounded-full bg-muted dark:bg-strong overflow-hidden">
                     <div
                       className="h-full rounded-full"
                       style={{ width: `${pct}%`, backgroundColor: pct > 85 ? '#F59E0B' : b.color }}
@@ -1075,17 +1075,17 @@ export function FinancesApp() {
             })}
           </section>
 
-          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-4">
+          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-4">
             <h2 className="text-sm font-bold">أهداف الادخار</h2>
             {savingsGoals.map((g) => {
               const pct = Math.round((g.current / g.target) * 100);
               return (
-                <div key={g.id} className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0D1526] space-y-2">
+                <div key={g.id} className="p-3.5 rounded-xl bg-subtle space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold">{g.title}<button type="button" onClick={() => setSetup({ type: 'goal', editing: g })} className="mr-2 text-xs text-sky-500">تعديل</button></span>
                     <span className="font-mono-num text-sky-500 font-bold">{pct}%</span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                  <div className="h-2 rounded-full bg-strong overflow-hidden">
                     <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: g.color }} />
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-slate-500 font-mono-num">
@@ -1115,7 +1115,7 @@ export function FinancesApp() {
             return (
               <div
                 key={d.id}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-3"
+                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-3"
               >
                 <div className="flex items-center justify-between text-xs">
                   <span
@@ -1132,7 +1132,7 @@ export function FinancesApp() {
                   <h3 className="text-base font-bold">{d.person}</h3>
                   <p className="text-xs text-slate-500">{d.title}<button className="mr-2 text-xs text-sky-500" type="button" onClick={() => setSetup({ type: 'debt', editing: d })}>تعديل</button></p>
                 </div>
-                <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div className="h-2 rounded-full bg-muted dark:bg-strong overflow-hidden">
                   <div className="h-full bg-sky-500 rounded-full" style={{ width: `${pct}%` }} />
                 </div>
                 <div className="flex items-center justify-between text-xs font-mono-num">
@@ -1141,7 +1141,7 @@ export function FinancesApp() {
                     type="button"
                     disabled={remaining <= 0}
                     onClick={() => payDebtInstallment(d.id)}
-                    className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-semibold"
+                    className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white font-semibold"
                   >
                     تسجيل دفعة ({formatCurrency(d.installmentAmount ?? 500, hidden)})
                   </button>
@@ -1407,7 +1407,7 @@ function AddTransactionModal({
         aria-modal="true"
         aria-label="إضافة معاملة مالية أو تحويل"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl"
+        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl"
       >
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold">تسجيل معاملة سريعة</h2>
@@ -1415,14 +1415,14 @@ function AddTransactionModal({
             type="button"
             onClick={onClose}
             aria-label="إغلاق"
-            className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+            className="w-8 h-8 rounded-lg hover:bg-muted dark:hover:bg-strong flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Income / Expense / Transfer Segmented Picker */}
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#0D1526]">
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-muted">
           {([
             ['expense', 'مصروف'],
             ['income', 'دخل'],
@@ -1452,7 +1452,7 @@ function AddTransactionModal({
                 setAmount(e.target.value);
                 setError(null);
               }}
-              className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 font-mono-num text-sm outline-none focus:border-sky-500"
+              className="w-full h-10 px-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 font-mono-num text-sm outline-none focus:border-sky-500"
             />
           </label>
 
@@ -1461,7 +1461,7 @@ function AddTransactionModal({
             <select
               value={walletId}
               onChange={(e) => setWalletId(e.target.value)}
-              className="w-full h-10 px-2.5 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700"
+              className="w-full h-10 px-2.5 rounded-xl bg-inset border border-slate-200 dark:border-slate-700"
             >
               {wallets.map((w) => (
                 <option key={w.id} value={w.id}>
@@ -1477,7 +1477,7 @@ function AddTransactionModal({
               <select
                 value={toWalletId}
                 onChange={(e) => setToWalletId(e.target.value)}
-                className="w-full h-10 px-2.5 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700"
+                className="w-full h-10 px-2.5 rounded-xl bg-inset border border-slate-200 dark:border-slate-700"
               >
                 {wallets.map((w) => (
                   <option key={w.id} value={w.id}>
@@ -1511,7 +1511,7 @@ function AddTransactionModal({
               <button
                 type="button"
                 onClick={() => setPickerOpen((v) => !v)}
-                className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 hover:border-sky-500 flex items-center justify-between gap-3 transition-colors"
+                className="w-full p-2.5 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 hover:border-sky-500 flex items-center justify-between gap-3 transition-colors"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <FinanceCategoryBadge {...selectedVisual} size="sm" />
@@ -1530,9 +1530,9 @@ function AddTransactionModal({
 
               {/* Interactive Masarif Category Picker Tree */}
               {pickerOpen && (
-                <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0D1526] overflow-hidden">
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-surface dark:bg-subtle overflow-hidden">
                   <div className="p-2.5 border-b border-slate-200 dark:border-slate-800 space-y-2">
-                    <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-slate-100 dark:bg-[#11192C]">
+                    <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-muted dark:bg-surface">
                       {([
                         ['income', 'الدخل'],
                         ['expense', 'المصروف'],
@@ -1556,7 +1556,7 @@ function AddTransactionModal({
                         value={pickerSearch}
                         onChange={(e) => setPickerSearch(e.target.value)}
                         placeholder="ابحث عن قسم رئيسي أو فرعي..."
-                        className="w-full h-8 pr-8 pl-2.5 rounded-lg bg-slate-50 dark:bg-[#090E1A] border border-slate-200 dark:border-slate-700 text-xs outline-none"
+                        className="w-full h-8 pr-8 pl-2.5 rounded-lg bg-subtle dark:bg-canvas border border-slate-200 dark:border-slate-700 text-xs outline-none"
                       />
                     </div>
                   </div>
@@ -1577,7 +1577,7 @@ function AddTransactionModal({
                             className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-right transition-colors ${
                               isParentSelected
                                 ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
-                                : 'hover:bg-slate-50 dark:hover:bg-[#152039]'
+                                : 'hover:bg-subtle dark:hover:bg-raised'
                             }`}
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
@@ -1606,7 +1606,7 @@ function AddTransactionModal({
                           </button>
 
                           {parent.children && parent.children.length > 0 && (
-                            <div className="bg-slate-50/60 dark:bg-[#090F1E] divide-y divide-slate-100 dark:divide-slate-800/50">
+                            <div className="bg-subtle/60 dark:bg-canvas divide-y divide-slate-100 dark:divide-slate-800/50">
                               {parent.children.map((sub) => {
                                 const isSubSelected = category === parent.name && subCategory === sub.name;
                                 const subDefPrio = getDefaultExpensePriority(
@@ -1622,7 +1622,7 @@ function AddTransactionModal({
                                     className={`w-full pr-9 pl-3 py-1.5 flex items-center justify-between gap-2 text-right transition-colors ${
                                       isSubSelected
                                         ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
-                                        : 'hover:bg-slate-100 dark:hover:bg-[#152039]'
+                                        : 'hover:bg-muted dark:hover:bg-raised'
                                     }`}
                                   >
                                     <div className="flex items-center gap-2">
@@ -1674,7 +1674,7 @@ function AddTransactionModal({
                       className={`py-2.5 px-2 rounded-xl flex flex-col items-center justify-center gap-1.5 transition-all ${
                         active
                           ? m.activeButtonClass
-                          : 'bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-400'
+                          : 'bg-inset border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-400'
                       }`}
                     >
                       <ExpensePriorityEmoji priority={m.id} size="md" />
@@ -1692,7 +1692,7 @@ function AddTransactionModal({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="وصف مختصر للمعاملة..."
-              className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700"
+              className="w-full h-10 px-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700"
             />
           </label>
         </div>
@@ -1708,19 +1708,19 @@ function AddTransactionModal({
         </button>
 
         {showAdvanced && (
-          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0D1526] space-y-3 text-xs">
+          <div className="p-3.5 rounded-xl bg-subtle space-y-3 text-xs">
             <div className="grid grid-cols-2 gap-2">
               <input
                 value={counterparty}
                 onChange={(e) => setCounterparty(e.target.value)}
                 placeholder="الطرف / المتجر"
-                className="h-9 px-2.5 rounded-lg bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-700"
+                className="h-9 px-2.5 rounded-lg bg-surface border border-slate-200 dark:border-slate-700"
               />
               <input
                 value={splitNote}
                 onChange={(e) => setSplitNote(e.target.value)}
                 placeholder="تقسيم المعاملة (مثال: نصفها مع عمر)"
-                className="h-9 px-2.5 rounded-lg bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-700"
+                className="h-9 px-2.5 rounded-lg bg-surface border border-slate-200 dark:border-slate-700"
               />
             </div>
           </div>
@@ -1730,11 +1730,11 @@ function AddTransactionModal({
 
         <div className="grid grid-cols-2 gap-2 text-xs">
           <label>التاريخ<input required type="date" value={date} onChange={event => setDate(event.target.value)}
-            className="w-full p-2 rounded-lg border dark:border-slate-700 dark:bg-[#0B1222]" /></label>
+            className="w-full p-2 rounded-lg border dark:border-slate-700 dark:bg-inset" /></label>
           <label>الوقت<input required type="time" value={time} onChange={event => setTime(event.target.value)}
-            className="w-full p-2 rounded-lg border dark:border-slate-700 dark:bg-[#0B1222]" /></label>
+            className="w-full p-2 rounded-lg border dark:border-slate-700 dark:bg-inset" /></label>
           {type !== 'transfer' && <label className="col-span-2">التكرار<select value={recurrence} onChange={event => setRecurrence(event.target.value as typeof recurrence)}
-            className="w-full p-2 rounded-lg border dark:border-slate-700 dark:bg-[#0B1222]">
+            className="w-full p-2 rounded-lg border dark:border-slate-700 dark:bg-inset">
             <option value="none">بدون</option><option value="weekly">أسبوعيًا</option><option value="monthly">شهريًا</option>
           </select></label>}
         </div>
@@ -1749,7 +1749,7 @@ function AddTransactionModal({
           </button>
           <button
             type="submit"
-            className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold"
+            className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
           >
             حفظ المعاملة
           </button>
@@ -1780,7 +1780,7 @@ function CsvImportModal({ onClose, onImport, wallets, importKeys }: {
         aria-modal="true"
         aria-label="معاينة استيراد كشف CSV وتصحيح المعاملات"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl rounded-2xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl"
+        className="w-full max-w-xl rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl"
       >
         <div className="flex items-center justify-between">
           <div>
@@ -1791,7 +1791,7 @@ function CsvImportModal({ onClose, onImport, wallets, importKeys }: {
             type="button"
             onClick={onClose}
             aria-label="إغلاق"
-            className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+            className="w-8 h-8 rounded-lg hover:bg-muted dark:hover:bg-strong flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>
@@ -1799,7 +1799,7 @@ function CsvImportModal({ onClose, onImport, wallets, importKeys }: {
 
         <div className="flex flex-wrap gap-2 text-xs">
           <select aria-label="محفظة الاستيراد" value={walletId} onChange={event => { setWalletId(event.target.value); setRows([]); }}
-            className="rounded-xl border dark:border-slate-700 dark:bg-[#0B1222] p-2">
+            className="rounded-xl border dark:border-slate-700 dark:bg-inset p-2">
             <option value="">اختر محفظة</option>{wallets.map(wallet => <option key={wallet.id} value={wallet.id}>{wallet.name}</option>)}
           </select>
           <input aria-label="كشف CSV" type="file" disabled={!walletId} accept=".csv,.tsv,text/csv" onChange={event => {
@@ -1819,7 +1819,7 @@ function CsvImportModal({ onClose, onImport, wallets, importKeys }: {
           {rows.map((r) => (
             <div
               key={r.id}
-              className="p-3 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+              className="p-3 rounded-xl bg-subtle border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
             >
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -1844,7 +1844,7 @@ function CsvImportModal({ onClose, onImport, wallets, importKeys }: {
                     prev.map((x) => (x.id === r.id ? { ...x, suggestedCategory: e.target.value } : x))
                   )
                 }
-                className="h-8 px-2 rounded-lg bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-700"
+                className="h-8 px-2 rounded-lg bg-surface border border-slate-200 dark:border-slate-700"
               >
                 {FINANCE_CATEGORIES.filter(category => category.group === r.type).map((p) => (
                   <option key={p.id} value={p.name}>
@@ -1868,7 +1868,7 @@ function CsvImportModal({ onClose, onImport, wallets, importKeys }: {
             type="button"
             disabled={!rows.some(row => row.selected) || !walletId}
             onClick={() => onImport(rows.filter((r) => r.selected), walletId)}
-            className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold"
+            className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
           >
             استيراد {rows.filter((r) => r.selected).length} معاملات
           </button>

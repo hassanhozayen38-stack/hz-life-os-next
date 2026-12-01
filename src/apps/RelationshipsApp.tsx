@@ -43,7 +43,7 @@ export function RelationshipsApp() {
         <button
           type="button"
           onClick={() => setAddModalOpen(true)}
-          className="h-9 px-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-1.5 w-fit"
+          className="h-9 px-3.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center gap-1.5 w-fit"
         >
           <Plus className="w-4 h-4" />
           <span>إضافة شخص</span>
@@ -65,7 +65,7 @@ export function RelationshipsApp() {
             return (
               <article
                 key={person.id}
-                className={`p-4 rounded-2xl border bg-white dark:bg-[#11192C] flex flex-col justify-between gap-4 transition-colors ${
+                className={`p-4 rounded-2xl border bg-surface flex flex-col justify-between gap-4 transition-colors ${
                   isSelected ? 'border-sky-500' : 'border-slate-200 dark:border-slate-800 hover:border-sky-500/40'
                 }`}
               >
@@ -139,7 +139,7 @@ export function RelationshipsApp() {
         </section>
 
         {/* Contact Log & Editable Follow-Up / Project Link Pane */}
-        <aside className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-4">
+        <aside className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-4">
           {selected ? (
             <>
               <div className="flex items-center justify-between">
@@ -164,14 +164,14 @@ export function RelationshipsApp() {
                     type="date"
                     value={selected.nextFollowUpDate}
                     onChange={(e) => updatePerson(selected.id, { nextFollowUpDate: e.target.value })}
-                    className="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 font-mono-num"
+                    className="w-full h-9 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 font-mono-num"
                   />
                 </label>
                 <label className="space-y-1 text-xs">
                   <span className="text-slate-500">دورية المتابعة بالأيام</span>
                   <input type="number" min={1} max={365} value={selected.followUpDays ?? 7} onChange={event => {
                     if (event.target.validity.valid && event.target.value) updatePerson(selected.id, { followUpDays: Number(event.target.value) });
-                  }} className="w-full rounded-lg p-2 border border-slate-200 dark:border-slate-700 dark:bg-[#0B1222]" />
+                  }} className="w-full rounded-lg p-2 border border-slate-200 dark:border-slate-700 dark:bg-inset" />
                 </label>
 
                 <label className="space-y-1">
@@ -179,7 +179,7 @@ export function RelationshipsApp() {
                   <select
                     value={selected.linkedProjectId ?? ''}
                     onChange={(e) => updatePerson(selected.id, { linkedProjectId: e.target.value || undefined })}
-                    className="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700"
+                    className="w-full h-9 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700"
                   >
                     <option value="">بدون مشروع</option>
                     {projects.map((p) => (
@@ -209,7 +209,7 @@ export function RelationshipsApp() {
                 <button
                   type="button"
                   onClick={() => navigateToApp('tasks', { focusItemId: selected.linkedTaskId })}
-                  className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200 dark:border-slate-800 text-xs flex items-center justify-between"
+                  className="w-full p-2.5 rounded-xl bg-subtle border border-slate-200 dark:border-slate-800 text-xs flex items-center justify-between"
                 >
                   <span className="truncate">
                     مهمة مرتبطة: {tasks.find((t) => t.id === selected.linkedTaskId)?.title}
@@ -231,7 +231,7 @@ export function RelationshipsApp() {
                   value={contactNote}
                   onChange={(e) => setContactNote(e.target.value)}
                   placeholder="أضف ملخص تواصل اليوم..."
-                  className="flex-1 h-9 px-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-xs outline-none"
+                  className="flex-1 h-9 px-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-xs outline-none"
                 />
                 <button
                   type="submit"
@@ -249,7 +249,7 @@ export function RelationshipsApp() {
                 {selected.logs.map((lg) => (
                   <div
                     key={lg.id}
-                    className="p-3 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/70 dark:border-slate-800 text-xs space-y-1"
+                    className="p-3 rounded-xl bg-subtle border border-slate-200/70 dark:border-slate-800 text-xs space-y-1"
                   >
                     <div className="flex items-center justify-between text-[11px] text-slate-500">
                       <span>{lg.channel}</span>
@@ -311,7 +311,7 @@ function AddPersonModal({
           });
         }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 p-5 space-y-4"
+        className="w-full max-w-md rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5 space-y-4"
       >
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold">إضافة شخص جديد</h2>
@@ -324,13 +324,13 @@ function AddPersonModal({
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="الاسم..."
-          className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-sm outline-none"
+          className="w-full h-10 px-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-sm outline-none"
         />
         <div className="grid grid-cols-2 gap-3 text-xs">
           <select
             value={relation}
             onChange={(e) => setRelation(e.target.value as PersonItem['relation'])}
-            className="h-9 px-2 rounded-lg bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700"
+            className="h-9 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700"
           >
             <option value="عائلة">عائلة</option>
             <option value="صديق مقرب">صديق مقرب</option>
@@ -341,15 +341,15 @@ function AddPersonModal({
             value={birthday}
             onChange={(e) => setBirthday(e.target.value)}
             aria-label="عيد الميلاد MM-DD" placeholder="عيد الميلاد MM-DD" pattern="(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])"
-            className="h-9 px-2.5 rounded-lg bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 font-mono-num"
+            className="h-9 px-2.5 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 font-mono-num"
           />
         </div>
         <div className="grid grid-cols-2 gap-2 text-xs">
           <label>دورية المتابعة بالأيام<input type="number" min={1} max={365} required value={followUpDays}
             onChange={event => setFollowUpDays(Number(event.target.value))}
-            className="w-full h-9 px-2 rounded-lg dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700" /></label>
+            className="w-full h-9 px-2 rounded-lg dark:bg-inset border border-slate-200 dark:border-slate-700" /></label>
           <label>هاتف أو بريد<input value={contact} onChange={event => setContact(event.target.value)}
-            className="w-full h-9 px-2 rounded-lg dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700" /></label>
+            className="w-full h-9 px-2 rounded-lg dark:bg-inset border border-slate-200 dark:border-slate-700" /></label>
         </div>
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-3 py-2 text-xs">

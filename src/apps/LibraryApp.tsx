@@ -144,7 +144,7 @@ export function LibraryApp() {
         <button
           type="button"
           onClick={() => setAddBookModalOpen(true)}
-          className="h-10 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-1.5 w-fit"
+          className="h-10 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center gap-1.5 w-fit"
         >
           <Plus className="w-4 h-4" />
           <span>إضافة كتاب (Open Library)</span>
@@ -154,7 +154,7 @@ export function LibraryApp() {
       {/* Layout: Hierarchical Category/Series Sidebar + Visual Real Bookshelf */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Tree Categories & Series Filter Sidebar */}
-        <aside className="lg:col-span-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-4 space-y-4">
+        <aside className="lg:col-span-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-4 space-y-4">
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute right-3 top-2.5" />
             <input
@@ -162,7 +162,7 @@ export function LibraryApp() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="ابحث بالعنوان، المؤلف أو ISBN..."
               aria-label="بحث في المكتبة"
-              className="w-full h-9 pr-9 pl-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-sky-500"
+              className="w-full h-9 pr-9 pl-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-sky-500"
             />
           </div>
 
@@ -176,7 +176,7 @@ export function LibraryApp() {
                 className={`w-full text-right px-3 py-1.5 rounded-lg text-xs transition-colors ${
                   selectedCategory === cat
                     ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-muted dark:hover:bg-strong'
                 }`}
               >
                 {cat}
@@ -194,7 +194,7 @@ export function LibraryApp() {
                 className={`w-full text-right px-3 py-1.5 rounded-lg text-xs transition-colors ${
                   selectedSeries === ser
                     ? 'bg-violet-500/15 text-violet-700 dark:text-violet-300 font-semibold'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-muted dark:hover:bg-strong'
                 }`}
               >
                 {ser}
@@ -206,7 +206,7 @@ export function LibraryApp() {
         {/* Visual Real Bookshelf (Architectural Shelf Rows) */}
         <section className="lg:col-span-9 space-y-6">
           {filteredBooks.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-12 text-center space-y-2">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-12 text-center space-y-2">
               <p className="text-sm font-semibold">لا توجد كتب مطابقة للبحث أو التصنيف</p>
               <button
                 type="button"
@@ -221,7 +221,7 @@ export function LibraryApp() {
               </button>
             </div>
           ) : (
-            <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 sm:p-6 space-y-6">
+            <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-surface p-5 sm:p-6 space-y-6">
               <div className="flex items-center justify-between text-xs text-slate-500">
                 <span>رف الكتب التفاعلي · الكتب لا تُحمّل تلقائيًا على الجهاز إلا باختيارك</span>
                 <span className="font-mono-num">{filteredBooks.length} كتب</span>
@@ -285,7 +285,7 @@ export function LibraryApp() {
                             </span>
                             <span className="font-bold text-sky-600 dark:text-sky-400">{pct}%</span>
                           </div>
-                          <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                          <div className="h-1.5 rounded-full bg-strong overflow-hidden">
                             <div className="h-full bg-sky-500 rounded-full" style={{ width: `${pct}%` }} />
                           </div>
                         </div>
@@ -299,7 +299,7 @@ export function LibraryApp() {
                           <button
                             type="button"
                             onClick={() => setActiveReaderBookId(book.id)}
-                            className="flex-1 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center justify-center gap-1"
+                            className="flex-1 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center justify-center gap-1"
                           >
                             <BookOpen className="w-3.5 h-3.5" />
                             <span>قراءة ({book.format})</span>
@@ -307,7 +307,7 @@ export function LibraryApp() {
                           <button
                             type="button"
                             onClick={() => setProgressBookId(book.id)}
-                            className="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium"
+                            className="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-muted dark:hover:bg-strong text-xs font-medium"
                           >
                             تحديث
                           </button>
@@ -332,7 +332,7 @@ export function LibraryApp() {
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 p-5 space-y-4"
+            className="w-full max-w-md rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5 space-y-4"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold">تحديث التقدّم: {progressBook.title}</h2>
@@ -340,7 +340,7 @@ export function LibraryApp() {
                 type="button"
                 onClick={() => setProgressBookId(null)}
                 aria-label="إغلاق"
-                className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+                className="w-8 h-8 rounded-lg hover:bg-muted dark:hover:bg-strong flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -362,7 +362,7 @@ export function LibraryApp() {
                       status: p >= progressBook.totalPages ? 'finished' : 'reading',
                     });
                   }}
-                  className="w-full h-9 px-2.5 rounded-lg bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 font-mono-num"
+                  className="w-full h-9 px-2.5 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 font-mono-num"
                 />
               </label>
               <label className="space-y-1">
@@ -370,7 +370,7 @@ export function LibraryApp() {
                 <select
                   value={progressBook.status}
                   onChange={(e) => updateBook(progressBook.id, { status: e.target.value as BookItem['status'] })}
-                  className="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700"
+                  className="w-full h-9 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700"
                 >
                   <option value="reading">قيد القراءة</option>
                   <option value="want">أريد قراءته</option>
@@ -403,7 +403,7 @@ export function LibraryApp() {
                 rows={3}
                 value={progressBook.personalNotes}
                 onChange={(e) => updateBook(progressBook.id, { personalNotes: e.target.value })}
-                className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 outline-none"
+                className="w-full p-2.5 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 outline-none"
               />
             </label>
           </div>
@@ -483,7 +483,7 @@ function BookReaderView({
   return (
     <div className="space-y-4">
       {/* Reader Top Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface px-4 py-3">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -498,7 +498,7 @@ function BookReaderView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#0D1526]">
+          <div className="flex items-center gap-1 p-1 rounded-lg bg-muted">
             {([
               ['night', 'ليلي'],
               ['sepia', 'دافئ'],
@@ -566,12 +566,12 @@ function BookReaderView({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* TOC & Search Sidebar */}
-        <aside className="lg:col-span-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-4 space-y-4">
+        <aside className="lg:col-span-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-4 space-y-4">
           <input
             value={inTextQuery}
             onChange={(e) => setInTextQuery(e.target.value)}
             placeholder="بحث داخل نص الكتاب..."
-            className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-xs outline-none"
+            className="w-full h-9 px-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-xs outline-none"
           />
           <div className="space-y-1">
             <div className="text-[11px] font-semibold text-slate-500 px-1">فهرس الكتاب (TOC)</div>
@@ -589,7 +589,7 @@ function BookReaderView({
                 className={`w-full text-right p-2 rounded-xl text-xs transition-colors ${
                   idx === chapterIdx
                     ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-muted dark:hover:bg-strong'
                 }`}
               >
                 <div>{ch.title}</div>
@@ -648,7 +648,7 @@ function BookReaderView({
         </section>
 
         {/* Highlights -> Convert to Knowledge Note OR Spaced Repetition Card */}
-        <aside className="lg:col-span-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-4 space-y-3">
+        <aside className="lg:col-span-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold">التظليلات والاقتباسات ({book.highlights.length})</h2>
             <button
@@ -664,7 +664,7 @@ function BookReaderView({
             {book.highlights.map((hl) => (
               <div
                 key={hl.id}
-                className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/80 dark:border-slate-800 space-y-2.5"
+                className="p-3.5 rounded-xl bg-subtle border border-slate-200/80 dark:border-slate-800 space-y-2.5"
               >
                 <div className="text-[11px] text-slate-500 font-mono-num">
                   {hl.chapter} · ص {hl.page}
@@ -680,7 +680,7 @@ function BookReaderView({
                     className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold ${
                       hl.convertedToNoteId
                         ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                        : 'bg-sky-600 hover:bg-sky-500 text-white'
+                        : 'bg-sky-600 hover:bg-sky-700 text-white'
                     }`}
                   >
                     {hl.convertedToNoteId ? '✓ أُرسلت للمعرفة' : 'تحويل لملاحظة معرفة'}
@@ -709,10 +709,10 @@ function BookReaderView({
   );
 }
 
-const fieldClass = 'w-full rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none text-sm focus:border-sky-500';
-const primaryClass = 'px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold disabled:opacity-45';
+const fieldClass = 'w-full rounded-xl bg-inset border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none text-sm focus:border-sky-500';
+const primaryClass = 'px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold disabled:opacity-45';
 const secondaryClass = 'px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs';
-const dialogClass = 'w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl';
+const dialogClass = 'w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl';
 
 function BookLookupModal({ initial, onClose, onSave }: {
   initial?: BookItem; onClose: () => void; onSave: (book: Omit<BookItem, 'id'>) => void;

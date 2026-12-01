@@ -66,6 +66,72 @@ test('devices exchange edits, keep both conflicting copies, retry without duplic
   assert.deepEqual(target.files, [renamed]);
 });
 
+test('permanent deletion targets only selected trash and cannot be undone through restore', () => {
+  const vault = new MarkdownVault('trash', false);
+  const raw = makeNote('old revision');
+  const live = makeNote('current revision');
+  const trashed = encodeRecord('notes', { ...decodeRecord(makeNote('soft-deleted')).record, id: 'n2', deletedAt: '2026-11-30' });
+  vault.importFiles([raw, trashed]);
+  vault.deleteFile(raw.path);
+  vault.importFiles([live]);
+
+  assert.equal(vault.purgeTrash([raw, live]), 1);
+  assert.deepEqual(vault.getSnapshot().trash, []);
+  assert.throws(() => vault.restore(raw), /غير موجود/);
+  assert.equal(vault.purgeTrash([trashed]), 1);
+  assert.deepEqual(vault.getSnapshot().files, [live]);
+  assert.equal(vault.purgeTrash([raw, trashed]), 0);
+});
+
+test('emptying trash preserves active records and removes synced soft-deleted records', async () => {
+  const source = new MarkdownVault('source', false);
+  const replica = new MarkdownVault('replica', false);
+  const target = new MemoryTarget();
+  const live = makeNote('keep this');
+  const softDeleted = encodeRecord('notes', { ...decodeRecord(makeNote('remove this')).record, id: 'n2', deletedAt: '2026-11-30' });
+  const raw = encodeRecord('notes', { ...decodeRecord(makeNote('remove too')).record, id: 'n3' });
+  source.importFiles([live, raw, softDeleted]);
+  source.deleteFile(raw.path);
+  await source.sync('drive', target);
+  await replica.sync('drive', target);
+
+  assert.equal(source.purgeTrash([raw, softDeleted]), 2);
+  await source.sync('drive', target);
+  await replica.sync('drive', target);
+  for (const vault of [source, replica]) {
+    assert.deepEqual(vault.getSnapshot().trash, []);
+    assert.deepEqual(vault.getSnapshot().files, [live]);
+  }
+  assert.deepEqual(target.files, [live]);
+});
+
+test('a sync already writing cannot put a purged trash entry back', async () => {
+  const vault = new MarkdownVault('concurrent-trash', false);
+  const target = new MemoryTarget();
+  const original = makeNote('remove');
+  vault.importFiles([original]);
+  await vault.sync('drive', target);
+  vault.deleteFile(original.path);
+  let startWriting!: () => void;
+  let finishWriting!: () => void;
+  const writing = new Promise<void>(resolve => { startWriting = resolve; });
+  const finish = new Promise<void>(resolve => { finishWriting = resolve; });
+  const sync = vault.sync('drive', {
+    list: target.list,
+    async write(changes) {
+      startWriting();
+      await finish;
+      await target.write(changes);
+    },
+  });
+  await writing;
+  assert.equal(vault.purgeTrash([original]), 1);
+  finishWriting();
+  await sync;
+  assert.deepEqual(vault.getSnapshot().trash, []);
+  assert.deepEqual(target.files, []);
+});
+
 test('device timer survives Drive exchange without uploading local Webhook configuration', async () => {
   const target = new MemoryTarget();
   const vault = new MarkdownVault('a', false);

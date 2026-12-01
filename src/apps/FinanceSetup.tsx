@@ -9,7 +9,7 @@ export type FinanceForm =
   | { type: 'goal'; editing?: SavingsGoalItem }
   | { type: 'debt'; editing?: DebtItem };
 
-const field = 'block w-full mt-1 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-[#0B1222] p-2';
+const field = 'block w-full mt-1 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-inset p-2';
 const names = { wallet: 'المحفظة', budget: 'الميزانية', goal: 'هدف الادخار', debt: 'الدين' };
 
 export function FinanceSetup({ form, close }: { form: FinanceForm; close: () => void }) {
@@ -49,7 +49,7 @@ export function FinanceSetup({ form, close }: { form: FinanceForm; close: () => 
     : form.type === 'budget' ? form.editing?.limit : form.type === 'goal' ? form.editing?.target : form.editing?.totalAmount;
   return <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/65 backdrop-blur-sm p-4" onClick={close}>
     <form onSubmit={submit} onClick={event => event.stopPropagation()} aria-label={'إدارة ' + names[form.type]} role="dialog"
-      className="max-h-[90vh] overflow-auto w-full max-w-md rounded-2xl p-5 bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 space-y-3 text-sm">
+      className="max-h-[90vh] overflow-auto w-full max-w-md rounded-2xl p-5 bg-surface border border-slate-200 dark:border-slate-800 space-y-3 text-sm">
       <h2 className="font-bold">{editing ? 'تعديل ' : 'إضافة '}{names[form.type]}</h2>
       <label className="block text-xs">{form.type === 'budget' ? 'اسم فئة المصروف بالضبط' : 'الاسم'}<input name="title" required className={field} defaultValue={title} /></label>
       <label className="block text-xs">{form.type === 'wallet' ? 'الرصيد الافتتاحي' : 'المبلغ الإجمالي'}<input name="amount" required type="number"

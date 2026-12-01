@@ -113,7 +113,7 @@ export function HabitsApp() {
           <button
             type="button"
             onClick={() => setHabitModal({ mode: 'create' })}
-            className="h-10 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-1.5"
+            className="h-10 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
             <span>إنشاء عادة خاصة / عادة منع</span>
@@ -125,7 +125,7 @@ export function HabitsApp() {
             className={`h-10 px-4 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-colors ${
               showCatalog
                 ? 'border-sky-500 bg-sky-500/15 text-sky-600 dark:text-sky-300'
-                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] text-slate-700 dark:text-slate-200 hover:border-sky-500/50'
+                : 'border-slate-200 dark:border-slate-800 bg-surface text-slate-700 dark:text-slate-200 hover:border-sky-500/50'
             }`}
           >
             <Sparkles className="w-4 h-4 text-sky-500" />
@@ -136,7 +136,7 @@ export function HabitsApp() {
 
       {/* Expanded Categorized & Searchable Habit Catalog */}
       {showCatalog && (
-        <section className="p-4 sm:p-5 rounded-2xl border border-sky-500/30 bg-white dark:bg-[#11192C] space-y-4">
+        <section className="p-4 sm:p-5 rounded-2xl border border-sky-500/30 bg-surface space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-bold flex items-center gap-1.5">
@@ -151,7 +151,7 @@ export function HabitsApp() {
               type="button"
               onClick={() => setShowCatalog(false)}
               aria-label="إغلاق الكتالوج"
-              className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center self-end sm:self-auto"
+              className="w-8 h-8 rounded-lg hover:bg-muted dark:hover:bg-strong flex items-center justify-center self-end sm:self-auto"
             >
               <X className="w-4 h-4" />
             </button>
@@ -169,7 +169,7 @@ export function HabitsApp() {
                       ? cat === 'عادات أمنعها'
                         ? 'bg-rose-600 text-white'
                         : 'bg-sky-600 text-white'
-                      : 'bg-slate-100 dark:bg-[#0D1526] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+                      : 'bg-muted text-slate-600 dark:text-slate-300 hover:bg-strong dark:hover:bg-strong'
                   }`}
                 >
                   {cat}
@@ -183,7 +183,7 @@ export function HabitsApp() {
                 value={catalogSearch}
                 onChange={(e) => setCatalogSearch(e.target.value)}
                 placeholder="ابحث في الكتالوج..."
-                className="w-full h-9 pr-9 pl-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-sky-500"
+                className="w-full h-9 pr-9 pl-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-sky-500"
               />
             </div>
           </div>
@@ -414,7 +414,7 @@ export function HabitsApp() {
       {/* Historical Calendar & Weekly/Monthly Visual Analytics for Selected Habit */}
       {selectedHabit && (
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-4">
+          <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-bold">التقويم التاريخي: {selectedHabit.title}</h2>
@@ -458,7 +458,7 @@ export function HabitsApp() {
                           ? 'border-rose-500 bg-rose-500/20 text-rose-600 dark:text-rose-300 font-bold'
                           : done
                             ? 'border-transparent text-white font-bold'
-                            : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0D1526] hover:border-sky-500/50'
+                            : 'border-slate-200 dark:border-slate-800 bg-subtle hover:border-sky-500/50'
                     }`}
                     style={!isFuture && done ? { backgroundColor: selectedHabit.color } : undefined}
                   >
@@ -485,7 +485,7 @@ export function HabitsApp() {
           </div>
 
           {/* Weekly/Monthly Adherence Bar Report */}
-          <div className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-4">
+          <div className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-4">
             <h2 className="text-base font-bold flex items-center gap-2">
               <BarChart3 className="w-4 h-4 text-sky-500" />
               <span>تقرير الالتزام الأسبوعي والشهري</span>
@@ -504,7 +504,7 @@ export function HabitsApp() {
                         {m.adherence14d}% · سلسلة {m.streak}
                       </span>
                     </div>
-                    <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div className="h-2 rounded-full bg-muted dark:bg-strong overflow-hidden">
                       <div
                         className="h-full rounded-full transition-all"
                         style={{ width: `${m.adherence14d}%`, backgroundColor: h.color }}
@@ -547,7 +547,7 @@ export function HabitsApp() {
               setEditingCell(null);
             }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 p-5 space-y-4"
+            className="w-full max-w-sm rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5 space-y-4"
           >
             <h3 className="text-sm font-bold">تعديل كمية يوم {editingCell.dateIso}</h3>
             <input
@@ -556,7 +556,7 @@ export function HabitsApp() {
               autoFocus
               value={editingCell.value}
               onChange={(e) => setEditingCell({ ...editingCell, value: e.target.value })}
-              className="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 font-mono-num text-base outline-none focus:border-sky-500"
+              className="w-full h-11 px-3.5 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 font-mono-num text-base outline-none focus:border-sky-500"
             />
             <div className="flex justify-end gap-2">
               <button
@@ -662,7 +662,7 @@ function CustomHabitModal({
         aria-modal="true"
         aria-label={initialHabit ? 'تخصيص العادة' : 'إنشاء عادة خاصة جديدة'}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl"
+        className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl"
       >
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold">
@@ -672,7 +672,7 @@ function CustomHabitModal({
             type="button"
             onClick={onClose}
             aria-label="إغلاق"
-            className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+            className="w-8 h-8 rounded-lg hover:bg-muted dark:hover:bg-strong flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>
@@ -724,7 +724,7 @@ function CustomHabitModal({
                       ? modeId === 'avoid'
                         ? 'border-rose-500 bg-rose-500/12 text-rose-700 dark:text-rose-200'
                         : 'border-sky-500 bg-sky-500/12 text-sky-700 dark:text-sky-200'
-                      : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0D1526] text-slate-600 dark:text-slate-300'
+                      : 'border-slate-200 dark:border-slate-800 bg-subtle text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   <div className="flex items-center gap-1.5 text-xs font-bold">
@@ -754,7 +754,7 @@ function CustomHabitModal({
                   ? 'مثال: منع السوشيال ميديا أثناء العمل أو الامتناع عن التدخين'
                   : 'اكتب اسم العادة التي تريد بناءها...'
               }
-              className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-sky-500"
+              className="w-full h-10 px-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-sky-500"
             />
           </label>
 
@@ -767,7 +767,7 @@ function CustomHabitModal({
                   min={1}
                   value={target}
                   onChange={(e) => setTarget(e.target.value)}
-                  className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 font-mono-num"
+                  className="w-full h-9 px-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 font-mono-num"
                 />
               </label>
               <label className="space-y-1">
@@ -776,7 +776,7 @@ function CustomHabitModal({
                   value={unit}
                   onChange={(e) => setUnit(e.target.value)}
                   placeholder="صفحة، دقيقة، مل، خطوة..."
-                  className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700"
+                  className="w-full h-9 px-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700"
                 />
               </label>
             </>
@@ -784,7 +784,7 @@ function CustomHabitModal({
 
           <label className="space-y-1 text-xs">
             <span className="text-slate-500">Area</span>
-            <select value={areaId} onChange={event => setAreaId(event.target.value)} className="w-full h-9 px-2 rounded-lg dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700">
+            <select value={areaId} onChange={event => setAreaId(event.target.value)} className="w-full h-9 px-2 rounded-lg dark:bg-inset border border-slate-200 dark:border-slate-700">
               <option value="">بدون مسؤولية</option>{paraItems.filter(item => item.kind === 'area' && !item.deletedAt)
                 .map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
             </select>
@@ -792,14 +792,14 @@ function CustomHabitModal({
           <label className="space-y-1 text-xs">
             <span className="text-slate-500">وقت التذكير</span>
             <input type="time" value={reminderTime} onChange={event => setReminderTime(event.target.value)}
-              className="w-full h-9 px-2 rounded-lg dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700" />
+              className="w-full h-9 px-2 rounded-lg dark:bg-inset border border-slate-200 dark:border-slate-700" />
           </label>
           <label className="space-y-1 sm:col-span-2">
             <span className="text-slate-500">التكرار</span>
             <input
               value={schedule}
               onChange={(e) => setSchedule(e.target.value)}
-              className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700"
+              className="w-full h-9 px-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700"
             />
           </label>
         </div>
@@ -842,7 +842,7 @@ function CustomHabitModal({
                   type="button"
                   onClick={() => setIconFilter(f)}
                   className={`px-2 py-0.5 rounded-md font-medium ${
-                    iconFilter === f ? 'bg-sky-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                    iconFilter === f ? 'bg-sky-600 text-white' : 'bg-muted dark:bg-strong text-slate-500'
                   }`}
                 >
                   {lbl}
@@ -857,11 +857,11 @@ function CustomHabitModal({
               value={iconSearch}
               onChange={(e) => setIconSearch(e.target.value)}
               placeholder="ابحث عن أيقونة بالعربي أو الإنجليزي (مثل: نوم، سكر، رياضة، برمجة)..."
-              className="w-full h-9 pr-9 pl-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-sky-500"
+              className="w-full h-9 pr-9 pl-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-sky-500"
             />
           </div>
 
-          <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5 max-h-44 overflow-y-auto p-2 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-800">
+          <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5 max-h-44 overflow-y-auto p-2 rounded-xl bg-inset border border-slate-200 dark:border-slate-800">
             {iconList.map(([key, meta]) => {
               const selected = iconName === key;
               return (
@@ -874,7 +874,7 @@ function CustomHabitModal({
                   className={`h-10 rounded-lg flex items-center justify-center transition-colors ${
                     selected
                       ? 'bg-sky-600 text-white shadow-sm'
-                      : 'bg-white dark:bg-[#11192C] text-slate-600 dark:text-slate-300 hover:border-sky-500 border border-slate-200/80 dark:border-slate-800'
+                      : 'bg-surface text-slate-600 dark:text-slate-300 hover:border-sky-500 border border-slate-200/80 dark:border-slate-800'
                   }`}
                 >
                   <DynamicIcon name={key} className="w-4 h-4" />
@@ -896,7 +896,7 @@ function CustomHabitModal({
           </button>
           <button
             type="submit"
-            className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold"
+            className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
           >
             {initialHabit ? 'حفظ التعديلات' : 'إضافة العادة'}
           </button>

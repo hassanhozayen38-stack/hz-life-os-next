@@ -93,14 +93,14 @@ export function JournalApp() {
           <button
             type="button"
             onClick={() => saveJournalEntry({ ...draft, isDraft: true })}
-            className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] text-xs font-medium"
+            className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-surface text-xs font-medium"
           >
             حفظ كمسودة
           </button>
           <button
             type="button"
             onClick={() => saveJournalEntry({ ...draft, isDraft: false })}
-            className="h-9 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-1.5"
+            className="h-9 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center gap-1.5"
           >
             <Save className="w-3.5 h-3.5" />
             <span>حفظ التدوينة</span>
@@ -111,7 +111,7 @@ export function JournalApp() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Side Calendar & Reviews Timeline */}
         <aside className="lg:col-span-4 space-y-4">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-4 space-y-3">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-4 space-y-3">
             <div className="flex items-center justify-between text-xs font-bold">
               <span className="flex items-center gap-1.5">
                 <Calendar className="w-4 h-4 text-sky-500" />
@@ -134,7 +134,7 @@ export function JournalApp() {
                         ? 'bg-sky-600 text-white font-bold'
                         : hasEntry
                           ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold'
-                          : 'bg-slate-50 dark:bg-[#0D1526] text-slate-500'
+                          : 'bg-subtle text-slate-500'
                     }`}
                   >
                     {d.slice(8)}
@@ -144,14 +144,14 @@ export function JournalApp() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-4 space-y-3">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-4 space-y-3">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-2.5" />
               <input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="بحث في الخط الزمني..."
-                className="w-full h-9 pr-8 pl-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-xs outline-none"
+                className="w-full h-9 pr-8 pl-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-xs outline-none"
               />
             </div>
 
@@ -168,7 +168,7 @@ export function JournalApp() {
                   type="button"
                   onClick={() => setReviewFilter(id)}
                   className={`px-2.5 py-1 rounded-lg ${
-                    reviewFilter === id ? 'bg-sky-600 text-white font-semibold' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                    reviewFilter === id ? 'bg-sky-600 text-white font-semibold' : 'bg-muted dark:bg-strong text-slate-500'
                   }`}
                 >
                   {label}
@@ -185,7 +185,7 @@ export function JournalApp() {
                   className={`w-full p-3 rounded-xl border text-right space-y-1 ${
                     selectedDate === entry.date
                       ? 'border-sky-500 bg-sky-500/10'
-                      : 'border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0D1526]'
+                      : 'border-slate-200/70 dark:border-slate-800 bg-subtle/50 dark:bg-subtle'
                   }`}
                 >
                   <div className="text-xs font-bold truncate">{entry.title}</div>
@@ -199,7 +199,7 @@ export function JournalApp() {
         </aside>
 
         {/* Journal Markdown Editor + Mood/Energy/Gratitude + Photos + Day Context */}
-        <section className="lg:col-span-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-5">
+        <section className="lg:col-span-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-slate-800">
             <input
               value={draft.title}
@@ -208,7 +208,7 @@ export function JournalApp() {
               aria-label="عنوان التدوينة"
               className="text-lg font-bold bg-transparent outline-none flex-1 min-w-[200px]"
             />
-            <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#0D1526] text-xs">
+            <div className="flex items-center gap-1 p-1 rounded-lg bg-muted text-xs">
               <button
                 type="button"
                 onClick={() => setMode('edit')}
@@ -237,7 +237,7 @@ export function JournalApp() {
                     type="button"
                     onClick={() => setDraft({ ...draft, mood: m })}
                     className={`px-2.5 py-1 rounded-lg font-medium ${
-                      draft.mood === m ? 'bg-violet-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                      draft.mood === m ? 'bg-violet-600 text-white' : 'bg-muted dark:bg-strong text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     {m}
@@ -255,7 +255,7 @@ export function JournalApp() {
                     type="button"
                     onClick={() => setDraft({ ...draft, energy: lvl })}
                     className={`w-8 h-8 rounded-lg font-mono-num font-bold ${
-                      lvl <= draft.energy ? 'bg-sky-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
+                      lvl <= draft.energy ? 'bg-sky-600 text-white' : 'bg-muted dark:bg-strong text-slate-400'
                     }`}
                   >
                     {lvl}
@@ -269,7 +269,7 @@ export function JournalApp() {
               <select
                 value={draft.reviewType ?? 'daily'}
                 onChange={(e) => setDraft({ ...draft, reviewType: e.target.value as JournalEntry['reviewType'] })}
-                className="w-full h-9 px-2.5 rounded-lg bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700"
+                className="w-full h-9 px-2.5 rounded-lg bg-inset border border-slate-200 dark:border-slate-700"
               >
                 <option value="daily">تدوينة يومية</option>
                 <option value="weekly">مراجعة أسبوعية</option>
@@ -286,10 +286,10 @@ export function JournalApp() {
               value={draft.content}
               onChange={(e) => setDraft({ ...draft, content: e.target.value })}
               placeholder="اكتب يومياتك بصيغة Markdown..."
-              className="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-sm leading-relaxed outline-none focus:border-sky-500"
+              className="w-full p-3.5 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-sm leading-relaxed outline-none focus:border-sky-500"
             />
           ) : (
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/80 dark:border-slate-800 min-h-[180px]">
+            <div className="p-4 rounded-xl bg-subtle border border-slate-200/80 dark:border-slate-800 min-h-[180px]">
               <MarkdownPreview content={draft.content || 'لا يوجد نص بعد.'} />
             </div>
           )}
@@ -302,7 +302,7 @@ export function JournalApp() {
             </div>
             <div className="space-y-1">
               {draft.gratitude.map((g, idx) => (
-                <div key={idx} className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0D1526]">
+                <div key={idx} className="px-3 py-1.5 rounded-lg bg-subtle">
                   • {g}
                 </div>
               ))}
@@ -312,7 +312,7 @@ export function JournalApp() {
                 value={newGratitude}
                 onChange={(e) => setNewGratitude(e.target.value)}
                 placeholder="أضف نقطة امتنان..."
-                className="flex-1 h-9 px-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 outline-none"
+                className="flex-1 h-9 px-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 outline-none"
               />
               <button
                 type="button"
@@ -352,7 +352,7 @@ export function JournalApp() {
 
             {photoError && <p role="alert" className="text-xs text-amber-500">{photoError}</p>}
             {googlePhotosOpen && (
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-sky-500/30 space-y-2">
+              <div className="p-3 rounded-xl bg-subtle border border-sky-500/30 space-y-2">
                 <div className="text-[11px] text-slate-500">
                   منتقي Google Photos (تحديد يدوي بواسطة المستخدم فقط — لا يتم سحب ألبومك تلقائيًا)
                 </div>
@@ -379,7 +379,7 @@ export function JournalApp() {
           </div>
 
           {/* Optional Linked Day Context (Tasks, Habits, Readings) */}
-          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/80 dark:border-slate-800 text-xs space-y-1">
+          <div className="p-3.5 rounded-xl bg-subtle border border-slate-200/80 dark:border-slate-800 text-xs space-y-1">
             <div className="font-semibold text-slate-600 dark:text-slate-300">روابط اختيارية لأنشطة {selectedDate}</div>
             <div className="text-slate-500">
               المهام المكتملة: {dayCompletedTasks.length} · العادات المنجزة: {dayCompletedHabits.length} · القراءة الحالية:{' '}

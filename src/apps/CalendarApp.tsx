@@ -403,19 +403,19 @@ export function CalendarApp() {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-3 flex-wrap">
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">التقويم والتنبيهات</h1>
-          <div className="flex items-center gap-1 bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 rounded-xl p-1">
+          <div className="flex items-center gap-1 bg-surface border border-slate-200 dark:border-slate-800 rounded-xl p-1">
             <button
               type="button"
               onClick={() => setSelectedDate(shiftIsoDate(selectedDate, -1))}
               aria-label="اليوم السابق"
-              className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+              className="w-8 h-8 rounded-lg hover:bg-muted dark:hover:bg-strong flex items-center justify-center"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={() => setSelectedDate(TODAY_ISO)}
-              className="px-2.5 py-1 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="px-2.5 py-1 rounded-lg text-xs font-semibold hover:bg-muted dark:hover:bg-strong"
             >
               اليوم
             </button>
@@ -423,7 +423,7 @@ export function CalendarApp() {
               type="button"
               onClick={() => setSelectedDate(shiftIsoDate(selectedDate, 1))}
               aria-label="اليوم التالي"
-              className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+              className="w-8 h-8 rounded-lg hover:bg-muted dark:hover:bg-strong flex items-center justify-center"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -434,7 +434,7 @@ export function CalendarApp() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-surface border border-slate-200 dark:border-slate-800">
             {([
               ['day', 'يومي'],
               ['week', 'أسبوعي'],
@@ -456,7 +456,7 @@ export function CalendarApp() {
           <button
             type="button"
             onClick={() => setQuickModal({ date: selectedDate, startTime: '15:15', endTime: '16:00' })}
-            className="h-9 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-1.5"
+            className="h-9 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
             <span>مهمة على هذا اليوم</span>
@@ -465,7 +465,7 @@ export function CalendarApp() {
           <button
             type="button"
             onClick={() => setNotificationsOpen(true)}
-            className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] text-xs font-medium flex items-center gap-1.5"
+            className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-surface text-xs font-medium flex items-center gap-1.5"
           >
             <Bell className="w-3.5 h-3.5 text-sky-500" />
             <span>مركز التنبيهات وTray</span>
@@ -493,7 +493,7 @@ export function CalendarApp() {
               className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                 active
                   ? 'bg-sky-500/15 border-sky-500/40 text-sky-700 dark:text-sky-300'
-                  : 'bg-white dark:bg-[#11192C] border-slate-200 dark:border-slate-800 text-slate-500'
+                  : 'bg-surface border-slate-200 dark:border-slate-800 text-slate-500'
               }`}
             >
               {label}
@@ -505,9 +505,9 @@ export function CalendarApp() {
       {/* DAY VIEW — Continuous 15-Minute (Quarter-Hour) Drag-to-Select, Move & Resize Grid */}
       {view === 'day' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] overflow-hidden">
+          <div className="lg:col-span-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface overflow-hidden">
             {/* All-Day Strip */}
-            <div className="p-3.5 bg-slate-50 dark:bg-[#0D1526] border-b border-slate-200 dark:border-slate-800 space-y-2">
+            <div className="p-3.5 bg-subtle border-b border-slate-200 dark:border-slate-800 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                 <span className="font-semibold">أحداث اليوم الكامل</span>
                 <span className="text-sky-600 dark:text-sky-400 font-medium">
@@ -534,7 +534,7 @@ export function CalendarApp() {
             </div>
 
             {/* Live Snap Readout Bar */}
-            <div className="px-3.5 py-1.5 bg-white dark:bg-[#0F172A] border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
+            <div className="px-3.5 py-1.5 bg-surface dark:bg-subtle border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
               <span>مقياس الشبكة: 15 دقيقة (:00 · :15 · :30 · :45)</span>
               <span className="font-mono-num font-semibold text-sky-600 dark:text-sky-400">
                 {createSelectionPreview
@@ -550,7 +550,7 @@ export function CalendarApp() {
             {/* Continuous 15-Minute Timeline Canvas */}
             <div className="flex select-none">
               {/* Hour Labels Gutter */}
-              <div className="w-16 shrink-0 border-l border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0B1222]">
+              <div className="w-16 shrink-0 border-l border-slate-200/80 dark:border-slate-800 bg-subtle/50 dark:bg-inset">
                 {HOURS.map((hour) => (
                   <div
                     key={hour}
@@ -575,7 +575,7 @@ export function CalendarApp() {
                   if (!dragState) setHoverTimeLabel(null);
                 }}
                 style={{ height: `${TOTAL_TIMELINE_HEIGHT}px` }}
-                className="relative flex-1 touch-none cursor-crosshair bg-white dark:bg-[#11192C]"
+                className="relative flex-1 touch-none cursor-crosshair bg-surface"
                 aria-label="شبكة اليوم بدقة 15 دقيقة"
               >
                 {/* Background Hour + Quarter-Hour Guide Lines */}
@@ -680,7 +680,7 @@ export function CalendarApp() {
                               type="button"
                               onClick={() => shiftSelectedTask(it.taskId!, startStr, endStr, -15, 'move')}
                               title="تقديم 15 دقيقة"
-                              className="px-1.5 py-0.5 rounded bg-white/85 dark:bg-slate-900/85 border border-slate-300 dark:border-slate-700 text-[10px] font-mono-num hover:border-sky-500"
+                              className="px-1.5 py-0.5 rounded bg-surface/85 dark:bg-slate-900/85 border border-slate-300 dark:border-slate-700 text-[10px] font-mono-num hover:border-sky-500"
                             >
                               -15د
                             </button>
@@ -688,7 +688,7 @@ export function CalendarApp() {
                               type="button"
                               onClick={() => shiftSelectedTask(it.taskId!, startStr, endStr, 15, 'move')}
                               title="تأخير 15 دقيقة"
-                              className="px-1.5 py-0.5 rounded bg-white/85 dark:bg-slate-900/85 border border-slate-300 dark:border-slate-700 text-[10px] font-mono-num hover:border-sky-500"
+                              className="px-1.5 py-0.5 rounded bg-surface/85 dark:bg-slate-900/85 border border-slate-300 dark:border-slate-700 text-[10px] font-mono-num hover:border-sky-500"
                             >
                               +15د
                             </button>
@@ -722,7 +722,7 @@ export function CalendarApp() {
           </div>
 
           {/* Right Panel: Explicit 15-Minute Time Fields Editor */}
-          <aside className="lg:col-span-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-4">
+          <aside className="lg:col-span-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-4">
             <h2 className="text-sm font-bold flex items-center gap-2">
               <Clock className="w-4 h-4 text-sky-500" />
               <span>تعديل أوقات مهام {selectedDate}</span>
@@ -736,7 +736,7 @@ export function CalendarApp() {
                 .map((t) => (
                   <div
                     key={t.id}
-                    className="p-3 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/80 dark:border-slate-800 space-y-2.5"
+                    className="p-3 rounded-xl bg-subtle border border-slate-200/80 dark:border-slate-800 space-y-2.5"
                   >
                     <div className="text-xs font-semibold text-slate-900 dark:text-white">{t.title}</div>
                     <div className="grid grid-cols-2 gap-2 text-xs">
@@ -747,7 +747,7 @@ export function CalendarApp() {
                           step={900}
                           value={t.startTime ?? '10:00'}
                           onChange={(e) => adjustTaskTime(t.id, e.target.value, t.endTime ?? '11:00')}
-                          className="w-full h-8 px-2 rounded-lg bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-700 font-mono-num"
+                          className="w-full h-8 px-2 rounded-lg bg-surface border border-slate-200 dark:border-slate-700 font-mono-num"
                         />
                       </label>
                       <label className="space-y-0.5">
@@ -757,7 +757,7 @@ export function CalendarApp() {
                           step={900}
                           value={t.endTime ?? '11:00'}
                           onChange={(e) => adjustTaskTime(t.id, t.startTime ?? '10:00', e.target.value)}
-                          className="w-full h-8 px-2 rounded-lg bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-700 font-mono-num"
+                          className="w-full h-8 px-2 rounded-lg bg-surface border border-slate-200 dark:border-slate-700 font-mono-num"
                         />
                       </label>
                     </div>
@@ -774,7 +774,7 @@ export function CalendarApp() {
                               'move'
                             )
                           }
-                          className="px-2 py-1 rounded-md bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-700 hover:border-sky-500"
+                          className="px-2 py-1 rounded-md bg-surface border border-slate-200 dark:border-slate-700 hover:border-sky-500"
                         >
                           تحريك +15د
                         </button>
@@ -789,7 +789,7 @@ export function CalendarApp() {
                               'resize'
                             )
                           }
-                          className="px-2 py-1 rounded-md bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-700 hover:border-sky-500"
+                          className="px-2 py-1 rounded-md bg-surface border border-slate-200 dark:border-slate-700 hover:border-sky-500"
                         >
                           تمديد +15د
                         </button>
@@ -815,7 +815,7 @@ export function CalendarApp() {
                 className={`rounded-2xl border p-3 min-h-[220px] flex flex-col gap-2 ${
                   isToday
                     ? 'border-sky-500 bg-sky-500/8'
-                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C]'
+                    : 'border-slate-200 dark:border-slate-800 bg-surface'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -836,7 +836,7 @@ export function CalendarApp() {
                     type="button"
                     onClick={() => setQuickModal({ date: day, startTime: '11:15', endTime: '12:00' })}
                     aria-label={`إضافة مهمة ليوم ${day}`}
-                    className="w-7 h-7 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500"
+                    className="w-7 h-7 rounded-lg hover:bg-strong/70 dark:hover:bg-strong flex items-center justify-center text-slate-500"
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
@@ -861,7 +861,7 @@ export function CalendarApp() {
 
       {/* MONTH VIEW (Double-click day or tap + button to quick-add task) */}
       {view === 'month' && (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-4 space-y-3">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-4 space-y-3">
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span>اضغط مرتين على أي يوم (أو زر + على الموبايل) لإضافة مهمة سريعة على ذلك التاريخ</span>
             <span className="font-mono-num">نوفمبر — ديسمبر 2026</span>
@@ -877,7 +877,7 @@ export function CalendarApp() {
                   className={`min-h-[104px] p-2.5 rounded-xl border flex flex-col justify-between gap-1.5 transition-colors ${
                     isToday
                       ? 'border-sky-500 bg-sky-500/10'
-                      : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0D1526]'
+                      : 'border-slate-200/80 dark:border-slate-800 bg-subtle/50 dark:bg-subtle'
                   }`}
                 >
                   <div className="flex items-center justify-between">
@@ -897,7 +897,7 @@ export function CalendarApp() {
                       type="button"
                       onClick={() => setQuickModal({ date: day })}
                       aria-label={`مهمة سريعة ليوم ${day}`}
-                      className="w-6 h-6 rounded-md hover:bg-slate-200 dark:hover:bg-slate-800 flex items-center justify-center text-slate-400 hover:text-sky-500"
+                      className="w-6 h-6 rounded-md hover:bg-strong dark:hover:bg-strong flex items-center justify-center text-slate-400 hover:text-sky-500"
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>
@@ -935,7 +935,7 @@ export function CalendarApp() {
             aria-modal="true"
             aria-label="إضافة مهمة سريعة على التقويم"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl"
+            className="w-full max-w-md rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold">{quickKind === 'task' ? 'مهمة سريعة' : 'موعد'} على {quickModal.date}</h2>
@@ -943,14 +943,14 @@ export function CalendarApp() {
                 type="button"
                 onClick={() => setQuickModal(null)}
                 aria-label="إغلاق"
-                className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+                className="w-8 h-8 rounded-lg hover:bg-muted dark:hover:bg-strong flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div>
               <select aria-label="نوع سجل التقويم" value={quickKind} onChange={event => setQuickKind(event.target.value as typeof quickKind)}
-              className="w-full h-9 px-2 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-[#0B1222] text-xs">
+              className="w-full h-9 px-2 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-inset text-xs">
               <option value="task">مهمة</option><option value="event">موعد</option>
             </select>
             <input
@@ -961,7 +961,7 @@ export function CalendarApp() {
                   setQuickErr(null);
                 }}
                 placeholder="عنوان المهمة..."
-                className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-sky-500"
+                className="w-full h-10 px-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-sky-500"
               />
               {quickErr && <p className="text-xs text-rose-500 mt-1">{quickErr}</p>}
             </div>
@@ -973,7 +973,7 @@ export function CalendarApp() {
                   step={900}
                   value={quickModal.startTime ?? ''}
                   onChange={(e) => setQuickModal({ ...quickModal, startTime: e.target.value })}
-                  className="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 font-mono-num"
+                  className="w-full h-9 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 font-mono-num"
                 />
               </label>
               <label className="space-y-1">
@@ -983,7 +983,7 @@ export function CalendarApp() {
                   step={900}
                   value={quickModal.endTime ?? ''}
                   onChange={(e) => setQuickModal({ ...quickModal, endTime: e.target.value })}
-                  className="w-full h-9 px-2 rounded-lg bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 font-mono-num"
+                  className="w-full h-9 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 font-mono-num"
                 />
               </label>
             </div>
@@ -997,7 +997,7 @@ export function CalendarApp() {
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold"
+                className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
               >
                 حفظ في التقويم والمهام
               </button>

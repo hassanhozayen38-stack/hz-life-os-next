@@ -93,7 +93,7 @@ export function FocusApp() {
           <button
             type="button"
             onClick={() => setPinConfirmOpen(true)}
-            className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] text-xs font-medium flex items-center gap-1.5"
+            className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-surface text-xs font-medium flex items-center gap-1.5"
           >
             <Smartphone className="w-3.5 h-3.5 text-violet-400" />
             <span>وضع ملء الشاشة وتثبيت الجلسة (مغلق افتراضيًا)</span>
@@ -102,7 +102,7 @@ export function FocusApp() {
           <button
             type="button"
             onClick={() => setShowSettings((v) => !v)}
-            className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] text-xs font-medium flex items-center gap-1.5"
+            className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-surface text-xs font-medium flex items-center gap-1.5"
           >
             <Settings2 className="w-3.5 h-3.5" />
             <span>إعدادات المؤقت</span>
@@ -111,7 +111,7 @@ export function FocusApp() {
       </div>
 
       {showSettings && (
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
           <label className="space-y-1">
             <span className="text-slate-500">مدة التركيز (دقيقة)</span>
             <input
@@ -127,7 +127,7 @@ export function FocusApp() {
                   secondsLeft: prev.mode === 'focus' && !prev.running ? v * 60 : prev.secondsLeft,
                 }));
               }}
-              className="w-full h-9 px-2.5 rounded-lg bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 font-mono-num"
+              className="w-full h-9 px-2.5 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 font-mono-num"
             />
           </label>
           <label className="space-y-1">
@@ -138,7 +138,7 @@ export function FocusApp() {
               max={30}
               value={focusTimer.shortBreakMinutes}
               onChange={(e) => setFocusTimer((prev) => ({ ...prev, shortBreakMinutes: Math.max(1, Number(e.target.value) || 5) }))}
-              className="w-full h-9 px-2.5 rounded-lg bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 font-mono-num"
+              className="w-full h-9 px-2.5 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 font-mono-num"
             />
           </label>
           <label className="space-y-1">
@@ -149,7 +149,7 @@ export function FocusApp() {
               max={45}
               value={focusTimer.longBreakMinutes}
               onChange={(e) => setFocusTimer((prev) => ({ ...prev, longBreakMinutes: Math.max(5, Number(e.target.value) || 15) }))}
-              className="w-full h-9 px-2.5 rounded-lg bg-slate-50 dark:bg-[#0B1222] border border-slate-200 dark:border-slate-700 font-mono-num"
+              className="w-full h-9 px-2.5 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 font-mono-num"
             />
           </label>
           <div className="space-y-2 flex flex-col justify-center">
@@ -175,15 +175,15 @@ export function FocusApp() {
         </section>
       )}
 
-      {showSettings && <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-4 space-y-3 text-xs">
+      {showSettings && <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-4 space-y-3 text-xs">
         <label className="flex flex-wrap items-center gap-2">صوت الخلفية
-          <select className="rounded-lg border dark:border-slate-800 dark:bg-[#0B1222] p-2" value={focusTimer.backgroundSound ?? 'off'}
+          <select className="rounded-lg border dark:border-slate-800 dark:bg-inset p-2" value={focusTimer.backgroundSound ?? 'off'}
             onChange={event => setFocusTimer(previous => ({ ...previous, backgroundSound: event.target.value as 'off' | 'brown' | 'white' }))}>
             <option value="off">بدون</option><option value="brown">ضوضاء بنية</option><option value="white">ضوضاء بيضاء</option>
           </select>
         </label>
         <div className="flex flex-wrap items-center gap-2">
-          <input aria-label="اسم قالب التركيز" placeholder="اسم قالب" className="rounded-lg border dark:border-slate-800 dark:bg-[#0B1222] p-2" value={presetName} onChange={event => setPresetName(event.target.value)} />
+          <input aria-label="اسم قالب التركيز" placeholder="اسم قالب" className="rounded-lg border dark:border-slate-800 dark:bg-inset p-2" value={presetName} onChange={event => setPresetName(event.target.value)} />
           <button disabled={!presetName.trim()} className="rounded-lg px-3 py-2 bg-sky-600 text-white disabled:opacity-40"
             onClick={() => {
               setFocusTimer(previous => ({ ...previous, presets: [...(previous.presets ?? []),
@@ -196,7 +196,7 @@ export function FocusApp() {
         </div>
         <label className="block"><span>Webhook للتركيز</span><input type="url" dir="ltr" placeholder="https://…" value={focusTimer.webhookUrl ?? ''}
           onChange={event => setFocusTimer(previous => ({ ...previous, webhookUrl: event.target.value, webhookEnabled: false }))}
-          className="block w-full rounded-lg border dark:border-slate-800 dark:bg-[#0B1222] p-2 mt-1" /></label>
+          className="block w-full rounded-lg border dark:border-slate-800 dark:bg-inset p-2 mt-1" /></label>
         <label className="flex gap-2 items-center"><input type="checkbox" checked={focusTimer.webhookEnabled ?? false}
           disabled={!focusTimer.webhookUrl?.startsWith('https://')} onChange={event => setFocusTimer(previous => ({ ...previous, webhookEnabled: event.target.checked }))} />
           أوافق على إرسال وقت الجلسة ومدتها إلى هذا العنوان عند إكمال التركيز
@@ -204,9 +204,9 @@ export function FocusApp() {
       </section>}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Main Large Pomodoro Timer Card */}
-        <section className="lg:col-span-7 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-6 sm:p-8 flex flex-col items-center gap-6">
+        <section className="lg:col-span-7 rounded-3xl border border-slate-200 dark:border-slate-800 bg-surface p-6 sm:p-8 flex flex-col items-center gap-6">
           {/* Mode Switcher */}
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#0D1526]">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-muted">
             {([
               ['focus', 'تركيز'],
               ['short_break', 'راحة قصيرة'],
@@ -271,7 +271,7 @@ export function FocusApp() {
             <button
               type="button"
               onClick={startPauseFocus}
-              className="h-12 px-7 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-bold flex items-center gap-2 transition-colors"
+              className="h-12 px-7 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold flex items-center gap-2 transition-colors"
             >
               {focusTimer.running ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
               <span>{focusTimer.running ? 'إيقاف مؤقت' : focusTimer.secondsLeft < totalPhaseSeconds ? 'استئناف' : 'بدء التركيز'}</span>
@@ -280,7 +280,7 @@ export function FocusApp() {
               type="button"
               onClick={resetFocus}
               aria-label="إعادة ضبط المؤقت"
-              className="h-12 px-4 rounded-2xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1.5"
+              className="h-12 px-4 rounded-2xl border border-slate-200 dark:border-slate-700 hover:bg-muted dark:hover:bg-strong text-xs font-semibold flex items-center gap-1.5"
             >
               <RotateCcw className="w-4 h-4" />
               <span>إعادة ضبط</span>
@@ -289,7 +289,7 @@ export function FocusApp() {
               type="button"
               onClick={skipFocusPhase}
               aria-label="تخطي المرحلة الحالية"
-              className="h-12 px-4 rounded-2xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1.5"
+              className="h-12 px-4 rounded-2xl border border-slate-200 dark:border-slate-700 hover:bg-muted dark:hover:bg-strong text-xs font-semibold flex items-center gap-1.5"
             >
               <SkipForward className="w-4 h-4" />
               <span>تخطي</span>
@@ -319,7 +319,7 @@ export function FocusApp() {
                     selectedProjectId: t?.projectId ?? prev.selectedProjectId,
                   }));
                 }}
-                className="w-full h-10 px-2.5 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200 dark:border-slate-700"
+                className="w-full h-10 px-2.5 rounded-xl bg-subtle border border-slate-200 dark:border-slate-700"
               >
                 <option value="">بدون مهمة محددة</option>
                 {activeTasks.map((t) => (
@@ -335,7 +335,7 @@ export function FocusApp() {
               <select
                 value={focusTimer.selectedProjectId ?? ''}
                 onChange={(e) => setFocusTimer((prev) => ({ ...prev, selectedProjectId: e.target.value || undefined }))}
-                className="w-full h-10 px-2.5 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200 dark:border-slate-700"
+                className="w-full h-10 px-2.5 rounded-xl bg-subtle border border-slate-200 dark:border-slate-700"
               >
                 <option value="">تركيز عام</option>
                 {projects.map((p) => (
@@ -356,7 +356,7 @@ export function FocusApp() {
             ])];
             void downloadText('HZ-Life-OS-focus.csv', rows.map(row => row.map(csvCell).join(',')).join('\r\n'), 'text/csv');
           }}>تصدير جلسات CSV</button>
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-3">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-3">
             <h2 className="text-sm font-bold">توزيع وقت التركيز حسب المشروع</h2>
             <div className="space-y-3">
               {byProject.map((row) => (
@@ -367,7 +367,7 @@ export function FocusApp() {
                       {row.total} دقيقة
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div className="h-2 rounded-full bg-muted dark:bg-strong overflow-hidden">
                     <div
                       className="h-full bg-sky-500 rounded-full"
                       style={{ width: `${Math.min(100, (row.total / 120) * 100)}%` }}
@@ -378,7 +378,7 @@ export function FocusApp() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192C] p-5 space-y-3">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-3">
             <h2 className="text-sm font-bold">سجل الجلسات الأخيرة ({focusSessions.length})</h2>
             <div className="space-y-2 max-h-64 overflow-y-auto">
               {focusSessions.map((s) => {
@@ -386,7 +386,7 @@ export function FocusApp() {
                 return (
                   <div
                     key={s.id}
-                    className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0D1526] flex items-center justify-between gap-2 text-xs"
+                    className="p-2.5 rounded-xl bg-subtle flex items-center justify-between gap-2 text-xs"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
@@ -419,7 +419,7 @@ export function FocusApp() {
             aria-modal="true"
             aria-label="تفعيل وضع ملء الشاشة وتثبيت جلسة التركيز"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-[#11192C] border border-slate-200 dark:border-slate-800 p-5 space-y-4"
+            className="w-full max-w-md rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5 space-y-4"
           >
             <h2 className="text-base font-bold flex items-center gap-2">
               <Maximize2 className="w-4 h-4 text-sky-500" />
@@ -484,7 +484,7 @@ export function FocusApp() {
               <button
                 type="button"
                 onClick={startPauseFocus}
-                className="h-12 px-8 rounded-2xl bg-sky-600 hover:bg-sky-500 text-sm font-bold flex items-center gap-2"
+                className="h-12 px-8 rounded-2xl bg-sky-600 hover:bg-sky-700 text-sm font-bold flex items-center gap-2"
               >
                 {focusTimer.running ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
                 <span>{focusTimer.running ? 'إيقاف مؤقت' : 'استئناف'}</span>
