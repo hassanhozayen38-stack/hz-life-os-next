@@ -13,7 +13,8 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { DynamicIcon } from '../components/BrandMark';
+import { WalletMark } from '../components/WalletMark';
+import { walletColor, walletInstitution, walletKinds } from '../data/wallets';
 import {
   EXPENSE_PRIORITY_LIST,
   EXPENSE_PRIORITY_META,
@@ -354,12 +355,10 @@ export function FinancesApp() {
                 <div
                   key={w.id}
                   className="p-4 rounded-2xl text-white flex flex-col justify-between gap-4"
-                  style={{ background: `linear-gradient(135deg, ${w.color} 0%, ${w.color}bb 100%)` }}
+                  style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${walletColor(w.color, w.kind, w.institutionId)} 62%, #101322), #151a28)` }}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
-                      <DynamicIcon name={w.iconName} className="w-5 h-5" />
-                    </div>
+                    <WalletMark kind={w.kind} institutionId={w.institutionId} />
                     <label className="flex items-center gap-1.5 text-[11px] bg-black/20 px-2 py-1 rounded-lg cursor-pointer">
                       <input
                         type="checkbox"
@@ -371,7 +370,11 @@ export function FinancesApp() {
                     </label>
                   </div>
                   <div>
-                    <div className="text-xs text-white/85">{w.name}<button type="button" onClick={() => setSetup({ type: 'wallet', editing: w })} className="mr-2 text-xs text-sky-500">تعديل</button></div>
+                    <div className="flex items-center justify-between gap-2 text-sm font-semibold">
+                      <span className="min-w-0 wrap-anywhere">{w.name}</span>
+                      <button type="button" aria-label={`تعديل محفظة ${w.name}`} onClick={() => setSetup({ type: 'wallet', editing: w })} className="rounded-md bg-black/20 px-2 py-1 text-xs font-medium hover:bg-black/35">تعديل</button>
+                    </div>
+                    <div className="mt-1 text-[11px] text-white/85">{walletKinds[w.kind]}{walletInstitution(w.kind, w.institutionId) ? ' · ' + walletInstitution(w.kind, w.institutionId)?.name : ''}</div>
                     <div className="text-xl font-bold font-mono-num mt-0.5">
                       {formatCurrency(w.balance, hidden, w.currency)}
                     </div>

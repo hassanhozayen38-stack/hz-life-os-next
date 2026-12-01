@@ -219,7 +219,8 @@ export interface FlashcardItem {
 export interface WalletItem {
   id: string;
   name: string;
-  kind: 'cash' | 'bank' | 'card' | 'savings';
+  kind: 'cash' | 'bank' | 'credit' | 'debit' | 'prepaid' | 'mobile' | 'card' | 'savings';
+  institutionId?: string;
   balance: number;
   currency: string;
   color: string;

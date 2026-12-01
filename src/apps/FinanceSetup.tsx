@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { useLifeOS } from '../store/LifeOSContext';
 import { TODAY_ISO } from '../utils/lifeOsLogic';
 import type { BudgetItem, DebtItem, SavingsGoalItem, WalletItem } from '../types/lifeos';
+import { WalletMark } from '../components/WalletMark';
+import { walletColor, walletDefaultColor, walletInstitutions, walletKinds } from '../data/wallets';
 
 export type FinanceForm =
   | { type: 'wallet'; editing?: WalletItem }
@@ -15,6 +17,12 @@ const names = { wallet: 'المحفظة', budget: 'الميزانية', goal: '�
 export function FinanceSetup({ form, close }: { form: FinanceForm; close: () => void }) {
   const { wallets, saveWallet, saveBudget, saveSavingsGoal, saveDebt } = useLifeOS();
   const [error, setError] = useState('');
+  const existingWallet = form.type === 'wallet' ? form.editing : undefined;
+  const [kind, setKind] = useState<WalletItem['kind']>(existingWallet?.kind ?? 'cash');
+  const [institutionId, setInstitutionId] = useState(existingWallet?.institutionId ?? '');
+  const [customColor, setCustomColor] = useState(existingWallet?.color);
+  const choices = walletInstitutions(kind);
+  const selectedColor = walletColor(customColor, kind, institutionId);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -26,10 +34,14 @@ export function FinanceSetup({ form, close }: { form: FinanceForm; close: () => 
     const color = form.type === 'debt' ? '#14B8A6' : form.editing?.color ?? '#14B8A6';
     if (!title || !Number.isFinite(amount)) return setError('أدخل الاسم والمبلغ');
     if (form.type === 'wallet') {
-      if (!form.editing || form.editing.openingBalance !== undefined) {
-        saveWallet({ name: title, kind: text('kind') as WalletItem['kind'], currency: 'ج.م',
-          balance: amount, openingBalance: amount, includeInTotal: form.editing?.includeInTotal ?? true, color, iconName: 'Wallet' }, id);
-      } else saveWallet({ ...form.editing, name: title, kind: text('kind') as WalletItem['kind'], balance: amount }, id);
+      const previous = form.editing;
+      const updates = { name: title, kind, institutionId: choices.some(item => item.id === institutionId) ? institutionId : undefined, color: selectedColor };
+      if (previous) {
+        saveWallet({ ...previous, ...updates, balance: previous.openingBalance === undefined ? amount : previous.balance,
+          openingBalance: previous.openingBalance === undefined ? undefined : amount }, id);
+      } else {
+        saveWallet({ ...updates, currency: 'ج.م', balance: amount, openingBalance: amount, includeInTotal: true, iconName: 'Wallet' }, id);
+      }
     } else if (form.type === 'budget') {
       saveBudget({ category: title, limit: amount, spent: 0, color }, id);
     } else if (form.type === 'goal') {
@@ -52,11 +64,33 @@ export function FinanceSetup({ form, close }: { form: FinanceForm; close: () => 
       className="max-h-[90vh] overflow-auto w-full max-w-md rounded-2xl p-5 bg-surface border border-slate-200 dark:border-slate-800 space-y-3 text-sm">
       <h2 className="font-bold">{editing ? 'تعديل ' : 'إضافة '}{names[form.type]}</h2>
       <label className="block text-xs">{form.type === 'budget' ? 'اسم فئة المصروف بالضبط' : 'الاسم'}<input name="title" required className={field} defaultValue={title} /></label>
-      <label className="block text-xs">{form.type === 'wallet' ? 'الرصيد الافتتاحي' : 'المبلغ الإجمالي'}<input name="amount" required type="number"
-        min={form.type === 'wallet' ? undefined : '0.01'} step="0.01" className={field} defaultValue={amount ?? (form.type === 'wallet' ? 0 : undefined)} /></label>
-      {form.type === 'wallet' && <label className="block text-xs">نوع المحفظة<select className={field} name="kind" defaultValue={form.editing?.kind}>
-        <option value="cash">نقدية</option><option value="bank">بنك</option><option value="card">بطاقة</option><option value="savings">ادخار</option>
-      </select></label>}
+      <label className="block text-xs">{form.type === 'wallet' ? existingWallet && existingWallet.openingBalance === undefined ? 'الرصيد الحالي' : 'الرصيد الافتتاحي' : 'المبلغ الإجمالي'}<input name="amount" required type="number"
+        min={form.type === 'wallet' ? undefined : '0.01'} step={form.type === 'wallet' ? 'any' : '0.01'} className={field} defaultValue={amount ?? (form.type === 'wallet' ? 0 : undefined)} /></label>
+      {form.type === 'wallet' && <>
+        <label className="block text-xs">نوع المحفظة<select className={field} value={kind} onChange={event => {
+          setKind(event.target.value as WalletItem['kind']);
+          setInstitutionId('');
+          setCustomColor(undefined);
+        }}>
+          {Object.entries(walletKinds).filter(([value]) => value !== 'card' || existingWallet?.kind === 'card')
+            .map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select></label>
+        {choices.length > 0 && <label className="block text-xs">{kind === 'bank' ? 'البنك' : kind === 'mobile' ? 'شركة المحمول' : 'شبكة البطاقة'}
+          <select className={field} value={institutionId} onChange={event => { setInstitutionId(event.target.value); setCustomColor(undefined); }}>
+            <option value="">اختر {kind === 'bank' ? 'البنك' : kind === 'mobile' ? 'شركة المحمول' : 'شبكة البطاقة'}</option>
+            {choices.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label>}
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
+          <div className="flex items-center justify-center rounded-xl p-1 text-white" style={{ backgroundColor: selectedColor }}>
+            <WalletMark kind={kind} institutionId={institutionId} />
+          </div>
+          <label className="flex items-center gap-2 text-xs font-semibold">لون المحفظة
+            <input type="color" className="h-8 w-10 cursor-pointer rounded" value={selectedColor} onChange={event => setCustomColor(event.target.value)} />
+          </label>
+          {selectedColor !== walletDefaultColor(kind, institutionId) && <button type="button" className="text-xs underline" onClick={() => setCustomColor(undefined)}>استعادة اللون الافتراضي</button>}
+        </div>
+      </>}
       {form.type === 'goal' && <label className="block text-xs">المدخر حاليًا<input name="current" type="number" min="0" step="0.01" className={field} defaultValue={form.editing?.current ?? 0} /></label>}
       {form.type === 'debt' && <>
         <label className="block text-xs">الطرف الآخر<input name="person" required className={field} defaultValue={form.editing?.person} /></label>

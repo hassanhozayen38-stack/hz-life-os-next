@@ -1211,7 +1211,10 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     setter(previous => id ? previous.map(item => item.id === id ? { ...item, ...entity } : item) : [...previous, entity]);
   }
 
-  const saveWallet = (value: Omit<WalletItem, 'id'>, id?: string) => saveFinanceRecord(setWallets, 'wal', value, id);
+  const saveWallet = (value: Omit<WalletItem, 'id'>, id?: string) => {
+    if (!id || value.openingBalance === undefined) return saveFinanceRecord(setWallets, 'wal', value, id);
+    setWallets(previous => previous.map(item => item.id === id ? { ...item, ...value, balance: item.balance } : item));
+  };
   const saveBudget = (value: Omit<BudgetItem, 'id'>, id?: string) => saveFinanceRecord(setBudgets, 'bud', value, id);
   const saveSavingsGoal = (value: Omit<SavingsGoalItem, 'id'>, id?: string) => saveFinanceRecord(setSavingsGoals, 'goal', value, id);
   const saveDebt = (value: Omit<DebtItem, 'id'>, id?: string) => saveFinanceRecord(setDebts, 'debt', value, id);
