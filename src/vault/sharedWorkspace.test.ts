@@ -11,6 +11,7 @@ test('Apps Script keeps its original workspace until the same-account Cloud Run 
   const refreshToken = 'server-only-refresh';
   const broker = 'https://broker.example.test';
   let authorizedEmail = 'other@example.test';
+  let originalRecord = 'original';
   let cloudRecord = 'different';
   const trashedFolders: string[] = [];
   const context = {
@@ -41,7 +42,9 @@ test('Apps Script keeps its original workspace until the same-account Cloud Run 
         const file = endpoint.pathname.split('/').at(-1);
         if (file === 'files') {
           const folders = endpoint.searchParams.get('q')?.includes('mimeType');
-          result = { files: folders ? [{ id: workspace + '-folder' }] : [{ id: workspace + '-record', name: 'record.md' }] };
+          const files = [{ id: workspace + '-record', name: 'record.md' }];
+          if (workspace === 'legacy') files.push({ id: 'old-photo-reference', name: 'old.jpg' });
+          result = { files: folders ? [{ id: workspace + '-folder' }] : files };
         } else if (file === 'legacy-folder') {
           if (options.method === 'patch') {
             assert.equal(workspace, 'legacy');
@@ -52,7 +55,7 @@ test('Apps Script keeps its original workspace until the same-account Cloud Run 
             result = { ownedByMe: true, capabilities: { canTrash: true }, trashed: false };
           }
         } else {
-          const value = file === 'legacy-record' ? 'original' : cloudRecord;
+          const value = file === 'legacy-record' ? originalRecord : cloudRecord;
           return { getResponseCode: () => 200, getContentText: () => value };
         }
       } else if (url === broker + '/oauth/start') {
@@ -90,6 +93,10 @@ test('Apps Script keeps its original workspace until the same-account Cloud Run 
   assert.equal(doGet({ parameter: { workspace: 'legacy' } }).shared, false);
   assert.throws(() => hzRpc('shared.retireLegacy', owner, null), /سجلات مختلفة أو ناقصة/);
   assert.deepEqual(trashedFolders, []);
+  originalRecord = cloudRecord = 'original old-photo-reference';
+  assert.throws(() => hzRpc('shared.retireLegacy', owner, null), /ملف قديم مرتبط/);
+  assert.deepEqual(trashedFolders, []);
+  originalRecord = 'original';
   cloudRecord = 'original';
   assert.equal(hzRpc('shared.retireLegacy', owner, null).verifiedRecords, 1);
   assert.equal(hzRpc('shared.retireLegacy', owner, null).retired, true);

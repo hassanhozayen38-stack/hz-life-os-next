@@ -145,22 +145,27 @@ function retireLegacyWorkspace_(account) {
     const metadata = json_('/drive/v3/files/' + legacy, { fields: 'ownedByMe,capabilities(canTrash),trashed' });
     if (!metadata.ownedByMe || !metadata.capabilities?.canTrash || metadata.trashed) throw new Error('مجلد Apps Script القديم غير متاح للنقل إلى السلة');
     const originalFiles = children_(legacy);
-    if (originalFiles.some(file => !isWorkspaceFile_(file))) {
-      throw new Error('المجلد القديم فيه مرفقات أو ملفات إضافية تحتاج مراجعة قبل نقله للسلة');
-    }
-    const current = new Map(driveList_(shared, sharedOptions).map(file => [file.path, file.text]));
-    if (originalFiles.some(file => {
+    const originalRecords = originalFiles.filter(isWorkspaceFile_);
+    const sharedRecords = driveList_(shared, sharedOptions);
+    const current = new Map(sharedRecords.map(file => [file.path, file.text]));
+    if (originalRecords.some(file => {
       const path = filePath_(file);
       return !current.has(path) || current.get(path) !== fileContents_(path, driveRead_(file.id));
     })) {
       throw new Error('فيه سجلات مختلفة أو ناقصة في المساحة المشتركة. راجعها قبل نقل المجلد القديم للسلة.');
+    }
+    const extraFiles = originalFiles.filter(file => !isWorkspaceFile_(file));
+    for (const file of extraFiles) {
+      if (file.mimeType === FOLDER_TYPE || sharedRecords.some(record => record.text.includes(file.id))) {
+        throw new Error('فيه مجلد فرعي أو ملف قديم مرتبط بسجل في المساحة المشتركة. راجعه قبل النقل إلى السلة.');
+      }
     }
     const result = json_('/drive/v3/files/' + legacy, { fields: 'id,trashed' }, {
       method: 'patch', contentType: 'application/json', payload: '{"trashed":true}',
     });
     if (result.id !== legacy || result.trashed !== true) throw new Error('لم يؤكد Google Drive نقل المجلد القديم إلى السلة');
     props.setProperty('hzLegacyRetired', '1');
-    return { retired: true, verifiedRecords: originalFiles.length };
+    return { retired: true, verifiedRecords: originalRecords.length };
   } finally {
     lock.releaseLock();
   }
