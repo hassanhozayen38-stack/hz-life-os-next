@@ -17,6 +17,7 @@ import {
   isHabitCompletedOnDate,
   isHabitRelapsedOnDate,
   minutesToTime,
+  parseTransactionAmount,
   shiftIsoDate,
   snapMinutesToInterval,
   timeToMinutes,
@@ -164,6 +165,18 @@ test('validation helpers reject empty tasks and invalid transfers', () => {
   assert.ok(validateTransactionInput({ type: 'transfer', amount: 500, walletId: 'w1', toWalletId: 'w1' }) !== null);
   assert.ok(validateTransactionInput({ type: 'expense', amount: 0, walletId: 'w1' }) !== null);
   assert.equal(validateTransactionInput({ type: 'transfer', amount: 500, walletId: 'w1', toWalletId: 'w2' }), null);
+});
+
+test('wallet entries accept piastres typed with Arabic or Latin numerals', () => {
+  for (const amount of ['120.50', '١٢٠٫٥٠', '۱۲۰٫۵۰', '120,50']) {
+    assert.equal(parseTransactionAmount(amount), 120.5);
+  }
+  const amount = parseTransactionAmount('٠٫٧٥');
+  assert.equal(validateTransactionInput({ type: 'expense', amount, walletId: 'w1' }), null);
+  assert.equal(amount, 0.75);
+  assert.ok(Number.isNaN(parseTransactionAmount('120.501')));
+  assert.ok(Number.isNaN(parseTransactionAmount('1e2')));
+  assert.equal(formatCurrency(120.5, false), '120.50 ج.م');
 });
 
 test('privacy formatting and 15-minute calendar drag/move/resize helpers behave deterministically', () => {

@@ -35,6 +35,7 @@ import {
   computeFinanceSummary,
   formatCurrency,
   getDefaultExpensePriority,
+  parseTransactionAmount,
   TODAY_ISO,
   validateTransactionInput,
 } from '../utils/lifeOsLogic';
@@ -1370,7 +1371,7 @@ function AddTransactionModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const numAmount = Number(amount);
+    const numAmount = parseTransactionAmount(amount);
     const err = validateTransactionInput({
       type,
       amount: numAmount,
@@ -1448,8 +1449,9 @@ function AddTransactionModal({
           <label className="space-y-1">
             <span className="text-slate-500">المبلغ (ج.م)</span>
             <input
-              type="number"
-              min={1}
+              type="text"
+              inputMode="decimal"
+              placeholder="0.00"
               value={amount}
               onChange={(e) => {
                 setAmount(e.target.value);

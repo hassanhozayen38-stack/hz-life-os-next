@@ -250,6 +250,15 @@ export function validateTaskTitle(title: string): string | null {
   return null;
 }
 
+export function parseTransactionAmount(input: string): number {
+  const normalized = input.trim()
+    .replace(/[٠-٩۰-۹]/gu, digit => String('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(digit) % 10))
+    .replace(/[٫,]/gu, '.');
+  if (!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/u.test(normalized)) return NaN;
+  const amount = Number(normalized);
+  return Number.isSafeInteger(Math.round(amount * 100)) ? amount : NaN;
+}
+
 /**
  * Validates financial transaction input before applying.
  */
@@ -260,7 +269,7 @@ export function validateTransactionInput(input: {
   toWalletId?: string;
 }): string | null {
   if (!Number.isFinite(input.amount) || input.amount <= 0) {
-    return 'أدخل مبلغًا صحيحًا أكبر من صفر.';
+    return 'أدخل مبلغًا أكبر من صفر بمنزلتين عشريتين على الأكثر.';
   }
   if (!input.walletId) {
     return 'اختر المحفظة الأساسية.';
@@ -283,7 +292,8 @@ export function formatCurrency(
   currency = 'ج.م'
 ): string {
   if (privacyHidden) return '•••••';
-  return `${amount.toLocaleString('en-US')} ${currency}`;
+  const minimumFractionDigits = currency === 'ج.م' && !Number.isInteger(amount) ? 2 : 0;
+  return `${amount.toLocaleString('en-US', { minimumFractionDigits })} ${currency}`;
 }
 
 /**
