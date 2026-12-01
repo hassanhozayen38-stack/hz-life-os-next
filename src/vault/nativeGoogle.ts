@@ -86,6 +86,7 @@ async function pages<T>(account: string, path: string, query: Record<string, str
 }
 
 const folderRole = 'hz-life-os-markdown-v1';
+const photoRole = 'hz-life-os-journal-photo-v1';
 const folderMime = 'application/vnd.google-apps.folder';
 const filePath = '/drive/v3/files';
 
@@ -104,11 +105,12 @@ async function folder(account: string) {
 }
 
 async function getFiles(account: string, root: string) {
-  const metadata = await pages<{ id: string; name: string; appProperties?: { hzDirectory?: string } }>(account, filePath, {
+  const metadata = await pages<{ id: string; name: string; appProperties?: { hzDirectory?: string; hzRole?: string } }>(account, filePath, {
     q: `'${root}' in parents and trashed = false`, fields: 'files(id,name,appProperties),nextPageToken', pageSize: '1000',
   }, 'files');
   const files: Array<{ file: VaultFile; id: string; etag?: string }> = [];
   for (const item of metadata) {
+    if (item.appProperties?.hzRole === photoRole) continue;
     const directory = item.appProperties?.hzDirectory;
     const path = directory ? directory + '/' + item.name : item.name;
     const image = isAttachmentPath(path);
@@ -123,7 +125,24 @@ async function getFiles(account: string, root: string) {
   return files;
 }
 
-export async function nativeGoogleRpc(operation: string, account: string, payload: unknown): Promise<unknown> {
+function multipartFile(metadata: object, mime: string, value: BlobPart, headers = new Headers()) {
+  const boundary = 'hz_' + crypto.randomUUID();
+  headers.set('Content-Type', 'multipart/related; boundary=' + boundary);
+  const prefix = '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'
+    + JSON.stringify(metadata) + '\r\n--' + boundary + '\r\nContent-Type: ' + mime + '\r\n\r\n';
+  return { headers, body: new Blob([prefix, value, '\r\n--' + boundary + '--']) };
+}
+
+export async function nativeGoogleRpc(operation: string, account: string, payload: unknown, signal?: AbortSignal): Promise<unknown> {
+  if (operation === 'photos.begin' || operation === 'photos.status' || operation === 'photos.end' || operation === 'photos.import') {
+    const auth = { accessToken: await tokenFor(account), sessionId: payload };
+    if (operation === 'photos.import') {
+      const image = await brokerRequest<{ name: string; mime: string; data: string }>('/photos/selection', auth);
+      const driveFileId = await nativeGoogleRpc('drive.photo.upload', account, image);
+      return { driveFileId, label: image.name };
+    }
+    return brokerRequest('/photos/' + operation.slice(7), auth);
+  }
   if (operation === 'drive.list') return (await getFiles(account, await folder(account))).map(result => result.file);
   if (operation === 'drive.write') {
     const root = await folder(account);
@@ -147,15 +166,27 @@ export async function nativeGoogleRpc(operation: string, account: string, payloa
       const image = isAttachmentPath(after.path);
       const mimeType = image ? 'image/jpeg' : 'text/markdown';
       const meta = { name, mimeType, appProperties: { hzDirectory: parts.join('/') || null }, ...(existing ? {} : { parents: [root] }) };
-      const boundary = 'hz_' + crypto.randomUUID();
-      headers.set('Content-Type', 'multipart/related; boundary=' + boundary);
-      const prefix = '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'
-        + JSON.stringify(meta) + '\r\n--' + boundary + '\r\nContent-Type: ' + mimeType + '\r\n\r\n';
-      const body = new Blob([prefix, image ? decodeBase64(after.text) : after.text, '\r\n--' + boundary + '--']);
       await driveRequest(account, '/upload' + filePath + (existing ? '/' + existing.id : ''), { uploadType: 'multipart' },
-        { method: existing ? 'PATCH' : 'POST', headers, body });
+        { method: existing ? 'PATCH' : 'POST', ...multipartFile(meta, mimeType, image ? decodeBase64(after.text) : after.text, headers) });
     }
     return true;
+  }
+  if (operation === 'drive.photo.upload') {
+    const { name, mime, data } = payload as { name: string; mime: string; data: string };
+    const photoName = (name || 'Journal photo').slice(0, 160).replace(/\.[^.]+$/, '') + '.' + mime.slice(6);
+    const meta = { name: photoName, mimeType: mime, appProperties: { hzRole: photoRole }, parents: [await folder(account)] };
+    const response = await driveRequest(account, '/upload' + filePath, { uploadType: 'multipart', fields: 'id' },
+      { method: 'POST', ...multipartFile(meta, mime, decodeBase64(data)) });
+    return (await response.json()).id;
+  }
+  if (operation === 'drive.photo.read') {
+    const path = filePath + '/' + encodeURIComponent(String(payload));
+    const options = { cache: 'no-store', signal } as const;
+    const metadata = await (await driveRequest(account, path, { fields: 'mimeType,size,appProperties,trashed' }, options)).json();
+    if (metadata.trashed || metadata.appProperties?.hzRole !== photoRole || !/^image\/(?:webp|jpeg|png)$/.test(metadata.mimeType) ||
+        !Number(metadata.size) || Number(metadata.size) > 2_100_000) throw new Error('صورة التدوينة غير متاحة');
+    const response = await driveRequest(account, path, { alt: 'media' }, options);
+    return new Blob([await response.arrayBuffer()], { type: metadata.mimeType });
   }
   if (operation === 'calendar.list') {
     const { start, end } = payload as { start: string; end: string };

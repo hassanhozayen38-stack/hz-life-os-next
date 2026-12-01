@@ -1,5 +1,5 @@
 import type { CalendarEventItem } from '../types/lifeos';
-import type { VaultFile } from './markdown';
+import { decodeBase64, type VaultFile } from './markdown';
 import { platform } from './platform';
 import { connectNativeGoogle, nativeGoogleAccount, nativeGoogleConfigured, nativeGoogleRpc } from './nativeGoogle';
 import type { VaultTarget } from './vault';
@@ -11,6 +11,7 @@ export interface GoogleAccount {
 interface WebConfig {
   deploymentUrl: string;
   account?: GoogleAccount;
+  photosPicker?: boolean;
 }
 interface PickerGrant {
   token: string;
@@ -32,6 +33,7 @@ declare global {
 
 export const googleConfigured = () => platform === 'Web' ? Boolean(window.hzGoogle?.deploymentUrl) : nativeGoogleConfigured;
 export const webAccount = () => window.hzGoogle?.account;
+export const googlePhotosPickerAvailable = () => platform === 'Web' ? Boolean(window.hzGoogle?.photosPicker) : nativeGoogleConfigured;
 
 export function webRpc<T>(operation: string, account: string, payload: unknown = null): Promise<T> {
   const runner = window.google?.script?.run;
@@ -132,12 +134,66 @@ export function pdfAccess(account: GoogleAccount, fileId: string) {
   return googleRpc<{ token?: string; size: number }>('drive.pdf', account.id, fileId);
 }
 
-export async function pdfRange(account: GoogleAccount, id: string, begin: number, end: number) {
+export function uploadJournalPhoto(account: GoogleAccount, fileName: string, encoded: string) {
+  const image = /^data:(image\/(?:webp|jpeg|png));base64,([A-Za-z\d+/]+=*)$/u.exec(encoded);
+  if (!image || image[2].length > 2_800_000) throw new Error('حجم معاينة الصورة كبير. اختر صورة أصغر.');
+  return googleRpc<string>('drive.photo.upload', account.id, { name: fileName, mime: image[1], data: image[2] });
+}
+
+export async function readJournalPhoto(account: GoogleAccount, id: string, signal: AbortSignal) {
+  if (platform !== 'Web') return nativeGoogleRpc('drive.photo.read', account.id, id, signal) as Promise<Blob>;
+  const image = await googleRpc<{ mime: string; data: string }>('drive.photo.read', account.id, id);
+  signal.throwIfAborted();
+  return new Blob([decodeBase64(image.data)], { type: image.mime });
+}
+
+export interface PhotosSession {
+  id: string;
+  pickerUri: string;
+  expireTime: string;
+  pollingConfig?: { pollInterval: string; timeoutIn: string };
+  mediaItemsSet?: boolean;
+}
+
+export async function startPhotosPicker(account: GoogleAccount) {
+  const session = await googleRpc<PhotosSession>('photos.begin', account.id);
+  const picker = new URL(session.pickerUri);
+  if (picker.origin !== 'https://photos.google.com' || !picker.pathname.startsWith('/picker/')) {
+    void googleRpc('photos.end', account.id, session.id).catch(() => {});
+    throw new Error('رابط منتقي Google Photos غير صالح');
+  }
+  return session;
+}
+
+export async function collectPhotosSelection(account: GoogleAccount, session: PhotosSession, signal: AbortSignal) {
+  const interval = Math.max(1000, (parseFloat(session.pollingConfig?.pollInterval ?? '') || 3) * 1000);
+  const lifetime = parseFloat(session.pollingConfig?.timeoutIn ?? '300');
+  const deadline = Math.min(Date.parse(session.expireTime) || Infinity, Date.now() + (Number.isFinite(lifetime) ? lifetime : 300) * 1000);
+  try {
+    while (Date.now() < deadline) {
+      await new Promise<void>((resolve, reject) => {
+        const abort = () => { clearTimeout(timer); reject(signal.reason); };
+        const timer = setTimeout(() => { signal.removeEventListener('abort', abort); resolve(); }, interval);
+        if (signal.aborted) abort(); else signal.addEventListener('abort', abort, { once: true });
+      });
+      const status = await googleRpc<PhotosSession>('photos.status', account.id, session.id);
+      signal.throwIfAborted();
+      if (status.mediaItemsSet) return await googleRpc<{ driveFileId: string; label: string }>('photos.import', account.id, session.id);
+    }
+    throw new Error('انتهت مدة اختيار الصورة. افتح المنتقي مرة أخرى.');
+  } finally {
+    void googleRpc('photos.end', account.id, session.id).catch(() => {});
+  }
+}
+
+export async function pdfRange(account: GoogleAccount, id: string, begin: number, end: number, signal?: AbortSignal) {
   const width = 262144;
   const bytes = new Uint8Array(end - begin);
   for (let offset = begin; offset < end; offset += width) {
+    signal?.throwIfAborted();
     const limit = Math.min(end, offset + width);
     const encoded = await webRpc<string>('drive.range', account.id, { id, begin: offset, end: limit });
+    signal?.throwIfAborted();
     const received = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
     if (received.byteLength !== limit - offset) throw new Error('الجزء المستلم من PDF غير مكتمل');
     bytes.set(received, offset - begin);

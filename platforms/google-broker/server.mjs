@@ -22,6 +22,7 @@ const validTicket = value => typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.
 const scopes = [
   'openid', 'email', 'https://www.googleapis.com/auth/drive.file',
   'https://www.googleapis.com/auth/calendar.events.readonly',
+  'https://www.googleapis.com/auth/photospicker.mediaitems.readonly',
 ];
 
 function seal(data) {
@@ -110,7 +111,7 @@ createServer(async (request, response) => {
       const grant = await tokenRequest({ grant_type: 'authorization_code', code, redirect_uri: redirectUri, code_verifier: unseal(data.verifier) });
       if (!grant.refresh_token || !scopes.slice(2).every(scope => grant.scope?.split(' ').includes(scope))) {
         await ref.update({ status: 'cancelled' });
-        return page(response, 'اسمح بتفويض Drive والتقويم في تطبيق HZ Life OS ثم حاول ثانية.');
+        return page(response, 'اسمح بتفويض Drive وCalendar وGoogle Photos في HZ Life OS ثم حاول ثانية.');
       }
       const account = await googleIdentity(grant.access_token);
       await ref.update({ status: 'authorized', result: seal({
@@ -149,6 +150,37 @@ createServer(async (request, response) => {
     }
     if (url.pathname === '/picker') {
       return send(response, 200, { projectNumber: GOOGLE_PROJECT_NUMBER, developerKey: GOOGLE_PICKER_KEY });
+    }
+    if (['/photos/begin', '/photos/status', '/photos/end', '/photos/selection'].includes(url.pathname)) {
+      await googleIdentity(body.accessToken);
+      const operation = url.pathname.split('/').at(-1);
+      if (operation !== 'begin' && (typeof body.sessionId !== 'string' || !body.sessionId || body.sessionId.length > 512 || /[/?#]/.test(body.sessionId))) {
+        return send(response, 400, { error: 'مرجع جلسة Google Photos غير صالح' });
+      }
+      const authorization = { Authorization: 'Bearer ' + body.accessToken };
+      const sessionId = encodeURIComponent(body.sessionId ?? '');
+      const endpoint = operation === 'begin' ? 'sessions' : operation === 'selection'
+        ? 'mediaItems?pageSize=1&sessionId=' + sessionId : 'sessions/' + sessionId;
+      const options = operation === 'begin' ? { method: 'POST', headers: { ...authorization, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pickingConfig: { maxItemCount: '1' } }) } : { headers: authorization, method: operation === 'end' ? 'DELETE' : 'GET' };
+      const result = await fetch('https://photospicker.googleapis.com/v1/' + endpoint, { ...options, redirect: 'error' });
+      if (!result.ok) return send(response, result.status, { error: 'تعذر الوصول إلى Google Photos (' + result.status + ')' });
+      if (operation === 'end') return send(response, 200, {});
+      const data = await result.json();
+      if (operation !== 'selection') return send(response, 200, data);
+      const item = data.mediaItems?.[0];
+      const photo = item?.mediaFile;
+      if (item?.type !== 'PHOTO' || !/^https:\/\/[a-z\d.-]+\.googleusercontent\.com\//i.test(photo?.baseUrl || '')) {
+        return send(response, 400, { error: 'اختر صورة من Google Photos' });
+      }
+      const image = await fetch(photo.baseUrl + '=w1800-h1800', { headers: authorization, redirect: 'error' });
+      const mime = image.headers.get('Content-Type')?.split(';')[0];
+      if (!image.ok || !/^image\/(?:webp|jpeg|png)$/.test(mime || '') || Number(image.headers.get('Content-Length')) > 2_100_000) {
+        return send(response, 400, { error: 'صيغة أو حجم الصورة غير مدعوم للمعاينة' });
+      }
+      const bytes = Buffer.from(await image.arrayBuffer());
+      if (!bytes.length || bytes.length > 2_100_000) return send(response, 400, { error: 'حجم الصورة غير مدعوم للمعاينة' });
+      return send(response, 200, { name: photo.filename || 'Google Photos', mime, data: bytes.toString('base64') });
     }
     if (url.pathname === '/covers/search' || url.pathname === '/covers/select') {
       await googleIdentity(body.accessToken);

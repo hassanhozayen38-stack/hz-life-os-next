@@ -1,12 +1,16 @@
 const CLOUD_ROOT = 'https://www.googleapis.com';
 const FOLDER_ROLE = 'hz-life-os-markdown-v1';
 const FOLDER_TYPE = 'application/vnd.google-apps.folder';
+const PHOTO_ROLE = 'hz-life-os-journal-photo-v1';
+const PHOTOS_SCOPE = 'https://www.googleapis.com/auth/photospicker.mediaitems.readonly';
+const PHOTOS_ROOT = 'https://photospicker.googleapis.com/v1';
 
 function doGet() {
   const output = HtmlService.createTemplateFromFile('Index');
   output.bootstrap = JSON.stringify({
     deploymentUrl: ScriptApp.getService().getUrl(),
     account: account_(),
+    photosPicker: photosAuthorized_(),
   }).replace(/</g, '\\u003c');
   return output.evaluate().setTitle('HZ Life OS')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
@@ -30,6 +34,12 @@ function hzRpc(operation, account, payload) {
     case 'drive.pdf': return pdfGrant_(payload);
     case 'drive.range': return pdfRange_(payload);
     case 'drive.picker': return pickerGrant_();
+    case 'drive.photo.upload': return uploadJournalPhoto_(payload);
+    case 'drive.photo.read': return readJournalPhoto_(payload);
+    case 'photos.begin': return photosJson_('/sessions', { method: 'post', contentType: 'application/json', payload: '{"pickingConfig":{"maxItemCount":"1"}}' });
+    case 'photos.status': return photosJson_(photosSessionPath_(payload));
+    case 'photos.end': return photosJson_(photosSessionPath_(payload), { method: 'delete' });
+    case 'photos.import': return importPhotosSelection_(payload);
     case 'calendar.list': return calendar_(payload);
     case 'covers.search': return unsplash_('search/photos', { query: String(payload || '').slice(0, 100), per_page: 12 });
     case 'covers.select':
@@ -97,7 +107,7 @@ function driveMetadata_(folder) {
   return pages_('/drive/v3/files', {
     q: quoted_(folder) + ' in parents and trashed = false',
     fields: 'files(id,name,appProperties,mimeType,version),nextPageToken', pageSize: 1000,
-  }, 'files').filter(file => file.name.endsWith('.md') || attachmentId_(filePath_(file)));
+  }, 'files').filter(file => file.appProperties?.hzRole !== PHOTO_ROLE && (file.name.endsWith('.md') || attachmentId_(filePath_(file))));
 }
 
 function filePath_(file) {
@@ -108,6 +118,65 @@ function filePath_(file) {
 
 function driveRead_(id) {
   return api_('/drive/v3/files/' + encodeURIComponent(id), { alt: 'media' });
+}
+
+function uploadJournalPhoto_(photo) {
+  if (!photo || !/^image\/(?:webp|jpeg|png)$/.test(photo.mime) || typeof photo.data !== 'string' ||
+      !photo.data.length || photo.data.length > 2800000 || photo.data.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(photo.data)) {
+    throw new Error('ملف الصورة غير صالح');
+  }
+  const name = String(photo.name || 'Journal photo').slice(0, 160).replace(/\.[^.]+$/, '') + '.' + photo.mime.slice(6);
+  const blob = Utilities.newBlob(Utilities.base64Decode(photo.data), photo.mime, name);
+  return Drive.Files.create({ name: name, parents: [folder_()], mimeType: photo.mime, appProperties: { hzRole: PHOTO_ROLE } }, blob, { fields: 'id' }).id;
+}
+
+function readJournalPhoto_(id) {
+  if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{12,150}$/.test(id)) throw new Error('مرجع الصورة غير صالح');
+  const file = json_('/drive/v3/files/' + id, { fields: 'mimeType,size,appProperties,trashed' });
+  if (file.trashed || file.appProperties?.hzRole !== PHOTO_ROLE || !/^image\/(?:webp|jpeg|png)$/.test(file.mimeType) ||
+      !Number(file.size) || Number(file.size) > 2100000) throw new Error('صورة التدوينة غير متاحة');
+  return { mime: file.mimeType, data: Utilities.base64Encode(driveRead_(id).getContent()) };
+}
+
+function photosAuthorized_() {
+  try {
+    return ScriptApp.getAuthorizationInfo(ScriptApp.AuthMode.FULL, [PHOTOS_SCOPE]).getAuthorizationStatus() === ScriptApp.AuthorizationStatus.NOT_REQUIRED;
+  } catch (_) { return false; }
+}
+
+function photosSessionPath_(id) {
+  if (typeof id !== 'string' || !id || id.length > 512 || /[/?#]/.test(id)) throw new Error('مرجع جلسة Google Photos غير صالح');
+  return '/sessions/' + encodeURIComponent(id);
+}
+
+function photosResponse_(url, options) {
+  const response = UrlFetchApp.fetch(url, Object.assign({
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true, followRedirects: false,
+  }, options || {}));
+  if (response.getResponseCode() >= 300) throw new Error('تعذر الوصول إلى Google Photos (' + response.getResponseCode() + ')');
+  return response;
+}
+
+function photosJson_(path, options) {
+  if (!photosAuthorized_()) throw new Error('فعّل صلاحية Google Photos ضمن تفويض حساب Google');
+  const response = photosResponse_(PHOTOS_ROOT + path, options);
+  return JSON.parse(response.getContentText() || '{}');
+}
+
+function importPhotosSelection_(id) {
+  photosSessionPath_(id);
+  const selected = photosJson_('/mediaItems?pageSize=1&sessionId=' + encodeURIComponent(id)).mediaItems?.[0];
+  const photo = selected?.mediaFile;
+  if (selected?.type !== 'PHOTO' || !/^https:\/\/[a-z\d.-]+\.googleusercontent\.com\//i.test(photo?.baseUrl || '')) {
+    throw new Error('اختر صورة من Google Photos');
+  }
+  const response = photosResponse_(photo.baseUrl + '=w1800-h1800');
+  const blob = response.getBlob();
+  const mime = blob.getContentType();
+  if (!/^image\/(?:webp|jpeg|png)$/.test(mime) || blob.getBytes().length > 2100000) throw new Error('صيغة أو حجم الصورة غير مدعوم للمعاينة');
+  const name = String(photo.filename || 'Google Photos').slice(0, 160);
+  const file = Drive.Files.create({ name: name, parents: [folder_()], mimeType: mime, appProperties: { hzRole: PHOTO_ROLE } }, blob.setName(name), { fields: 'id' });
+  return { driveFileId: file.id, label: name };
 }
 
 function attachmentId_(path) {

@@ -303,6 +303,11 @@ export interface PersonItem {
   logs: PersonContactLog[];
 }
 
+export type JournalPhoto = { label: string } & (
+  | { source: 'local' | 'google_photos'; url: string; driveFileId?: never }
+  | { source: 'google_photos'; driveFileId: string; url?: never }
+);
+
 export interface JournalEntry {
   id: string;
   date: string; // YYYY-MM-DD
@@ -312,7 +317,7 @@ export interface JournalEntry {
   mood: 'رائع' | 'هادئ' | 'مركز' | 'مرهق' | 'متوتر';
   energy: number; // 1..5
   gratitude: string[];
-  photos: { url: string; label: string; source: 'google_photos' | 'local' }[];
+  photos: JournalPhoto[];
   reviewType?: 'daily' | 'weekly' | 'monthly' | 'yearly';
 }
 

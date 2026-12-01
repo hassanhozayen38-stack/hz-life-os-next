@@ -11,3 +11,12 @@ export async function localImage(file: File, maxDimension = 1400): Promise<strin
     return canvas.toDataURL('image/webp', 0.88);
   } finally { image.close(); }
 }
+
+export function googlePhotosLink(value: string) {
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return;
+    if (url.hostname === 'photos.app.goo.gl' && url.pathname.length > 1) return url.href;
+    if (url.hostname === 'photos.google.com' && /\/(?:photo|share|album)\//u.test(url.pathname)) return url.href;
+  } catch { return; }
+}

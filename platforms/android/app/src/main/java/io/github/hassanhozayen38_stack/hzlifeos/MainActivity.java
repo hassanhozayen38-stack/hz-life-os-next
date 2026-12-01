@@ -27,6 +27,8 @@ public final class MainActivity extends Activity {
     private byte[] exportBytes;
     private Integer exportId;
     private Intent waitingItem;
+    private boolean readerFullscreen;
+    private boolean focusPinned;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -74,6 +76,11 @@ public final class MainActivity extends Activity {
         catch (ActivityNotFoundException error) { android.widget.Toast.makeText(this, "لم يُعثر على متصفح", 0).show(); }
     }
 
+    private void updateFullscreen() {
+        web.setSystemUiVisibility(readerFullscreen || focusPinned
+            ? View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : 0);
+    }
+
     private void dispatch(String raw) {
         worker.submit(() -> {
             int id = -1;
@@ -117,8 +124,14 @@ public final class MainActivity extends Activity {
                         boolean active = data.optBoolean("active");
                         runOnUiThread(() -> {
                             try { if (active) startLockTask(); else stopLockTask(); } catch (Exception ignored) {}
-                            web.setSystemUiVisibility(active ? (View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY) : 0);
+                            focusPinned = active;
+                            updateFullscreen();
                         });
+                        break;
+                    }
+                    case "system.fullscreen": {
+                        boolean active = data.optBoolean("active");
+                        runOnUiThread(() -> { readerFullscreen = active; updateFullscreen(); });
                         break;
                     }
                     case "export.text": {

@@ -1,15 +1,16 @@
-import { localImage } from '../vault/image';
-import React, { useMemo, useState } from 'react';
-import { Calendar, Image as ImageIcon, Plus, Save, Search, Sparkles, Upload } from 'lucide-react';
+import { googlePhotosLink, localImage } from '../vault/image';
+import { collectPhotosSelection, googlePhotosPickerAvailable, readJournalPhoto, startPhotosPicker, uploadJournalPhoto, type GoogleAccount, type PhotosSession } from '../vault/google';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Calendar, Image as ImageIcon, Plus, Save, Search, Sparkles, Upload, X } from 'lucide-react';
 import { MarkdownPreview } from '../components/BrandMark';
 import { useLifeOS } from '../store/LifeOSContext';
-import type { JournalEntry } from '../types/lifeos';
+import type { JournalEntry, JournalPhoto } from '../types/lifeos';
 import { isHabitCompletedOnDate, shiftIsoDate, TODAY_ISO } from '../utils/lifeOsLogic';
 
 const MOODS: JournalEntry['mood'][] = ['رائع', 'هادئ', 'مركز', 'مرهق', 'متوتر'];
 
 export function JournalApp() {
-  const { journalEntries, saveJournalEntry, tasks, habits, books } = useLifeOS();
+  const { account, journalEntries, saveJournalEntry, tasks, habits, books } = useLifeOS();
 
   const [selectedDate, setSelectedDate] = useState(TODAY_ISO);
   const [searchQuery, setSearchQuery] = useState('');
@@ -17,6 +18,10 @@ export function JournalApp() {
   const [mode, setMode] = useState<'edit' | 'preview'>('edit');
   const [photoError, setPhotoError] = useState('');
   const [googlePhotosOpen, setGooglePhotosOpen] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photosSession, setPhotosSession] = useState<PhotosSession>();
+  const [photosLink, setPhotosLink] = useState('');
+  const [previewPhoto, setPreviewPhoto] = useState<JournalPhoto>();
 
   const existing = journalEntries.find((j) => j.date === selectedDate);
 
@@ -37,6 +42,8 @@ export function JournalApp() {
   const [newGratitude, setNewGratitude] = useState('');
 
   const selectDate = (dateIso: string) => {
+    if (photoBusy || photosSession) return;
+    setPreviewPhoto(undefined);
     setSelectedDate(dateIso);
     const found = journalEntries.find((j) => j.date === dateIso);
     setDraft(
@@ -79,6 +86,43 @@ export function JournalApp() {
     }))).catch(error => setPhotoError(error.message));
   };
 
+  const appendPhoto = (photo: JournalPhoto) => setDraft(previous => ({ ...previous, photos: [...previous.photos, photo] }));
+
+  useEffect(() => {
+    if (!account || !photosSession) return;
+    const session = new AbortController();
+    void collectPhotosSelection(account, photosSession, session.signal).then(photo => {
+      if (!session.signal.aborted) appendPhoto({ ...photo, source: 'google_photos' });
+    }).catch((error: Error) => {
+      if (!session.signal.aborted) setPhotoError(error.message);
+    }).finally(() => { if (!session.signal.aborted) setPhotosSession(undefined); });
+    return () => session.abort();
+  }, [account, photosSession]);
+
+  const runPhotoAction = async (action: () => Promise<void>) => {
+    setPhotoError(''); setPhotoBusy(true);
+    try { await action(); }
+    catch (error) { setPhotoError((error as Error).message); }
+    finally { setPhotoBusy(false); }
+  };
+
+  const mirrorPhoto = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !account) return;
+    void runPhotoAction(async () => {
+      const driveFileId = await uploadJournalPhoto(account, file.name, await localImage(file, 1800));
+      appendPhoto({ driveFileId, label: file.name, source: 'google_photos' });
+    });
+  };
+
+  const addCloudLink = () => {
+    const url = googlePhotosLink(photosLink);
+    if (!url) { setPhotoError('أدخل رابط صورة صالحًا من Google Photos'); return; }
+    appendPhoto({ url, label: 'صورة Google Photos', source: 'google_photos' });
+    setPhotosLink(''); setPhotoError('');
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -92,14 +136,14 @@ export function JournalApp() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => saveJournalEntry({ ...draft, isDraft: true })}
+            onClick={() => saveJournalEntry({ ...draft, isDraft: true })} disabled={photoBusy || Boolean(photosSession)}
             className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-surface text-xs font-medium"
           >
             حفظ كمسودة
           </button>
           <button
             type="button"
-            onClick={() => saveJournalEntry({ ...draft, isDraft: false })}
+            onClick={() => saveJournalEntry({ ...draft, isDraft: false })} disabled={photoBusy || Boolean(photosSession)}
             className="h-9 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center gap-1.5"
           >
             <Save className="w-3.5 h-3.5" />
@@ -353,14 +397,22 @@ export function JournalApp() {
             {photoError && <p role="alert" className="text-xs text-amber-500">{photoError}</p>}
             {googlePhotosOpen && (
               <div className="p-3 rounded-xl bg-subtle border border-sky-500/30 space-y-2">
-                <div className="text-[11px] text-slate-500">
-                  منتقي Google Photos (تحديد يدوي بواسطة المستخدم فقط — لا يتم سحب ألبومك تلقائيًا)
+                {account && googlePhotosPickerAvailable() && (
+                  photosSession ? <div className="flex flex-wrap gap-2 text-xs">
+                    <a className="text-sky-700 dark:text-sky-300 font-semibold" href={photosSession.pickerUri} target="_blank" rel="noreferrer">افتح Google Photos واختر صورة</a>
+                    <button type="button" onClick={() => setPhotosSession(undefined)}>إلغاء الاختيار</button>
+                  </div> : <button type="button" className="rounded-lg bg-sky-600 text-white px-3 py-2 text-xs" disabled={photoBusy}
+                    onClick={() => void runPhotoAction(async () => setPhotosSession(await startPhotosPicker(account)))}>فتح منتقي Google Photos</button>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <input type="url" aria-label="رابط صورة Google Photos" dir="ltr" value={photosLink} onChange={event => setPhotosLink(event.target.value)}
+                    placeholder="https://photos.google.com/…" className="min-w-0 grow p-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 text-xs" />
+                  <button type="button" className="px-3 py-2 border rounded-lg text-xs dark:border-slate-700" onClick={addCloudLink}>إضافة الرابط</button>
                 </div>
-                <p className="text-xs text-slate-500">على الهاتف، اختر تطبيق Google Photos من منتقي صور النظام إن ظهر ضمن المصادر.</p>
-                <label className="inline-block px-3 py-2 border rounded-lg text-xs cursor-pointer dark:border-slate-700">
-                  فتح منتقي الصور
-                  <input type="file" accept="image/*" className="sr-only" onChange={handleLocalPhoto} />
-                </label>
+                {account && <label className="inline-block px-3 py-2 border rounded-lg text-xs dark:border-slate-700">
+                  {photoBusy ? 'جارٍ تجهيز الصورة…' : 'اختيار صورة وحفظ معاينة خاصة في Drive'}
+                  <input type="file" accept="image/*" className="sr-only" disabled={photoBusy || Boolean(photosSession)} onChange={mirrorPhoto} />
+                </label>}
               </div>
             )}
 
@@ -368,7 +420,11 @@ export function JournalApp() {
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {draft.photos.map((ph, idx) => (
                   <div key={idx} className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800">
-                    <img src={ph.url} alt={ph.label} referrerPolicy="no-referrer" className="h-28 w-full object-cover" />
+                    {ph.driveFileId ? <button type="button" className="h-28 w-full bg-subtle flex flex-col items-center justify-center gap-2 text-xs"
+                      onClick={() => setPreviewPhoto(ph)}><ImageIcon className="size-5" /> فتح الصورة السحابية</button>
+                      : ph.source === 'google_photos' && googlePhotosLink(ph.url ?? '') ? <a href={googlePhotosLink(ph.url ?? '')} target="_blank" rel="noreferrer"
+                        className="h-28 w-full bg-subtle flex flex-col items-center justify-center gap-2 text-xs"><ImageIcon className="size-5" /> فتح في Google Photos</a>
+                      : <img src={ph.url} alt={ph.label} referrerPolicy="no-referrer" className="h-28 w-full object-cover" />}
                     <div className="p-2 text-[11px] text-slate-500 truncate">
                       {ph.label} ({ph.source === 'google_photos' ? 'Google Photos' : 'محلية'})
                     </div>
@@ -388,6 +444,37 @@ export function JournalApp() {
           </div>
         </section>
       </div>
+      {previewPhoto?.driveFileId && account && <CloudPhotoViewer account={account} id={previewPhoto.driveFileId} label={previewPhoto.label} close={() => setPreviewPhoto(undefined)} />}
     </div>
   );
+}
+
+function CloudPhotoViewer({ account, id, label, close }: { account: GoogleAccount; id: string; label: string; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [image, setImage] = useState('');
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => { if (dialog.current && !dialog.current.open) dialog.current.showModal(); }, []);
+  useEffect(() => {
+    const session = new AbortController();
+    let objectUrl = '';
+    setImage(''); setError('');
+    void readJournalPhoto(account, id, session.signal).then(blob => {
+      if (session.signal.aborted) return;
+      objectUrl = URL.createObjectURL(blob);
+      setImage(objectUrl);
+    }).catch((reason: Error) => { if (!session.signal.aborted) setError(reason.message); });
+    return () => { session.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [account, id, retry]);
+
+  return <dialog ref={dialog} onClose={close} aria-label={label} className="m-auto w-[calc(100%_-_2rem)] max-w-3xl max-h-[90dvh] rounded-xl bg-surface text-slate-900 dark:text-slate-100 p-4 backdrop:bg-black/70">
+    <div className="flex items-center justify-between gap-3 mb-3">
+      <h2 className="truncate text-sm font-semibold">{label}</h2>
+      <button type="button" className="rounded-lg p-2 hover:bg-muted" aria-label="إغلاق الصورة" onClick={() => dialog.current?.close()}><X className="size-4" /></button>
+    </div>
+    {image ? <img src={image} alt={label} className="mx-auto max-h-[72dvh] max-w-full object-contain" /> : error
+      ? <div role="alert" className="text-sm space-y-2"><p>{error}</p><button type="button" className="text-sky-700 dark:text-sky-300" onClick={() => setRetry(value => value + 1)}>أعد التحميل</button></div>
+      : <p className="text-sm" role="status">جارٍ تحميل الصورة من Drive…</p>}
+  </dialog>;
 }

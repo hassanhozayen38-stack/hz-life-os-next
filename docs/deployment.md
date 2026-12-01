@@ -8,6 +8,12 @@
 2. ارفع الملفات وانشر إصدارًا جديدًا على النشر نفسه للحفاظ على عنوان `/exec`. إذا أنشأت نشرًا من المحرر، اختر Web app والمالك فقط تحت **Who has access**.
 3. يستخدم Drive صلاحية `drive.file` والتقويم صلاحية `calendar.events.readonly`، إضافة إلى هوية البريد واتصال Apps Script بالخدمات. يقرأ التطبيق أحداث التقويم الأساسي. فتح PDF موجود سابقًا يحتاج منح الوصول إلى الملف عبر Picker عند عدم إتاحته للتطبيق. اضبط `GOOGLE_PROJECT_NUMBER` و`GOOGLE_PICKER_KEY` عند تهيئة Picker و`UNSPLASH_ACCESS_KEY` لتفعيل بحث Unsplash. [نشر Apps Script](https://developers.google.com/apps-script/guides/web) · [صلاحيات Drive](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)
 
+### تفويض Google Photos مع Drive وCalendar
+
+لتفعيل المنتقي الرسمي على الويب، اربط Apps Script بمشروع Google Cloud قياسي مفعّل فيه `photospicker.googleapis.com` وواجهتا Drive وCalendar. ابنِ الحزمة باستخدام `HZ_GOOGLE_PHOTOS_PICKER=1 npm run build:gas`. يصبح نطاق `photospicker.mediaitems.readonly` جزءًا من طلب التفويض نفسه، ويُستخدم فقط للصور التي يختارها المستخدم. يستخدم وسيط OAuth للعملاء الأصليين النطاقات الثلاثة في الطلب نفسه. تحتاج الحسابات القديمة إلى تحديث التفويض مرة واحدة بعد تفعيل النطاق الجديد. [تهيئة Google Photos Picker](https://developers.google.com/photos/overview/configure-your-app)
+
+تجربة المالك الحالية تستخدم مشروع Apps Script الافتراضي. يلزم تدبير نقل مخزن Drive الحالي قبل تبديل المشروع لأن وصول `drive.file` وتفويض المستخدم مرتبطان بمشروع OAuth. تتاح في التجربة روابط Google Photos والنسخ الخاصة في Drive التي يختارها المستخدم من منتقي الجهاز. [مشاريع Cloud في Apps Script](https://developers.google.com/apps-script/guides/cloud-platform-projects)
+
 ## وسيط OAuth للينكس وأندرويد
 
 انشر `platforms/google-broker` كخدمة HTTPS، مثل Cloud Run. يتطلب Cloud Run إعداد حساب الفوترة لدى المالك. اضبط عنوان إعادة توجيه OAuth من نوع Web application على `<PUBLIC_ORIGIN>/oauth/callback`. ثبّت Firestore للمشروع، وحدد TTL على حقل `expiresAt` لمجموعة `hzOAuthTickets`. شغّل الخدمة بحساب مخصص يستطيع قراءة وكتابة تلك التذاكر فقط وقراءة أسرار التشغيل المعينة له.

@@ -204,6 +204,7 @@ async function handle(operation, payload) {
       return shell.openExternal(url.href);
     }
     case 'system.clear': return applyReminders('local', []);
+    case 'system.fullscreen': win?.setFullScreen(Boolean(payload.active)); return;
     case 'system.update':
       keepInTray = Boolean(payload.tray);
       applyReminders(payload.scope, payload.reminders);

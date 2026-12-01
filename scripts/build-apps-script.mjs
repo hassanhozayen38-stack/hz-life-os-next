@@ -23,6 +23,10 @@ for (const [expression, start, end] of [
 html = html.replace('</head>', '<script>window.hzGoogle = <?!= bootstrap ?>;</script></head>');
 await writeFile(resolve(destination, 'Index.html'), html);
 for (const [name, contents] of compiled) await writeFile(resolve(destination, name + '.html'), contents);
-for (const file of ['Code.gs', 'appsscript.json']) {
-  await cp(resolve('platforms/apps-script', file), resolve(destination, file));
+await cp(resolve('platforms/apps-script/Code.gs'), resolve(destination, 'Code.gs'));
+const manifest = JSON.parse(await readFile(resolve('platforms/apps-script/appsscript.json'), 'utf8'));
+// The existing personal deployment uses a default Cloud project that cannot enable Photos Picker.
+if (process.env.HZ_GOOGLE_PHOTOS_PICKER !== '1') {
+  manifest.oauthScopes = manifest.oauthScopes.filter(scope => !scope.endsWith('/photospicker.mediaitems.readonly'));
 }
+await writeFile(resolve(destination, 'appsscript.json'), JSON.stringify(manifest, null, 2) + '\n');
