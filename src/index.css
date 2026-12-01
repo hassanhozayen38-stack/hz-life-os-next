@@ -273,18 +273,8 @@ html[data-reduced-motion="true"] *::after {
 }
 
 .pdf-page-stage {
-  perspective: 1600px;
-  touch-action: pan-y pinch-zoom;
+  touch-action: none;
   user-select: none;
-}
-
-.pdf-page-sheet { transform-style: preserve-3d; }
-.pdf-page-settling { transition: transform 300ms cubic-bezier(.2, .65, .3, 1); }
-.pdf-page-face { backface-visibility: hidden; }
-.pdf-page-back {
-  transform: rotateY(180deg);
-  background: linear-gradient(90deg, #d9d1c4, #f8f5ee 18%, #f2ece1 88%, #bfb6a6);
-  box-shadow: 0 3px 14px rgb(0 0 0 / .25);
 }
 
 html.dark[data-accent]:not([data-accent="sky"]) .bookshelf-ledge {

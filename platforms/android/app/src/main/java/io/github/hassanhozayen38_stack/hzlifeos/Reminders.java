@@ -85,6 +85,8 @@ public final class Reminders extends BroadcastReceiver {
             String action = command.getAction();
             if (!FIRE.equals(action) && !SNOOZE.equals(action)) {
                 for (JSONObject reminder : items.values()) schedule(context, reminder, active, reminder.optLong("at"));
+                SyncJob.requestWidgets(context);
+                Widgets.refresh(context);
                 return;
             }
             if (!active.equals(command.getStringExtra("scope"))) return;
@@ -95,6 +97,9 @@ public final class Reminders extends BroadcastReceiver {
                 context.getSystemService(NotificationManager.class).cancel(id, 0);
                 schedule(context, item, active, System.currentTimeMillis() + 10 * 60_000);
                 return;
+            }
+            if ("focus".equals(item.optString("app"))) {
+                WidgetQueue.enqueue(context, active, "focus-end", Long.toString(item.getLong("at")), null);
             }
             if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
             channel(context);

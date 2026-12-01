@@ -41,6 +41,10 @@ export function KnowledgeApp() {
   const [selectedNoteId, setSelectedNoteId] = useState<string>('note-para-arch');
   const [editorMode, setEditorMode] = useState<'split' | 'edit' | 'preview'>('split');
   const [captureInput, setCaptureInput] = useState('');
+  const [captureId, setCaptureId] = useState<string>();
+  const [captureTarget, setCaptureTarget] = useState<Parameters<typeof convertCapture>[1]>('note');
+  const [captureAnswer, setCaptureAnswer] = useState('');
+  const selectedCapture = inboxCaptures.find(item => item.id === captureId);
 
   // SRS state
   const [selectedDeck, setSelectedDeck] = useState<string>('الكل');
@@ -52,6 +56,7 @@ export function KnowledgeApp() {
   const activeNotes = useMemo(() => notes.filter((n) => !n.deletedAt), [notes]);
 
   useEffect(() => {
+    if (focusedItemId === 'inbox') { setSection('inbox'); clearFocusedItem(); return; }
     if (focusedItemId === 'review') { setSection('srs'); clearFocusedItem(); return; }
     if (focusedItemId && activeNotes.some((n) => n.id === focusedItemId)) {
       setSection('notes');
@@ -598,40 +603,51 @@ export function KnowledgeApp() {
                   className="p-4 rounded-xl bg-subtle border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div>
-                    <div className="text-sm font-medium">{cap.text}</div>
+                    <div className="text-sm font-medium whitespace-pre-wrap line-clamp-3 break-words" dir="auto">{cap.text}</div>
                     <div className="text-[11px] text-slate-500 mt-0.5">
-                      {cap.createdAt} · {cap.source}
+                      {new Date(cap.createdAt).toLocaleString('ar-EG')}
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5 shrink-0 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => convertCapture(cap.id, 'note')}
-                      className="px-2.5 py-1.5 rounded-lg bg-sky-600 text-white font-semibold"
-                    >
-                      تحويل لملاحظة
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => convertCapture(cap.id, 'task')}
-                      className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 font-medium"
-                    >
-                      تحويل لمهمة
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => convertCapture(cap.id, 'project')}
-                      className="px-2.5 py-1.5 rounded-lg border border-violet-500/40 text-violet-600 dark:text-violet-300 font-medium"
-                    >
-                      تحويل لمشروع
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => { setCaptureId(cap.id); setCaptureTarget('note'); setCaptureAnswer(''); }}
+                    className="px-3 py-2 rounded-lg bg-sky-600 text-white font-semibold text-xs shrink-0"
+                  >فتح وتحويل</button>
                 </div>
               ))}
             </div>
           )}
         </section>
       )}
+      {selectedCapture && <div className="fixed inset-0 z-50 bg-slate-950/60 grid place-items-center p-4" onClick={() => setCaptureId(undefined)}>
+        <form role="dialog" aria-modal="true" aria-label="تحويل الملاحظة السريعة" className="w-full max-w-lg max-h-[85dvh] overflow-auto bg-surface rounded-2xl p-5 space-y-4"
+          onClick={event => event.stopPropagation()} onSubmit={event => {
+            event.preventDefault();
+            convertCapture(selectedCapture.id, captureTarget, captureAnswer);
+            setCaptureId(undefined);
+          }}>
+          <h2 className="font-bold">تحويل الملاحظة</h2>
+          <p dir="auto" className="whitespace-pre-wrap break-words text-sm max-h-52 overflow-auto">{selectedCapture.text}</p>
+          <label className="block text-sm space-y-1">تحويل إلى
+            <select value={captureTarget} onChange={event => setCaptureTarget(event.target.value as typeof captureTarget)} className="block w-full p-2 rounded-xl bg-inset">
+              <option value="note">ملاحظة معرفة</option>
+              <option value="task">مهمة لليوم</option>
+              <option value="review">بطاقة مراجعة</option>
+              <option value="project">مشروع</option>
+              <option value="resource">مرجع في PARA</option>
+              <option value="journal">تدوينة اليوم</option>
+            </select>
+          </label>
+          {captureTarget === 'review' && <label className="block text-sm space-y-1">إجابة البطاقة
+            <textarea required value={captureAnswer} onChange={event => setCaptureAnswer(event.target.value)} rows={3}
+              className="block w-full p-2 rounded-xl bg-inset" />
+          </label>}
+          <div className="flex gap-2 justify-end">
+            <button type="button" onClick={() => setCaptureId(undefined)} className="px-3 py-2 rounded-lg bg-inset text-sm">إلغاء</button>
+            <button disabled={captureTarget === 'review' && !captureAnswer.trim()} className="px-3 py-2 rounded-lg bg-sky-600 text-white text-sm disabled:opacity-40">تحويل</button>
+          </div>
+        </form>
+      </div>}
     </div>
   );
 }

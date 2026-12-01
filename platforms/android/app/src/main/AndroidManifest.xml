@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <application android:label="HZ Life OS" android:icon="@drawable/hz_logo"
         android:theme="@style/AppTheme" android:allowBackup="false" android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
@@ -12,11 +13,16 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity android:name=".WidgetPanel" android:exported="false" android:excludeFromRecents="true" android:taskAffinity=""
+            android:theme="@style/WidgetPanelTheme" android:windowSoftInputMode="adjustResize"/>
+        <service android:name=".WidgetRows" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false"/>
         <service android:name=".SyncJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
         <receiver android:name=".Reminders" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+            <action android:name="android.intent.action.DATE_CHANGED"/>
+            <action android:name="android.intent.action.TIME_SET"/>
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
             </intent-filter>
         </receiver>
@@ -72,18 +78,6 @@
         <receiver android:name=".Widgets$Settings" android:label="المزامنة والإعدادات" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_settings"/>
-        </receiver>
-        <receiver android:name=".Widgets$Review" android:label="المراجعة" android:exported="false">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_review"/>
-        </receiver>
-        <receiver android:name=".Widgets$Reader" android:label="القارئ" android:exported="false">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_reader"/>
-        </receiver>
-        <receiver android:name=".Widgets$Debts" android:label="الديون" android:exported="false">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_debts"/>
         </receiver>
     </application>
 </manifest>

@@ -363,6 +363,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           onClose={() => setQuickAddOpen(false)}
           onAddTask={(title, dueDate) => addTask({ title, dueDate })}
           onAddCapture={addInboxCapture}
+          onOpenInbox={() => { setQuickAddOpen(false); navigateToApp('knowledge', { focusItemId: 'inbox' }); }}
           onStartFocus={() => {
             if (!focusTimer.running) startPauseFocus();
             navigateToApp('focus');
@@ -723,11 +724,13 @@ function GlobalQuickAddModal({
   onClose,
   onAddTask,
   onAddCapture,
+  onOpenInbox,
   onStartFocus,
 }: {
   onClose: () => void;
   onAddTask: (title: string, dueDate?: string) => void;
   onAddCapture: (text: string) => void;
+  onOpenInbox: () => void;
   onStartFocus: () => void;
 }) {
   const [mode, setMode] = useState<'task' | 'capture'>('task');
@@ -737,7 +740,7 @@ function GlobalQuickAddModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const err = validateTaskTitle(text);
+    const err = mode === 'task' ? validateTaskTitle(text) : !text.trim() ? 'اكتب الملاحظة أولًا.' : null;
     if (err) {
       setError(err);
       return;
@@ -781,7 +784,7 @@ function GlobalQuickAddModal({
                 mode === 'capture' ? 'bg-surface dark:bg-violet-600 text-violet-700 dark:text-white' : 'text-slate-600 dark:text-slate-400'
               }`}
             >
-              فكرة لصندوق وارد المعرفة
+              ملاحظة سريعة
             </button>
           </div>
           <button
@@ -798,21 +801,15 @@ function GlobalQuickAddModal({
           <label htmlFor="quick-add-input" className="sr-only">
             العنوان
           </label>
-          <input
-            id="quick-add-input"
-            autoFocus
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              setError(null);
-            }}
-            placeholder={
-              mode === 'task'
-                ? 'اكتب عنوان المهمة واضغط Enter للتسجيل فورًا...'
-                : 'التقط أي فكرة أو رابط لتحويله لاحقًا لملاحظة أو مشروع...'
-            }
-            className="w-full px-3.5 py-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-sky-500"
-          />
+          {mode === 'task' ? <input
+            key="task" id="quick-add-input" autoFocus value={text}
+            onChange={event => { setText(event.target.value); setError(null); }}
+            placeholder="عنوان المهمة" className="w-full px-3.5 py-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-sky-500"
+          /> : <textarea
+            key="capture" id="quick-add-input" autoFocus value={text} rows={4}
+            onChange={event => { setText(event.target.value); setError(null); }}
+            placeholder="اكتب فكرة أو الصق رابطًا" className="w-full px-3.5 py-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-sky-500"
+          />}
           {error && <p className="text-xs text-rose-500 mt-1.5">{error}</p>}
         </div>
 
@@ -828,7 +825,7 @@ function GlobalQuickAddModal({
               <span>تحديد موعد الاستحقاق اليوم ({TODAY_ISO})</span>
             </label>
           ) : (
-            <span className="text-xs text-slate-500">تُحفظ في صندوق الوارد داخل تطبيق المعرفة</span>
+            <button type="button" onClick={onOpenInbox} className="text-xs text-sky-600 dark:text-sky-400 underline">افتح صندوق الوارد</button>
           )}
 
           <div className="flex items-center gap-2">

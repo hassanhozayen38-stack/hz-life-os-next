@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { lookupBooks, type BookSuggestion } from '../vault/bookLookup';
-import { drivePdfId, pdfAccess, pickDrivePdf } from '../vault/google';
+import { drivePdfReference, pdfAccess, pickDrivePdf, type DrivePdfRef } from '../vault/google';
 import { PdfReader } from './PdfReader';
 import { useLifeOS } from '../store/LifeOSContext';
 import type { BookItem } from '../types/lifeos';
@@ -421,11 +421,12 @@ export function LibraryApp() {
         }} />}
       {pdfLink && <PdfLinkModal book={pdfLink} onClose={() => setPdfLink(undefined)}
         onLocal={file => { setLocalPdf(file); setActiveReaderBookId(pdfLink.id); setPdfLink(undefined); }}
-        onLink={async fileId => {
+        onLink={async file => {
           if (!account) throw new Error('اربط حساب Google من المزامنة والإعدادات');
-          try { await pdfAccess(account, fileId); }
-          catch { throw new Error('امنح التطبيق صلاحية الملف من «اختيار من Google Drive» أولًا'); }
-          updateBook(pdfLink.id, { driveFileId: fileId, drivePath: 'https://drive.google.com/file/d/' + fileId + '/view', format: 'PDF', driveStatus: 'cloud_only' });
+          await pdfAccess(account, file);
+          const drivePath = new URL('https://drive.google.com/file/d/' + file.id + '/view');
+          if (file.resourceKey) drivePath.searchParams.set('resourcekey', file.resourceKey);
+          updateBook(pdfLink.id, { driveFileId: file.id, driveResourceKey: file.resourceKey, drivePath: drivePath.href, format: 'PDF', driveStatus: 'cloud_only' });
           pushToast({ message: 'تم ربط ملف PDF', tone: 'success' });
           setPdfLink(undefined);
         }}
@@ -792,15 +793,20 @@ function BookLookupModal({ initial, onClose, onSave }: {
 }
 
 function PdfLinkModal({ book, onClose, onLink, onPick, onLocal }: {
-  book: BookItem; onClose: () => void; onLink: (id: string) => Promise<void>;
-  onPick: () => Promise<string | undefined>; onLocal: (file: File) => void;
+  book: BookItem; onClose: () => void; onLink: (file: DrivePdfRef) => Promise<void>;
+  onPick: () => Promise<DrivePdfRef | undefined>; onLocal: (file: File) => void;
 }) {
   const [url, setUrl] = useState(book.driveFileId ? book.drivePath : '');
+  const linkedFile = drivePdfReference(url);
+  const [grantRequired, setGrantRequired] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const apply = (action: () => Promise<void>) => {
     setBusy(true); setError('');
-    void action().catch(reason => setError(reason.message)).finally(() => setBusy(false));
+    void action().catch(reason => {
+      setError(reason.message);
+      if (reason.needsFileGrant) setGrantRequired(true);
+    }).finally(() => setBusy(false));
   };
   return <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
     <div role="dialog" aria-modal="true" aria-label="ربط ملف PDF" className={dialogClass} onClick={event => event.stopPropagation()}>
@@ -808,11 +814,16 @@ function PdfLinkModal({ book, onClose, onLink, onPick, onLocal }: {
         <h2 className="text-base font-bold">ملف PDF · {book.title}</h2>
         <button className={secondaryClass} type="button" onClick={onClose} aria-label="إغلاق"><X className="size-4" /></button>
       </div>
-      <input className={fieldClass} dir="ltr" placeholder="https://drive.google.com/file/d/…" value={url} onChange={event => setUrl(event.target.value)} aria-label="رابط PDF على Drive" />
+      <input className={fieldClass} dir="ltr" placeholder="https://drive.google.com/file/d/…" value={url} onChange={event => { setUrl(event.target.value); setGrantRequired(false); setError(''); }} aria-label="رابط PDF على Drive" />
       {error && <p role="alert" className="text-xs text-amber-500">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button className={primaryClass} disabled={busy || !drivePdfId(url)} onClick={() => apply(() => onLink(drivePdfId(url)!))}>حفظ الرابط</button>
-        <button className={secondaryClass} disabled={busy} onClick={() => apply(async () => { const id = await onPick(); if (id) await onLink(id); })}>اختيار من Google Drive</button>
+        <button className={primaryClass} disabled={busy || !linkedFile || grantRequired} onClick={() => apply(() => onLink(linkedFile!))}>حفظ الرابط</button>
+        <button className={grantRequired ? primaryClass : secondaryClass} disabled={busy} onClick={() => apply(async () => {
+          const selected = await onPick();
+          if (!selected) return;
+          if (grantRequired && linkedFile?.id !== selected.id) throw new Error('اختَر الملف المطابق للرابط الذي أدخلته.');
+          await onLink({ ...selected, resourceKey: selected.resourceKey ?? (linkedFile?.id === selected.id ? linkedFile.resourceKey : undefined) });
+        })}>{grantRequired ? 'منح وصول للملف من Google Drive' : 'اختيار من Google Drive'}</button>
         <label className={secondaryClass + ' cursor-pointer'}>فتح PDF من الجهاز
           <input type="file" className="sr-only" accept="application/pdf,.pdf" onChange={event => {
             const file = event.currentTarget.files?.[0]; if (file) onLocal(file);

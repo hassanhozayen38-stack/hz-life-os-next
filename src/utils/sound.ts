@@ -15,7 +15,7 @@ function getCtx(): AudioContext | null {
   return audioCtx;
 }
 
-export type SoundCue = 'complete' | 'habit' | 'undo' | 'pomodoro' | 'click';
+export type SoundCue = 'complete' | 'habit' | 'undo' | 'pomodoro' | 'click' | 'paper';
 
 export function playLifeOsSound(cue: SoundCue, enabled: boolean): void {
   if (!enabled) return;
@@ -24,6 +24,27 @@ export function playLifeOsSound(cue: SoundCue, enabled: boolean): void {
 
   try {
     const now = ctx.currentTime;
+    if (cue === 'paper') {
+      const duration = 0.22;
+      const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * duration), ctx.sampleRate);
+      const samples = buffer.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) {
+        const t = i / samples.length;
+        samples[i] = (Math.random() * 2 - 1) * (0.7 + 0.3 * Math.cos(t * 79)) * Math.sin(Math.PI * t) ** 1.5;
+      }
+      const paper = ctx.createBufferSource();
+      const filter = ctx.createBiquadFilter();
+      const volume = ctx.createGain();
+      paper.buffer = buffer;
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(3200, now);
+      filter.frequency.exponentialRampToValueAtTime(950, now + duration);
+      filter.Q.value = 0.65;
+      volume.gain.value = 0.22;
+      paper.connect(filter).connect(volume).connect(ctx.destination);
+      paper.start(now);
+      return;
+    }
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.connect(gain);

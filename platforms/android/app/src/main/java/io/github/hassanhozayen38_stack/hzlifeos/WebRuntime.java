@@ -78,8 +78,10 @@ final class WebRuntime {
         });
     }
 
-    void load(boolean background) {
-        web.loadUrl(ORIGIN + (background ? "/?backgroundSync=1" : "/"));
+    void load(boolean background) { load(background, false); }
+
+    void load(boolean background, boolean widget) {
+        web.loadUrl(ORIGIN + (background ? "/?backgroundSync=1" + (widget ? "&widget=1" : "") : "/"));
     }
 
     void reply(int id, Object result, String error) {

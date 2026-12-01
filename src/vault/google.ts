@@ -136,19 +136,30 @@ export async function googleCalendar(account: GoogleAccount, start: Date, end: D
   });
 }
 
-export const drivePdfId = (value: string): string | undefined => {
+export interface DrivePdfRef { id: string; resourceKey?: string }
+
+export function drivePdfReference(value: string): DrivePdfRef | undefined {
   const source = value.trim();
-  if (/^[a-zA-Z0-9_-]{12,150}$/.test(source)) return source;
+  const valid = (part: string) => /^[a-zA-Z0-9_-]{12,150}$/.test(part);
+  if (valid(source)) return { id: source };
   try {
     const url = new URL(source);
     if (url.protocol !== 'https:' || url.hostname !== 'drive.google.com') return;
-    const id = url.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/)?.[1] ?? url.searchParams.get('id');
-    return id && /^[a-zA-Z0-9_-]{12,150}$/.test(id) ? id : undefined;
+    const id = url.pathname.match(/^\/file\/(?:u\/\d+\/)?d\/([a-zA-Z0-9_-]+)(?:\/|$)/)?.[1] ?? url.searchParams.get('id');
+    const resourceKey = [...url.searchParams].find(([key]) => key.toLowerCase() === 'resourcekey')?.[1];
+    if (id && valid(id) && (!resourceKey || /^[a-zA-Z0-9_-]{1,200}$/.test(resourceKey))) return { id, resourceKey };
   } catch { return; }
-};
+}
 
-export function pdfAccess(account: GoogleAccount, fileId: string) {
-  return googleRpc<{ token?: string; size: number }>('drive.pdf', account.id, fileId);
+export async function pdfAccess(account: GoogleAccount, file: DrivePdfRef) {
+  try {
+    return await googleRpc<{ size: number }>('drive.pdf', account.id, file);
+  } catch (error) {
+    if (error instanceof Error && /\b(?:403|404)\b/.test(error.message)) {
+      throw Object.assign(new Error('اختَر نفس الملف من Google Drive لمنح التطبيق إذن قراءته بالحساب المرتبط.'), { needsFileGrant: true });
+    }
+    throw error;
+  }
 }
 
 export function uploadJournalPhoto(account: GoogleAccount, fileName: string, encoded: string) {
@@ -203,14 +214,14 @@ export async function collectPhotosSelection(account: GoogleAccount, session: Ph
   }
 }
 
-export async function pdfRange(account: GoogleAccount, id: string, begin: number, end: number, signal?: AbortSignal) {
-  if (window.hzGoogle?.cloud || window.hzGoogle?.shared) return nativeGoogleRpc('drive.range', account.id, { id, begin, end }, signal) as Promise<Uint8Array>;
+export async function pdfRange(account: GoogleAccount, file: DrivePdfRef, begin: number, end: number, signal?: AbortSignal) {
+  if (platform !== 'Web' || window.hzGoogle?.cloud || window.hzGoogle?.shared) return nativeGoogleRpc('drive.range', account.id, { ...file, begin, end }, signal) as Promise<Uint8Array>;
   const width = 262144;
   const bytes = new Uint8Array(end - begin);
   for (let offset = begin; offset < end; offset += width) {
     signal?.throwIfAborted();
     const limit = Math.min(end, offset + width);
-    const encoded = await webRpc<string>('drive.range', account.id, { id, begin: offset, end: limit });
+    const encoded = await webRpc<string>('drive.range', account.id, { ...file, begin: offset, end: limit });
     signal?.throwIfAborted();
     const received = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
     if (received.byteLength !== limit - offset) throw new Error('الجزء المستلم من PDF غير مكتمل');
@@ -220,7 +231,7 @@ export async function pdfRange(account: GoogleAccount, id: string, begin: number
 }
 
 let pickerLoading: Promise<void> | undefined;
-export async function pickDrivePdf(account: GoogleAccount): Promise<string | undefined> {
+export async function pickDrivePdf(account: GoogleAccount): Promise<DrivePdfRef | undefined> {
   const grant = await googleRpc<PickerGrant>('drive.picker', account.id);
   if (!pickerLoading) {
     pickerLoading = new Promise<void>((resolve, reject) => {
@@ -237,15 +248,24 @@ export async function pickDrivePdf(account: GoogleAccount): Promise<string | und
   }
   await pickerLoading;
   const picker = window.google!.picker!;
-  return new Promise(resolve => {
+  return new Promise((resolve, reject) => {
     const view = new picker.DocsView(picker.ViewId.DOCS).setMimeTypes('application/pdf');
     const builder = new picker.PickerBuilder()
       .addView(view).setOAuthToken(grant.token).setAppId(grant.projectNumber).setDeveloperKey(grant.developerKey);
-    const origin = window.google?.script?.host?.origin;
-    if (origin) builder.setOrigin(origin);
-    builder.setCallback((result: { action: string; docs?: { id: string }[] }) => {
-      if (result.action === picker.Action.PICKED) resolve(result.docs?.[0]?.id);
-      if (result.action === picker.Action.CANCEL) resolve(undefined);
-    }).build().setVisible(true);
+    builder.setOrigin(window.google?.script?.host?.origin || window.location.origin);
+    const dialog = builder.setCallback((result: { action: string; docs?: { id: string; resourceKey?: string }[] }) => {
+      if (result.action === picker.Action.LOADED) window.clearTimeout(timer);
+      if (result.action === picker.Action.PICKED || result.action === picker.Action.CANCEL) {
+        window.clearTimeout(timer);
+        dialog.dispose();
+        const file = result.docs?.[0];
+        resolve(file && { id: file.id, resourceKey: file.resourceKey });
+      }
+    }).build();
+    const timer = window.setTimeout(() => {
+      dialog.dispose();
+      reject(new Error('تعذّر فتح منتقي Google Drive. تحقق من الاتصال والحساب، ثم أعد المحاولة.'));
+    }, 20000);
+    dialog.setVisible(true);
   });
 }

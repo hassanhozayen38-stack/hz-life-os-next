@@ -406,10 +406,17 @@ function driveWrite_(changes) {
   }
 }
 
-function pdfGrant_(id) {
-  if (!/^[a-zA-Z0-9_-]{12,150}$/.test(id)) throw new Error('رابط PDF غير صالح');
-  const info = json_('/drive/v3/files/' + id, { fields: 'mimeType,size,capabilities(canDownload)' });
-  if (info.mimeType !== 'application/pdf' || !info.capabilities.canDownload || !Number(info.size)) {
+function pdfHeaders_(file) {
+  if (!file || !/^[a-zA-Z0-9_-]{12,150}$/.test(file.id) ||
+      (file.resourceKey && !/^[a-zA-Z0-9_-]{1,200}$/.test(file.resourceKey))) throw new Error('رابط PDF غير صالح');
+  return file.resourceKey ? { 'X-Goog-Drive-Resource-Keys': file.id + '/' + file.resourceKey } : {};
+}
+
+function pdfGrant_(file) {
+  if (typeof file === 'string') file = { id: file };
+  const headers = pdfHeaders_(file);
+  const info = json_('/drive/v3/files/' + file.id, { fields: 'mimeType,size,trashed,capabilities(canDownload)' }, { headers: headers });
+  if (info.trashed || info.mimeType !== 'application/pdf' || info.capabilities?.canDownload === false || !Number(info.size)) {
     throw new Error('لا يمكن قراءة ملف PDF بهذا الحساب');
   }
   return { size: Number(info.size) };
@@ -421,7 +428,7 @@ function pdfRange_(request) {
     throw new Error('نطاق PDF غير صالح');
   }
   const response = api_('/drive/v3/files/' + request.id, { alt: 'media' }, {
-    headers: { Range: 'bytes=' + request.begin + '-' + (request.end - 1) },
+    headers: Object.assign(pdfHeaders_(request), { Range: 'bytes=' + request.begin + '-' + (request.end - 1) }),
   });
   if (response.getResponseCode() !== 206) throw new Error('تعذر جلب نطاق PDF من Drive');
   return Utilities.base64Encode(response.getContent());

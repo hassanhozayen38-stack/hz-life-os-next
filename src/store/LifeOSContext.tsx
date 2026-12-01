@@ -1,4 +1,5 @@
-import { syncAndroidWorkspace } from '../vault/backgroundSync';
+import { EMPTY_FOCUS, financeWidgetData, taskSuccessor, walletBalances } from '../vault/widgetActions';
+import { acknowledgeWidgetActions, drainWidgetActions, syncAndroidWorkspace, publishAndroidWidgets, saveWidgetCalendar } from '../vault/backgroundSync';
 import { createCropAttachment, encodeRecord, isAttachmentPath, jpegPrefix } from '../vault/markdown';
 import { ACCENTS, resolveAccent } from '../data/accents';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -178,7 +179,7 @@ interface LifeOSContextValue {
 
   inboxCaptures: InboxCaptureItem[];
   addInboxCapture: (text: string) => void;
-  convertCapture: (captureId: string, target: 'note' | 'task' | 'project') => void;
+  convertCapture: (captureId: string, target: 'note' | 'task' | 'project' | 'review' | 'journal' | 'resource', answer?: string) => void;
 
   notes: KnowledgeNote[];
   addNote: (note: Omit<KnowledgeNote, 'id' | 'updatedAt' | 'revisions'>) => KnowledgeNote;
@@ -238,12 +239,6 @@ function parseInitialLocation(): { variant: DesignVariant; app: AppId } {
   const app: AppId = a && validApps.includes(a) ? a : 'home';
   return { variant: 'favorites-dock', app };
 }
-
-const EMPTY_FOCUS: FocusTimerState = {
-  mode: 'focus', secondsLeft: 25 * 60, running: false, round: 1, focusMinutes: 25,
-  shortBreakMinutes: 5, longBreakMinutes: 15, roundsBeforeLongBreak: 4, autoStartNext: false,
-  pinnedFullscreen: false,
-};
 
 export const DEMO_DATA = {
   tasks: INITIAL_TASKS, calendarEvents: INITIAL_CALENDAR_EVENTS, paraItems: INITIAL_PARA,
@@ -322,17 +317,30 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     if (platform !== 'Android') return;
     const enabled = Boolean(account && googleConfigured() && !demo);
     void nativeRequest('sync.schedule', { enabled }).catch(error => setSync(previous => ({ ...previous, syncError: error.message })));
-    if (!enabled || !account) return;
-    const run = async () => {
+    if (demo) return;
+    const run = async (widgetJob: boolean) => {
       try {
-        const lastSyncAt = await syncAndroidWorkspace(vault, account);
-        setSync(previous => ({ ...previous, lastSyncAt, offline: false, syncError: undefined }));
+        const actions = await drainWidgetActions(vault, scope);
+        if (actions || widgetJob) {
+          await publishAndroidWidgets(vault, scope, account);
+          if (actions) await acknowledgeWidgetActions(scope, actions);
+        }
+        if (enabled && account && (!widgetJob || navigator.onLine)) {
+          if (widgetJob) {
+            void syncAndroidWorkspace(vault, account).then(lastSyncAt => {
+              setSync(previous => ({ ...previous, lastSyncAt, offline: false, syncError: undefined }));
+            }).catch(() => {});
+          } else {
+            const lastSyncAt = await syncAndroidWorkspace(vault, account);
+            setSync(previous => ({ ...previous, lastSyncAt, offline: false, syncError: undefined }));
+          }
+        }
         await nativeRequest('sync.finished', { retry: false });
       } catch {
         await nativeRequest('sync.finished', { retry: true });
       }
     };
-    const bridge = window as Window & { hzRunBackgroundSync?: () => Promise<void> };
+    const bridge = window as Window & { hzRunBackgroundSync?: (widget: boolean) => Promise<void> };
     bridge.hzRunBackgroundSync = run;
     return () => { delete bridge.hzRunBackgroundSync; };
   }, [account, demo, scope, vault]);
@@ -371,14 +379,17 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
       const start = new Date(now.getFullYear(), now.getMonth() - 3, 1);
       const end = new Date(now.getFullYear(), now.getMonth() + 13, 1);
       void googleCalendar(account, start, end)
-        .then(events => setGoogleEvents(events))
+        .then(events => {
+          if (platform === 'Android') saveWidgetCalendar(scope, events);
+          setGoogleEvents(events);
+        })
         .catch(error => setSync(previous => ({ ...previous, syncError: error.message })));
     };
     refresh();
     const timer = window.setInterval(refresh, 45_000);
     window.addEventListener('online', refresh);
     return () => { clearInterval(timer); window.removeEventListener('online', refresh); };
-  }, [account, syncNow]);
+  }, [account, scope, syncNow]);
 
   useEffect(() => {
     if (!account) return;
@@ -410,13 +421,7 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
       id: 'finance', value: updater(previous.find(item => item.id === 'finance')?.value ?? emptyOverrides),
     }]);
   }, [setFinancePrefs]);
-  const wallets = useMemo(() => {
-    const recorded = storedWallets.filter(wallet => wallet.openingBalance !== undefined)
-      .map(wallet => ({ ...wallet, balance: Math.round(wallet.openingBalance! * 100) }));
-    const updated = transactions.reduce((balances, tx) => applyWalletTransaction(balances, { ...tx, amount: Math.round(tx.amount * 100) }), recorded);
-    const balances = new Map(updated.map(wallet => [wallet.id, wallet.balance / 100]));
-    return storedWallets.map(wallet => ({ ...wallet, balance: balances.get(wallet.id) ?? wallet.balance }));
-  }, [storedWallets, transactions]);
+  const wallets = useMemo(() => walletBalances(storedWallets, transactions), [storedWallets, transactions]);
   const [storedBudgets, setBudgets] = useRecords<BudgetItem>(vault, 'budgets');
   const budgets = useMemo(() => storedBudgets.map(budget => ({ ...budget, spent: transactions.filter(tx =>
     tx.type === 'expense' && tx.category === budget.category && tx.date.startsWith(TODAY_ISO.slice(0, 7))
@@ -467,10 +472,10 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
 
   useEffect(() => {
     if (platform === 'Web' || demo) return;
-    const widgets = buildWidgetSummaries({ tasks, calendarEvents, habits, paraItems, books, notes, flashcards, people, debts, journalEntries, focusTimer, account });
-    void nativeRequest('system.update', { scope, reminders, widgets, theme: settings.theme, tray: settings.linuxTrayEnabled })
+    const widgets = buildWidgetSummaries({ tasks, calendarEvents: [...calendarEvents, ...googleEvents], habits, paraItems, books, notes, flashcards, people, debts, journalEntries, focusTimer, account });
+    void nativeRequest('system.update', { scope, reminders, widgets, ...(platform === 'Android' ? { finance: financeWidgetData(wallets) } : {}), theme: settings.theme, tray: settings.linuxTrayEnabled })
       .catch(error => setSync(previous => ({ ...previous, syncError: error.message })));
-  }, [scope, demo, reminders, tasks, calendarEvents, googleEvents, habits, people, debts, books, flashcards, focusTimer, paraItems, notes, journalEntries, account, settings.theme, settings.linuxTrayEnabled]);
+  }, [scope, demo, reminders, tasks, calendarEvents, googleEvents, habits, people, debts, books, flashcards, focusTimer, paraItems, notes, journalEntries, account, wallets, settings.theme, settings.linuxTrayEnabled]);
 
   const soundRef = useRef(settings.soundEnabled);
   soundRef.current = settings.soundEnabled;
@@ -677,16 +682,7 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
       const previousStatus = target.status;
       const title = target.title;
       const becameDone = previousStatus !== 'done';
-      const anchor = target.dueDate ?? target.startDate;
-      const nextDate = anchor && becameDone && target.recurrence && target.recurrence !== 'none'
-        ? nextOccurrence(anchor, target.recurrence) : undefined;
-      const occurrenceId = nextDate ? 'repeat-' + (target.seriesId ?? target.id).slice(0,90) + '-' + nextDate : undefined;
-      const successor: TaskItem | undefined = nextDate && occurrenceId ? {
-        ...target, id: occurrenceId, seriesId: target.seriesId ?? target.id, status: 'todo', completedAt: undefined,
-        dueDate: target.dueDate ? nextDate : undefined,
-        startDate: target.startDate ? shiftIsoDate(target.startDate, Math.round((Date.parse(nextDate) - Date.parse(anchor!)) / 86_400_000)) : undefined,
-        subtasks: target.subtasks.map(subtask => ({ ...subtask, done: false })), completedPomodoros: 0,
-      } : undefined;
+      const successor = becameDone ? taskSuccessor(target) : undefined;
       let added = false;
       setTasks(previous => {
         const updated = previous.map(task => task.id === id ? { ...task, status: becameDone ? 'done' as const : 'todo' as const,
@@ -1087,44 +1083,43 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   );
 
   const convertCapture = useCallback(
-    (captureId: string, target: 'note' | 'task' | 'project') => {
-      const cap = inboxCaptures.find((c) => c.id === captureId);
-      if (!cap) return;
-      setInboxCaptures((prev) => prev.filter((c) => c.id !== captureId));
-
+    (captureId: string, target: 'note' | 'task' | 'project' | 'review' | 'journal' | 'resource', answer?: string) => {
+      const cap = vault.read<InboxCaptureItem>('inboxCaptures', []).find(capture => capture.id === captureId);
+      if (!cap || target === 'review' && !answer?.trim()) return;
+      const title = cap.text.split('\n')[0].trim().slice(0, 72);
       if (target === 'note') {
-        setNotes((prev) => [
-          {
-            id: `note-${crypto.randomUUID()}`,
-            title: cap.text.slice(0, 48),
-            category: 'أفكار ملتقطة',
-            tags: ['وارد'],
-            content: `# ${cap.text.slice(0, 48)}\n\n${cap.text}`,
-            attachments: [],
-            pinned: false,
-            favorite: false,
-            updatedAt: TODAY_ISO,
-            revisions: [{ timestamp: 'الآن', summary: 'تحويل من صندوق الوارد' }],
-          },
-          ...prev,
-        ]);
-        pushToast({ message: 'تم تحويل الفكرة إلى ملاحظة', tone: 'success' });
+        setNotes(previous => [{
+          id: `note-${crypto.randomUUID()}`, title, category: 'أفكار ملتقطة', tags: ['وارد'],
+          content: cap.text, attachments: [], pinned: false, favorite: false, updatedAt: TODAY_ISO,
+          revisions: [{ timestamp: 'الآن', summary: 'تحويل من صندوق الوارد' }],
+        }, ...previous]);
       } else if (target === 'task') {
-        addTask({ title: cap.text, dueDate: TODAY_ISO, tags: ['وارد'] });
+        addTask({ title, description: cap.text, dueDate: TODAY_ISO, tags: ['وارد'] });
+      } else if (target === 'review') {
+        setFlashcards(previous => [{
+          id: `fc-${crypto.randomUUID()}`, deck: 'صندوق الوارد', cardType: 'concept',
+          front: cap.text, back: answer!.trim(), dueDate: TODAY_ISO, easeFactor: 2.5, intervalDays: 1, repetitions: 0,
+        }, ...previous]);
+      } else if (target === 'journal') {
+        setJournalEntries(previous => {
+          const entry = previous.find(item => item.date === TODAY_ISO && (!item.reviewType || item.reviewType === 'daily'));
+          if (entry) return previous.map(item => item.id === entry.id ? { ...item, content: [item.content, cap.text].filter(Boolean).join('\n\n') } : item);
+          return [{
+            id: `journal-${TODAY_ISO}`, date: TODAY_ISO, title: 'تدوينة اليوم', content: cap.text, isDraft: true,
+            mood: 'هادئ', energy: 3, gratitude: [], photos: [], reviewType: 'daily',
+          }, ...previous];
+        });
       } else {
         addParaItem({
-          kind: 'project',
-          title: cap.text.slice(0, 45),
-          subtitle: 'محوّل من صندوق وارد المعرفة',
-          coverMode: 'color_icon',
-          color: '#0EA5E9',
-          iconName: 'Rocket',
-          status: 'active',
-          nextAction: 'تحديد الخطوة الأولى للمشروع',
+          kind: target, title, subtitle: cap.text, coverMode: 'color_icon', color: '#0EA5E9',
+          iconName: target === 'project' ? 'Rocket' : 'Folder',
+          ...(target === 'project' ? { status: 'active' as const, nextAction: 'تحديد الخطوة الأولى للمشروع' } : {}),
         });
       }
+      setInboxCaptures(previous => previous.filter(capture => capture.id !== captureId));
+      if (target !== 'task' && target !== 'project' && target !== 'resource') pushToast({ message: 'تم تحويل الملاحظة من صندوق الوارد', tone: 'success' });
     },
-    [inboxCaptures, addTask, addParaItem, pushToast]
+    [vault, setInboxCaptures, setNotes, setFlashcards, setJournalEntries, addTask, addParaItem, pushToast]
   );
 
   const addNote = useCallback(

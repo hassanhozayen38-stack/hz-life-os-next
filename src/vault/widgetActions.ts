@@ -1,0 +1,140 @@
+import type { FocusTimerState } from '../store/LifeOSContext';
+import type { FlashcardItem, FocusSessionRecord, HabitItem, PersonItem, TaskItem, TransactionItem, WalletItem } from '../types/lifeos';
+import { applyWalletTransaction, calculateNextSrsReview, isHabitCompletedOnDate, nextOccurrence, parseTransactionAmount, shiftIsoDate, todayIso } from '../utils/lifeOsLogic';
+import type { MarkdownVault } from './vault';
+
+export const EMPTY_FOCUS: FocusTimerState = {
+  mode: 'focus', secondsLeft: 1500, running: false, round: 1, focusMinutes: 25, shortBreakMinutes: 5,
+  longBreakMinutes: 15, roundsBeforeLongBreak: 4, autoStartNext: false, pinnedFullscreen: false,
+};
+
+export interface WidgetAction {
+  uid: string;
+  kind: 'tasks' | 'habits' | 'relationships' | 'focus' | 'focus-end' | 'knowledge' | 'finances';
+  item: string;
+  at: number;
+  data?: { type: 'income' | 'expense'; amount: string; category: string; note: string };
+}
+
+export function taskSuccessor(task: TaskItem): TaskItem | undefined {
+  const anchor = task.dueDate ?? task.startDate;
+  if (!anchor || !task.recurrence || task.recurrence === 'none') return;
+  const next = nextOccurrence(anchor, task.recurrence);
+  return {
+    ...task, id: 'repeat-' + (task.seriesId ?? task.id).slice(0, 90) + '-' + next, seriesId: task.seriesId ?? task.id,
+    status: 'todo', completedAt: undefined, dueDate: task.dueDate ? next : undefined,
+    startDate: task.startDate ? shiftIsoDate(task.startDate, Math.round((Date.parse(next) - Date.parse(anchor)) / 86_400_000)) : undefined,
+    subtasks: task.subtasks.map(subtask => ({ ...subtask, done: false })), completedPomodoros: 0,
+  };
+}
+
+export function walletBalances(wallets: WalletItem[], transactions: TransactionItem[]) {
+  const opening = wallets.filter(wallet => wallet.openingBalance !== undefined)
+    .map(wallet => ({ ...wallet, balance: Math.round(wallet.openingBalance! * 100) }));
+  const updated = transactions.reduce((balances, entry) =>
+    applyWalletTransaction(balances, { ...entry, amount: Math.round(entry.amount * 100) }), opening);
+  const balances = new Map(updated.map(wallet => [wallet.id, wallet.balance / 100]));
+  return wallets.map(wallet => ({ ...wallet, balance: balances.get(wallet.id) ?? wallet.balance }));
+}
+
+export type FinanceWidgetData = ReturnType<typeof financeWidgetData>;
+export function financeWidgetData(wallets: WalletItem[]) {
+  const totals = new Map<string, number>();
+  for (const wallet of wallets) {
+    if (wallet.includeInTotal) totals.set(wallet.currency, (totals.get(wallet.currency) ?? 0) + Math.round(wallet.balance * 100));
+  }
+  return {
+    balances: [...totals].map(([currency, cents]) => ({ currency, amount: cents / 100 })),
+    wallets: wallets.map(({ id, name, currency }) => ({ id, name, currency })),
+  };
+}
+
+export function getWidgetTimer(vault: MarkdownVault) {
+  return vault.read<{ id: string; value: FocusTimerState }>('focusTimer', []).find(item => item.id === 'current')?.value ?? EMPTY_FOCUS;
+}
+
+export function applyWidgetAction(vault: MarkdownVault, action: WidgetAction) {
+  const date = todayIso(new Date(action.at));
+  const { item } = action;
+  switch (action.kind) {
+    case 'tasks': {
+      vault.update<TaskItem>('tasks', previous => {
+        const task = previous.find(entry => entry.id === item && !entry.deletedAt && entry.status !== 'done');
+        if (!task) return previous;
+        const updated = previous.map(entry => entry.id === item ? { ...entry, status: 'done' as const, completedAt: date } : entry);
+        const successor = taskSuccessor(task);
+        return successor && !previous.some(entry => entry.id === successor.id) ? [successor, ...updated] : updated;
+      }, []);
+      break;
+    }
+    case 'habits':
+      vault.update<HabitItem>('habits', previous => previous.map(habit =>
+        habit.id === item && !habit.deletedAt && !isHabitCompletedOnDate(habit, date, date)
+          ? { ...habit, logs: { ...habit.logs, [date]: habit.type === 'quantity' ? habit.target ?? 1 : true } } : habit), []);
+      break;
+    case 'relationships':
+      vault.update<PersonItem>('people', previous => previous.map(person => person.id === item && person.lastContactDate < date
+        ? { ...person, lastContactDate: date, nextFollowUpDate: shiftIsoDate(date, person.followUpDays ?? 7),
+            logs: [{ id: 'cl-' + action.uid, date, note: 'متابعة من الويدجت', channel: 'تواصل مباشر' }, ...person.logs] }
+        : person), []);
+      break;
+    case 'knowledge': {
+      const reviewedAt = new Date(action.at).toISOString();
+      vault.update<FlashcardItem>('flashcards', previous => previous.map(card =>
+        card.id === item && card.dueDate <= date && !card.reviewHistory?.some(entry => entry.date === reviewedAt)
+          ? { ...calculateNextSrsReview(card, 'good', date), reviewHistory: [...(card.reviewHistory ?? []), { date: reviewedAt, rating: 'good' }] }
+          : card), []);
+      break;
+    }
+    case 'focus':
+    case 'focus-end': {
+      const timer = getWidgetTimer(vault);
+      if (action.kind === 'focus' && !timer.running) {
+        const secondsLeft = timer.secondsLeft > 0 ? timer.secondsLeft : timer.focusMinutes * 60;
+        vault.update('focusTimer', [{ id: 'current', value: { ...timer, secondsLeft, running: true, endsAt: action.at + secondsLeft * 1000 } }], []);
+      }
+      const deadline = timer.endsAt;
+      if (action.kind === 'focus-end' && timer.running && deadline && deadline <= Date.now() && String(deadline) === item) {
+        vault.batch(editor => {
+          const finished = new Date(deadline);
+          const wasFocus = timer.mode === 'focus';
+          if (wasFocus) {
+            const id = 'fs-' + deadline;
+            const exists = vault.read<FocusSessionRecord>('focusSessions', []).some(session => session.id === id);
+            if (!exists) {
+              editor.update<FocusSessionRecord>('focusSessions', previous => [{
+                id, mode: 'focus', durationMinutes: timer.focusMinutes, taskId: timer.selectedTaskId, projectId: timer.selectedProjectId,
+                completedAt: finished.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), date: todayIso(finished),
+              }, ...previous], []);
+              editor.update<TaskItem>('tasks', previous => previous.map(task => task.id === timer.selectedTaskId
+                ? { ...task, completedPomodoros: (task.completedPomodoros ?? 0) + 1 } : task), []);
+            }
+          }
+          const mode = wasFocus ? timer.round % timer.roundsBeforeLongBreak === 0 ? 'long_break' : 'short_break' : 'focus';
+          const secondsLeft = 60 * (mode === 'focus' ? timer.focusMinutes : mode === 'long_break' ? timer.longBreakMinutes : timer.shortBreakMinutes);
+          editor.update('focusTimer', [{ id: 'current', value: { ...timer, mode, secondsLeft, pinnedFullscreen: false,
+            round: timer.round + (wasFocus ? 0 : 1), running: timer.autoStartNext,
+            endsAt: timer.autoStartNext ? Date.now() + secondsLeft * 1000 : undefined } }], []);
+        });
+      }
+      break;
+    }
+    case 'finances': {
+      const { data } = action;
+      const wallet = vault.read<WalletItem>('wallets', []).find(entry => entry.id === item);
+      if (!data || !wallet || (data.type !== 'income' && data.type !== 'expense')) return;
+      const amount = parseTransactionAmount(data.amount);
+      if (!Number.isFinite(amount) || amount <= 0) return;
+      const id = 'tx-' + action.uid;
+      if (vault.read<TransactionItem>('transactions', []).some(entry => entry.id === id)) return;
+      const entry: TransactionItem = { id, type: data.type, walletId: item, currency: wallet.currency, amount,
+        date, time: new Date(action.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+        category: data.category.trim() || 'أخرى', note: data.note, priority: data.type === 'expense' ? 'normal' : undefined };
+      vault.batch(editor => {
+        editor.update<TransactionItem>('transactions', previous => [entry, ...previous], []);
+        if (wallet.openingBalance === undefined) editor.update<WalletItem>('wallets', previous => applyWalletTransaction(previous, entry), []);
+      });
+      break;
+    }
+  }
+}

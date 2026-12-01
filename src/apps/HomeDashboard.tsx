@@ -86,6 +86,7 @@ export function HomeDashboard() {
     updateSettings,
   } = useLifeOS();
 
+  const dateLabel = new Intl.DateTimeFormat('ar-EG', { dateStyle: 'full' }).format(new Date(TODAY_ISO + 'T12:00:00'));
   const [quickTaskTitle, setQuickTaskTitle] = useState('');
   const [quickTaskErr, setQuickTaskErr] = useState<string | null>(null);
   const [customizing, setCustomizing] = useState(false);
@@ -176,7 +177,7 @@ export function HomeDashboard() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <p className="text-xs font-medium text-sky-600 dark:text-sky-400">
-                السبت، 28 نوفمبر 2026 · مشغّل تطبيقات HZ Life OS
+                {dateLabel} · مشغّل تطبيقات HZ Life OS
               </p>
               <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-1">
                 ملخص يومك والتطبيقات
@@ -315,7 +316,7 @@ export function HomeDashboard() {
         <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div>
             <p className="text-xs font-medium text-sky-600 dark:text-sky-400">
-              السبت، 28 نوفمبر 2026 · مساحة عمل اليوم المباشرة
+              {dateLabel} · مساحة عمل اليوم المباشرة
             </p>
             <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-1">
               نفّذ يومك من هنا مباشرة
@@ -674,7 +675,7 @@ export function HomeDashboard() {
       <section className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-sky-600 dark:text-sky-400">
-            السبت، 28 نوفمبر 2026 · {upcomingNotifs} تنبيهات قادمة
+            {dateLabel} · {upcomingNotifs} تنبيهات قادمة
           </p>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-0.5">
             مساحتي اليوم

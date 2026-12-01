@@ -4,7 +4,7 @@ import type {
   BookItem, CalendarEventItem, DebtItem, FlashcardItem, HabitItem, JournalEntry,
   KnowledgeNote, ParaItem, PersonItem, TaskItem,
 } from '../types/lifeos';
-import { TODAY_ISO, shiftIsoDate } from '../utils/lifeOsLogic';
+import { TODAY_ISO, shiftIsoDate, isHabitCompletedOnDate } from '../utils/lifeOsLogic';
 import type { GoogleAccount } from './google';
 import type { Reminder, WidgetSummary } from './platform';
 
@@ -68,28 +68,34 @@ export function buildWidgetSummaries(input: {
   books: BookItem[]; notes: KnowledgeNote[]; flashcards: FlashcardItem[]; people: PersonItem[];
   debts: DebtItem[]; journalEntries: JournalEntry[]; focusTimer: FocusTimerState; account?: GoogleAccount;
 }): WidgetSummary[] {
-  const todayTasks = input.tasks.filter(task => !task.deletedAt && task.dueDate === TODAY_ISO && task.status !== 'done').length;
-  const dueReview = input.flashcards.filter(card => card.dueDate <= TODAY_ISO).length;
-  const reading = input.books.filter(book => book.status === 'reading' || book.status === 'rereading').length;
-  const details: Record<string, string> = {
-    home: `${todayTasks} مهام اليوم`,
-    tasks: `${todayTasks} مهام متبقية اليوم`,
-    calendar: `${input.calendarEvents.filter(event => event.date === TODAY_ISO).length} مواعيد اليوم`,
-    habits: `${input.habits.filter(habit => !habit.deletedAt).length} عادات نشطة`,
-    para: `${input.paraItems.filter(item => item.kind === 'project' && !item.deletedAt).length} مشروعات`,
-    focus: input.focusTimer.running ? 'جلسة جارية' : 'افتح المؤقت',
-    library: `${reading} كتب قيد القراءة`,
-    knowledge: `${input.notes.filter(note => !note.deletedAt).length} ملاحظات`,
-    finances: 'الأرصدة مخفية',
-    relationships: `${input.people.filter(person => person.nextFollowUpDate <= TODAY_ISO).length} متابعات مستحقة`,
-    journal: input.journalEntries.some(entry => entry.date === TODAY_ISO) ? 'تدوينة اليوم محفوظة' : 'افتح تدوينة اليوم',
-    settings: input.account ? 'حساب Google مرتبط' : 'مساحة محلية',
+  const date = TODAY_ISO;
+  const tasks = input.tasks.filter(task => !task.deletedAt && (task.dueDate === date || task.startDate === date) && task.status !== 'done')
+    .sort((a, b) => (a.startTime ?? '').localeCompare(b.startTime ?? ''));
+  const habits = input.habits.filter(habit => !habit.deletedAt);
+  const events = input.calendarEvents.filter(event => event.date === date)
+    .sort((a, b) => Number(b.allDay) - Number(a.allDay) || (a.startTime ?? '').localeCompare(b.startTime ?? ''));
+  const people = input.people.filter(person => person.nextFollowUpDate === date && person.lastContactDate !== date);
+  const cards = input.flashcards.filter(card => card.dueDate <= date).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const lastBook = input.books.filter(book => book.lastReadAt && (book.driveFileId || book.chapters.length))
+    .sort((a, b) => b.lastReadAt!.localeCompare(a.lastReadAt!))[0];
+  const sections: Record<string, Partial<WidgetSummary>> = {
+    home: { detail: `${tasks.length} مهام اليوم` },
+    tasks: { detail: 'كل مهام اليوم مكتملة', rows: tasks.map(task => ({ id: task.id, title: task.title, detail: task.startTime })) },
+    calendar: { detail: 'مفيش أحداث اليوم', rows: events.map(event => ({ id: event.id, title: event.title,
+      detail: event.allDay ? 'طول اليوم' : [event.startTime, event.endTime].filter(Boolean).join(' – ') })) },
+    habits: { detail: 'مفيش عادات نشطة', rows: habits.map(habit => ({ id: habit.id, title: habit.title, done: isHabitCompletedOnDate(habit, date),
+      detail: habit.type === 'quantity' ? `${typeof habit.logs[date] === 'number' ? habit.logs[date] : 0} / ${habit.target ?? 1} ${habit.unit ?? ''}` : undefined })) },
+    para: { detail: `${input.paraItems.filter(item => item.kind === 'project' && !item.deletedAt).length} مشروعات` },
+    focus: { detail: input.focusTimer.running ? 'جلسة جارية' : 'ابدأ المؤقت', endsAt: input.focusTimer.running ? input.focusTimer.endsAt : undefined },
+    library: { detail: lastBook ? lastBook.title + ' · ص ' + lastBook.currentPage : 'افتح المكتبة', item: lastBook?.id },
+    knowledge: { detail: cards.length ? `${cards.length} بطاقات للمراجعة اليوم` : '✓ خلّصت مراجعات اليوم',
+      rows: cards.map(card => ({ id: card.id, title: card.front, answer: card.back })) },
+    finances: { detail: 'الرصيد مقفول' },
+    relationships: { detail: 'مفيش متابعات اليوم', rows: people.map(person => ({ id: person.id, title: person.name, detail: person.relation })) },
+    journal: { detail: input.journalEntries.some(entry => entry.date === date) ? 'افتح تدوينة اليوم' : 'اكتب تدوينة اليوم' },
+    settings: { detail: input.account ? 'حساب Google مرتبط' : 'مساحة محلية' },
   };
-  return [
-    ...APP_REGISTRY.map(app => ({ id: app.id, label: app.nameAr, detail: details[app.id], accent: app.accent,
-      endsAt: app.id === 'focus' && input.focusTimer.running ? input.focusTimer.endsAt : undefined })),
-    { id: 'review', label: 'المراجعة', detail: `${dueReview} بطاقات مستحقة`, accent: '#A855F7' },
-    { id: 'reader', label: 'القارئ', detail: reading ? 'استأنف القراءة' : 'افتح المكتبة', accent: '#8B5CF6' },
-    { id: 'debts', label: 'الديون', detail: 'التفاصيل داخل التطبيق', accent: '#14B8A6' },
-  ];
+  return APP_REGISTRY.map(app => ({
+    id: app.id, label: app.id === 'knowledge' ? 'المعرفة والمراجعة' : app.nameAr, accent: app.accent, detail: '', date, ...sections[app.id],
+  }));
 }

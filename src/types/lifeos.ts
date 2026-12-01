@@ -164,6 +164,7 @@ export interface BookItem {
   readingReminder?: string;
   lastReadAt?: string;
   driveFileId?: string;
+  driveResourceKey?: string;
   chapters: { title: string; page: number; content: string }[];
   bookmarks: number[];
   highlights: BookHighlight[];
@@ -366,6 +367,7 @@ export interface AppSettings {
   accent?: Accent;
   fontScale: 'small' | 'normal' | 'large';
   soundEnabled: boolean;
+  pdfPageSound?: boolean;
   reducedMotion: boolean;
   privacyHidden: boolean;
   androidNotificationsGranted: boolean;

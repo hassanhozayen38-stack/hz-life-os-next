@@ -215,23 +215,27 @@ export async function nativeGoogleRpc(operation: string, account: string, payloa
       fields: 'nextPageToken,items(id,summary,start,end,location,status)',
     }, 'items');
   }
-  if (operation === 'drive.pdf') {
-    const response = await driveRequest(account, filePath + '/' + encodeURIComponent(String(payload)), {
-      fields: 'mimeType,size,capabilities(canDownload)',
-    });
-    const metadata = await response.json();
-    if (metadata.mimeType !== 'application/pdf' || !metadata.capabilities?.canDownload || !Number(metadata.size)) {
-      throw new Error('لا يمكن قراءة ملف PDF بهذا الحساب');
+  if (operation === 'drive.pdf' || operation === 'drive.range') {
+    const { id, resourceKey, begin, end } = payload as { id: string; resourceKey?: string; begin: number; end: number };
+    if (!/^[A-Za-z0-9_-]{12,150}$/.test(id) || (resourceKey && !/^[A-Za-z0-9_-]{1,200}$/.test(resourceKey))) {
+      throw new Error('رابط PDF غير صالح');
     }
-    return { token: await tokenFor(account), size: Number(metadata.size) };
-  }
-  if (operation === 'drive.range') {
-    const { id, begin, end } = payload as { id: string; begin: number; end: number };
-    if (!/^[A-Za-z0-9_-]{12,150}$/.test(id) || !Number.isSafeInteger(begin) || !Number.isSafeInteger(end) ||
+    const headers = new Headers();
+    if (resourceKey) headers.set('X-Goog-Drive-Resource-Keys', id + '/' + resourceKey);
+    const path = filePath + '/' + id;
+    const options = { headers, cache: 'no-store', signal } as const;
+    if (operation === 'drive.pdf') {
+      const response = await driveRequest(account, path, { fields: 'mimeType,size,trashed,capabilities(canDownload)' }, options);
+      const metadata = await response.json();
+      if (metadata.trashed || metadata.mimeType !== 'application/pdf' || metadata.capabilities?.canDownload === false || !Number(metadata.size)) {
+        throw new Error('لا يمكن قراءة ملف PDF بهذا الحساب');
+      }
+      return { size: Number(metadata.size) };
+    }
+    if (!Number.isSafeInteger(begin) || !Number.isSafeInteger(end) ||
         begin < 0 || end <= begin || end - begin > 262144) throw new Error('نطاق PDF غير صالح');
-    const response = await driveRequest(account, filePath + '/' + id, { alt: 'media' }, {
-      headers: { Range: `bytes=${begin}-${end - 1}` }, cache: 'no-store', signal,
-    });
+    headers.set('Range', `bytes=${begin}-${end - 1}`);
+    const response = await driveRequest(account, path, { alt: 'media' }, options);
     if (response.status !== 206) throw new Error('تعذر جلب نطاق PDF من Drive');
     return new Uint8Array(await response.arrayBuffer());
   }

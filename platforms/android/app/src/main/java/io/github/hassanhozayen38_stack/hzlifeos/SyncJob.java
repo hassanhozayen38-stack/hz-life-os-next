@@ -14,8 +14,9 @@ import java.util.concurrent.Executors;
 
 public final class SyncJob extends JobService {
     private static final int SYNC_ID = 0x485A;
+    private static final int WIDGET_ID = 0x485B;
     private static MainActivity ui;
-    private static SyncJob active;
+    private static volatile SyncJob active;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Runnable timeout = () -> finish(true);
@@ -37,12 +38,33 @@ public final class SyncJob extends JobService {
         if (scheduler.schedule(options) != JobScheduler.RESULT_SUCCESS) throw new IllegalStateException("تعذرت جدولة المزامنة في الخلفية");
     }
 
-    static boolean updateSystem(Context context, JSONObject data) throws Exception {
-        Reminders.update(context, data.getString("scope"), data.getJSONArray("reminders"));
+    static void requestWidgets(Context context) {
+        JobScheduler scheduler = context.getSystemService(JobScheduler.class);
+        if (active != null || scheduler.getPendingJob(WIDGET_ID) != null) return;
+        scheduler.schedule(new JobInfo.Builder(WIDGET_ID, new ComponentName(context, SyncJob.class))
+            .setMinimumLatency(0).setOverrideDeadline(1800).build());
+    }
+
+    static void workspaceChanging(Context context) {
+        context.getSystemService(JobScheduler.class).cancel(WIDGET_ID);
+        if (active != null) active.main.post(() -> { if (active != null) active.finish(false); });
+    }
+
+    static synchronized boolean updateSystem(Context context, JSONObject data) throws Exception {
+        String scope = data.getString("scope");
+        var finance = data.optJSONObject("finance");
+        if (finance != null) {
+            var snapshot = Secrets.read(context, "widget-finance");
+            if (snapshot == null || !scope.equals(snapshot.optString("scope")) || !finance.toString().equals(snapshot.optJSONObject("data").toString())) {
+                Secrets.save(context, "widget-finance", new JSONObject().put("scope", scope).put("data", finance));
+            }
+        }
         var prefs = context.getSharedPreferences("hz_system", 0);
+        boolean workspaceChanged = !scope.equals(prefs.getString("active", "local"));
         String widgets = data.getJSONArray("widgets").toString();
         String theme = data.getString("theme");
-        boolean changed = !widgets.equals(prefs.getString("widgets", "")) || !theme.equals(prefs.getString("theme", ""));
+        boolean changed = workspaceChanged || !widgets.equals(prefs.getString("widgets", "")) || !theme.equals(prefs.getString("theme", ""));
+        Reminders.update(context, scope, data.getJSONArray("reminders"));
         prefs.edit().putString("widgets", widgets).putString("theme", theme).apply();
         return changed;
     }
@@ -63,16 +85,18 @@ public final class SyncJob extends JobService {
     }
 
     @Override public boolean onStartJob(JobParameters params) {
+        if (active != null) return false;
         active = this;
         job = params;
+        boolean widget = params.getJobId() == WIDGET_ID;
         main.postDelayed(timeout, 90_000);
         if (ui != null) {
-            ui.runBackgroundSync(result -> {
-                if (!"true".equals(result)) finish(true);
+            ui.runBackgroundSync(widget, result -> {
+                if (!"true".equals(result) && job == params) finish(true);
             });
         } else {
             background = new WebRuntime(this, url -> {}, this::dispatch);
-            background.load(true);
+            background.load(true, widget);
         }
         return true;
     }
@@ -89,7 +113,14 @@ public final class SyncJob extends JobService {
                     case "google.session.get": result = Secrets.read(this); break;
                     case "vault.list": result = VaultFiles.list(this, data.getString("scope")); break;
                     case "vault.write": VaultFiles.update(this, data.getString("scope"), data.getJSONArray("changes")); break;
+                    case "widgets.scope": result = WidgetQueue.scope(this); break;
+                    case "widgets.pending": result = WidgetQueue.pending(this, data.getString("scope")); break;
+                    case "widgets.acknowledge":
+                        WidgetQueue.acknowledge(this, data);
+                        main.post(() -> Widgets.refresh(this));
+                        break;
                     case "system.update":
+                        if (!WidgetQueue.scope(this).equals(data.getString("scope"))) throw new IllegalStateException("تغيّرت المساحة النشطة");
                         if (updateSystem(this, data)) main.post(() -> Widgets.refresh(this));
                         break;
                     case "sync.finished":
@@ -112,6 +143,7 @@ public final class SyncJob extends JobService {
         JobParameters completed = job;
         clear();
         if (completed != null) jobFinished(completed, retry);
+        if (!retry && WidgetQueue.hasPending(this)) main.postDelayed(() -> requestWidgets(this), 400);
     }
 
     private void clear() {
@@ -123,7 +155,7 @@ public final class SyncJob extends JobService {
     }
 
     @Override public boolean onStopJob(JobParameters params) {
-        clear();
+        if (job == params) clear();
         return true;
     }
 

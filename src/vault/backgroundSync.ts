@@ -1,7 +1,24 @@
-import { googleTarget, readNativeAccount, type GoogleAccount } from './google';
+import type { TransactionItem, WalletItem } from '../types/lifeos';
+import { todayIso } from '../utils/lifeOsLogic';
+import { googleCalendar, googleTarget, readNativeAccount, type GoogleAccount } from './google';
 import { nativeRequest, nativeVault } from './platform';
 import { buildReminders, buildWidgetSummaries } from './summaries';
 import { MarkdownVault } from './vault';
+import { applyWidgetAction, financeWidgetData, getWidgetTimer, walletBalances, type WidgetAction } from './widgetActions';
+
+export async function drainWidgetActions(vault: MarkdownVault, scope: string) {
+  const actions = await nativeRequest<WidgetAction[]>('widgets.pending', { scope });
+  if (!actions?.length) return false;
+  for (const action of actions) applyWidgetAction(vault, action);
+  await vault.flush();
+  await vault.sync('native', nativeVault(scope));
+  await vault.flush();
+  return actions.map(action => action.uid);
+}
+
+export function acknowledgeWidgetActions(scope: string, ids: string[]) {
+  return nativeRequest('widgets.acknowledge', { scope, ids });
+}
 
 export async function syncAndroidWorkspace(vault: MarkdownVault, account: GoogleAccount) {
   const local = nativeVault(account.id);
@@ -14,35 +31,68 @@ export async function syncAndroidWorkspace(vault: MarkdownVault, account: Google
   return lastSyncAt;
 }
 
+export function saveWidgetCalendar(scope: string, events: Parameters<typeof buildWidgetSummaries>[0]['calendarEvents']) {
+  const date = todayIso();
+  localStorage.setItem('hz-widget-calendar.' + scope, JSON.stringify({ date, events: events.filter(event => event.date === date) }));
+}
+
+export async function publishAndroidWidgets(vault: MarkdownVault, scope: string, account?: GoogleAccount, refreshCalendar = false) {
+  const settings = vault.read<{ id: string; value: { theme?: string; linuxTrayEnabled?: boolean } }>('preferences', [])
+    .find(item => item.id === 'current')?.value;
+  const date = todayIso();
+  const calendarKey = 'hz-widget-calendar.' + scope;
+  let googleEvents: Parameters<typeof buildWidgetSummaries>[0]['calendarEvents'] = [];
+  if (account && refreshCalendar) {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 1);
+    try {
+      googleEvents = await googleCalendar(account, start, end);
+      saveWidgetCalendar(scope, googleEvents);
+    } catch { /* Reuse today's last connected snapshot below. */ }
+  }
+  if (account && !googleEvents.length) {
+    try {
+      const cached = JSON.parse(localStorage.getItem(calendarKey) ?? 'null');
+      if (cached?.date === date && Array.isArray(cached.events)) googleEvents = cached.events;
+    } catch { /* An invalid cache does not prevent updating other widgets. */ }
+  }
+  const timer = getWidgetTimer(vault);
+  const info = {
+    account, focusTimer: timer, tasks: vault.read('tasks', []), habits: vault.read('habits', []),
+    calendarEvents: [...vault.read<Parameters<typeof buildWidgetSummaries>[0]['calendarEvents'][number]>('calendarEvents', []), ...googleEvents],
+    books: vault.read('books', []), people: vault.read('people', []), debts: vault.read('debts', []), flashcards: vault.read('flashcards', []),
+    paraItems: vault.read('paraItems', []), notes: vault.read('notes', []), journalEntries: vault.read('journalEntries', []),
+  } satisfies Parameters<typeof buildWidgetSummaries>[0];
+  await nativeRequest('system.update', {
+    scope, reminders: buildReminders({ ...info, events: info.calendarEvents, timer }), widgets: buildWidgetSummaries(info),
+    finance: financeWidgetData(walletBalances(vault.read<WalletItem>('wallets', []), vault.read<TransactionItem>('transactions', []))),
+    theme: settings?.theme ?? 'dark', tray: settings?.linuxTrayEnabled ?? true,
+  });
+}
+
 export async function runHeadlessSync() {
   try {
-    const account = await readNativeAccount();
-    if (!account) {
+    const scope = await nativeRequest<string>('widgets.scope');
+    const account = scope === 'local' ? undefined : await readNativeAccount();
+    if (!scope || scope !== 'local' && account?.id !== scope) {
       await nativeRequest('sync.finished', { retry: false });
       return;
     }
-    const vault = new MarkdownVault(account.id, true);
+    const widgetJob = new URLSearchParams(location.search).get('widget') === '1';
+    const vault = new MarkdownVault(scope, true);
     await vault.initialize();
-    await syncAndroidWorkspace(vault, account);
-
-    const settings = vault.read<{ id: string; value: { theme?: string; linuxTrayEnabled?: boolean } }>('preferences', [])
-      .find(item => item.id === 'current')?.value;
-    const timer = vault.read<{ id: string; value: Parameters<typeof buildReminders>[0]['timer'] }>('focusTimer', [])[0]?.value
-      ?? { mode: 'focus' as const, secondsLeft: 1500, running: false, round: 1, focusMinutes: 25, shortBreakMinutes: 5,
-        longBreakMinutes: 15, roundsBeforeLongBreak: 4, autoStartNext: false, pinnedFullscreen: false };
-    const info = {
-      account, focusTimer: timer, tasks: vault.read('tasks', []), habits: vault.read('habits', []),
-      calendarEvents: vault.read('calendarEvents', []), books: vault.read('books', []), people: vault.read('people', []),
-      debts: vault.read('debts', []), flashcards: vault.read('flashcards', []), paraItems: vault.read('paraItems', []),
-      notes: vault.read('notes', []), journalEntries: vault.read('journalEntries', []),
-    } satisfies Parameters<typeof buildWidgetSummaries>[0];
-    await nativeRequest('system.update', {
-      scope: account.id,
-      reminders: buildReminders({ ...info, events: info.calendarEvents, timer }),
-      widgets: buildWidgetSummaries(info),
-      theme: settings?.theme ?? 'dark',
-      tray: settings?.linuxTrayEnabled ?? true,
-    });
+    await vault.sync('native', nativeVault(scope));
+    const actions = await drainWidgetActions(vault, scope);
+    await publishAndroidWidgets(vault, scope, account);
+    if (actions) await acknowledgeWidgetActions(scope, actions);
+    if (account && navigator.onLine) {
+      try {
+        await syncAndroidWorkspace(vault, account);
+        await publishAndroidWidgets(vault, scope, account, true);
+      } catch (error) { if (!widgetJob) throw error; }
+    }
     await nativeRequest('sync.finished', { retry: false });
   } catch {
     await nativeRequest('sync.finished', { retry: true });

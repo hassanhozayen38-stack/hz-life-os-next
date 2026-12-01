@@ -131,18 +131,30 @@ export class MarkdownVault {
   }
 
   update<T>(kind: Collection, action: SetStateAction<T[]>, initial: T[]) {
-    const previous = this.read(kind, initial);
-    const next = typeof action === 'function' ? action(previous) : action;
-    if (next === previous) return;
-    const current = indexFiles(this.snapshot.files);
-    const oldRecords = new Map(previous.map(record => [(record as RecordData).id, record]));
-    const updated = next.map(record => {
-      const data = record as RecordData;
-      const file = current.get(`${kind}:${data.id}`);
-      return file && oldRecords.get(data.id) === record ? file : encodeRecord(kind, data, file?.path);
+    this.batch(edit => edit.update(kind, action, initial));
+  }
+
+  batch(changes: (editor: Pick<MarkdownVault, 'update'>) => void) {
+    let files = this.snapshot.files;
+    changes({
+      update: <T>(kind: Collection, action: SetStateAction<T[]>, initial: T[]) => {
+        const previous = files === this.snapshot.files ? this.read(kind, initial) : files.flatMap(file => {
+          const entry = decodeRecord(file);
+          return entry.kind === kind ? [entry.record as T] : [];
+        });
+        const next = typeof action === 'function' ? action(previous) : action;
+        if (next === previous) return;
+        const current = indexFiles(files);
+        const oldRecords = new Map(previous.map(record => [(record as RecordData).id, record]));
+        const updated = next.map(record => {
+          const data = record as RecordData;
+          const file = current.get(`${kind}:${data.id}`);
+          return file && oldRecords.get(data.id) === record ? file : encodeRecord(kind, data, file?.path);
+        });
+        files = [...files.filter(file => decodeRecord(file).kind !== kind), ...updated];
+      },
     });
-    const retained = this.snapshot.files.filter(file => decodeRecord(file).kind !== kind);
-    const files = [...retained, ...updated];
+    if (files === this.snapshot.files) return;
     indexFiles(files);
     this.commit({ ...this.snapshot, files });
   }
