@@ -1,0 +1,110 @@
+.hz-welcome {
+  --welcome-accent: #38bdf8;
+  --welcome-bg: #090e1a;
+  --welcome-card: #11192c;
+  --welcome-ink: #f2f6fc;
+  --welcome-muted: #aab9d0;
+  --welcome-border: #293650;
+  --welcome-button: #f2f6fc;
+  --welcome-button-ink: #11192c;
+  --welcome-shadow: #04071175;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: max(2rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  color: var(--welcome-ink);
+  background: radial-gradient(ellipse at 48% 17%, color-mix(in srgb, var(--welcome-bg), var(--welcome-accent) 14%), transparent 67%), var(--welcome-bg);
+  color-scheme: dark;
+  font-family: "IBM Plex Sans Arabic", Arial, sans-serif;
+}
+
+.hz-welcome[data-theme="light"] {
+  --welcome-bg: #f4f8fc;
+  --welcome-card: #fff;
+  --welcome-ink: #142038;
+  --welcome-muted: #465771;
+  --welcome-border: #d7e3f0;
+  --welcome-button: #152741;
+  --welcome-button-ink: #fff;
+  --welcome-shadow: #19375c22;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: light) {
+  .hz-welcome:not([data-theme]) {
+    --welcome-bg: #f4f8fc;
+    --welcome-card: #fff;
+    --welcome-ink: #142038;
+    --welcome-muted: #465771;
+    --welcome-border: #d7e3f0;
+    --welcome-button: #152741;
+    --welcome-button-ink: #fff;
+    --welcome-shadow: #19375c22;
+    color-scheme: light;
+  }
+}
+
+.hz-welcome__card {
+  box-sizing: border-box;
+  inline-size: min(100%, 26rem);
+  border: 1px solid var(--welcome-border);
+  border-radius: 1.75rem;
+  padding: clamp(1.5rem, 6vw, 3rem);
+  text-align: center;
+  background: color-mix(in srgb, var(--welcome-card), var(--welcome-accent) 3%);
+  box-shadow: 0 1.5rem 5rem var(--welcome-shadow);
+}
+
+.hz-welcome__logo {
+  display: block;
+  inline-size: 4.5rem;
+  block-size: 4.5rem;
+  border-radius: 1.3rem;
+  margin: 0 auto 1.35rem;
+  box-shadow: 0 0 2rem color-mix(in srgb, transparent, var(--welcome-accent) 22%);
+}
+
+.hz-welcome h1 {
+  margin: 0;
+  font: 700 clamp(1.9rem, 7vw, 2.75rem)/1.15 "Plus Jakarta Sans", Arial, sans-serif;
+  letter-spacing: -.04em;
+}
+
+.hz-welcome__description,
+.hz-welcome__status {
+  margin: .85rem 0 0;
+  color: var(--welcome-muted);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.hz-welcome__actions {
+  display: grid;
+  gap: .65rem;
+  margin-top: 1.6rem;
+}
+
+.hz-welcome__primary,
+.hz-welcome__secondary {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-height: 3rem;
+  padding: .6rem 1rem;
+  border: 1px solid transparent;
+  border-radius: .9rem;
+  cursor: pointer;
+  font: 700 1rem/1.35 "IBM Plex Sans Arabic", Arial, sans-serif;
+  text-align: center;
+  text-decoration: none;
+}
+
+.hz-welcome__primary { background: var(--welcome-button); color: var(--welcome-button-ink); }
+.hz-welcome__secondary { background: transparent; color: var(--welcome-ink); border-color: var(--welcome-border); }
+.hz-welcome__primary:hover { filter: brightness(.93); }
+.hz-welcome__secondary:hover { background: color-mix(in srgb, var(--welcome-card), var(--welcome-accent) 10%); }
+.hz-welcome__primary:disabled,
+.hz-welcome__secondary:disabled { opacity: .65; cursor: progress; }
+.hz-welcome__actions :focus-visible { outline: 3px solid var(--welcome-accent); outline-offset: 3px; }

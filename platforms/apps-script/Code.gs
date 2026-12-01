@@ -9,6 +9,7 @@ function doGet(event) {
   const requested = event?.parameter?.workspace;
   const props = PropertiesService.getUserProperties();
   const sharedActive = props.getProperty('hzSharedActive') === '1';
+  const legacyRetired = props.getProperty('hzLegacyRetired') === '1';
   const shared = Boolean(SHARED_BROKER) && (requested === 'shared' || requested === 'connect'
     || (requested !== 'legacy' && sharedActive));
   const linkRequired = shared && (requested === 'connect' || !props.getProperty('hzSharedSession'));
@@ -20,6 +21,8 @@ function doGet(event) {
     shared,
     sharedActive,
     linkRequired,
+    legacyRetired,
+    legacyClosed: !shared && legacyRetired,
     photosPicker: shared || photosAuthorized_(),
   }).replace(/</g, '\\u003c');
   return output.evaluate().setTitle('HZ Life OS')
@@ -46,6 +49,7 @@ function hzRpc(operation, account, payload) {
       return driveList_(folder_());
     case 'shared.activate': return activateSharedLink_(account);
     case 'shared.access': return sharedAccess_(account);
+    case 'shared.retireLegacy': return retireLegacyWorkspace_(account);
     case 'shared.broker':
       sharedSession_(account);
       if (!['/vault/folder', '/picker', '/photos/begin', '/photos/status', '/photos/end', '/photos/selection'].includes(payload?.path)) {
@@ -127,6 +131,41 @@ function activateSharedLink_(account) {
   return true;
 }
 
+function retireLegacyWorkspace_(account) {
+  const props = PropertiesService.getUserProperties();
+  if (props.getProperty('hzSharedActive') !== '1') throw new Error('فعّل المساحة المشتركة أولًا');
+  const sharedOptions = { headers: { Authorization: 'Bearer ' + sharedAccess_(account).accessToken } };
+  const lock = LockService.getUserLock();
+  lock.waitLock(15000);
+  try {
+    if (props.getProperty('hzLegacyRetired') === '1') return { retired: true };
+    const legacy = findWorkspaceFolder_();
+    const shared = findWorkspaceFolder_(sharedOptions);
+    if (!legacy || !shared || legacy === shared) throw new Error('تعذّر تحديد المجلد القديم ومجلد المزامنة المشتركة بشكل منفصل');
+    const metadata = json_('/drive/v3/files/' + legacy, { fields: 'ownedByMe,capabilities(canTrash),trashed' });
+    if (!metadata.ownedByMe || !metadata.capabilities?.canTrash || metadata.trashed) throw new Error('مجلد Apps Script القديم غير متاح للنقل إلى السلة');
+    const originalFiles = children_(legacy);
+    if (originalFiles.some(file => !isWorkspaceFile_(file))) {
+      throw new Error('المجلد القديم فيه مرفقات أو ملفات إضافية تحتاج مراجعة قبل نقله للسلة');
+    }
+    const current = new Map(driveList_(shared, sharedOptions).map(file => [file.path, file.text]));
+    if (originalFiles.some(file => {
+      const path = filePath_(file);
+      return !current.has(path) || current.get(path) !== fileContents_(path, driveRead_(file.id));
+    })) {
+      throw new Error('فيه سجلات مختلفة أو ناقصة في المساحة المشتركة. راجعها قبل نقل المجلد القديم للسلة.');
+    }
+    const result = json_('/drive/v3/files/' + legacy, { fields: 'id,trashed' }, {
+      method: 'patch', contentType: 'application/json', payload: '{"trashed":true}',
+    });
+    if (result.id !== legacy || result.trashed !== true) throw new Error('لم يؤكد Google Drive نقل المجلد القديم إلى السلة');
+    props.setProperty('hzLegacyRetired', '1');
+    return { retired: true, verifiedRecords: originalFiles.length };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function url_(path, query) {
   const suffix = Object.keys(query || {}).map(key => encodeURIComponent(key) + '=' + encodeURIComponent(query[key])).join('&');
   return CLOUD_ROOT + path + (suffix ? '?' + suffix : '');
@@ -146,11 +185,11 @@ function json_(path, query, options) {
   return JSON.parse(api_(path, query, options).getContentText());
 }
 
-function pages_(path, query, field) {
+function pages_(path, query, field, options) {
   let pageToken;
   const all = [];
   do {
-    const result = json_(path, Object.assign({}, query, pageToken ? { pageToken: pageToken } : {}));
+    const result = json_(path, Object.assign({}, query, pageToken ? { pageToken: pageToken } : {}), options);
     all.push.apply(all, result[field] || []);
     pageToken = result.nextPageToken;
   } while (pageToken);
@@ -168,24 +207,40 @@ function folder_() {
   finally { lock.releaseLock(); }
 }
 
-function folderUnlocked_() {
+function findWorkspaceFolder_(options) {
   const found = pages_('/drive/v3/files', {
     q: "trashed = false and mimeType = '" + FOLDER_TYPE + "' and appProperties has { key='hzRole' and value='" + FOLDER_ROLE + "' }",
     fields: 'files(id,createdTime),nextPageToken', orderBy: 'createdTime', pageSize: 100,
-  }, 'files');
+  }, 'files', options);
   if (found.length > 1) throw new Error('يوجد أكثر من مجلد HZ Life OS. يلزم تسوية المجلدات في Drive.');
-  if (found.length) return found[0].id;
+  return found[0]?.id;
+}
+
+function folderUnlocked_() {
+  if (PropertiesService.getUserProperties().getProperty('hzLegacyRetired') === '1') {
+    throw new Error('مجلد Apps Script القديم موجود في سلة Google Drive. افتح المساحة المشتركة.');
+  }
+  const found = findWorkspaceFolder_();
+  if (found) return found;
   return json_('/drive/v3/files', { fields: 'id' }, {
     method: 'post', contentType: 'application/json',
     payload: JSON.stringify({ name: 'HZ Life OS', mimeType: FOLDER_TYPE, appProperties: { hzRole: FOLDER_ROLE } }),
   }).id;
 }
 
-function driveMetadata_(folder) {
+function children_(folder, options) {
   return pages_('/drive/v3/files', {
     q: quoted_(folder) + ' in parents and trashed = false',
     fields: 'files(id,name,appProperties,mimeType,version),nextPageToken', pageSize: 1000,
-  }, 'files').filter(file => file.appProperties?.hzRole !== PHOTO_ROLE && (file.name.endsWith('.md') || attachmentId_(filePath_(file))));
+  }, 'files', options);
+}
+
+function isWorkspaceFile_(file) {
+  return file.appProperties?.hzRole !== PHOTO_ROLE && (file.name.endsWith('.md') || attachmentId_(filePath_(file)));
+}
+
+function driveMetadata_(folder, options) {
+  return children_(folder, options).filter(isWorkspaceFile_);
 }
 
 function filePath_(file) {
@@ -194,8 +249,8 @@ function filePath_(file) {
   return directory + file.name;
 }
 
-function driveRead_(id) {
-  return api_('/drive/v3/files/' + encodeURIComponent(id), { alt: 'media' });
+function driveRead_(id, options) {
+  return api_('/drive/v3/files/' + encodeURIComponent(id), { alt: 'media' }, options);
 }
 
 function uploadJournalPhoto_(photo) {
@@ -266,10 +321,10 @@ function fileContents_(path, response) {
   return attachmentId_(path) ? Utilities.base64Encode(response.getContent()) : response.getContentText('UTF-8');
 }
 
-function driveList_(folder) {
-  return driveMetadata_(folder).map(file => {
+function driveList_(folder, options) {
+  return driveMetadata_(folder, options).map(file => {
     const path = filePath_(file);
-    return { path: path, text: fileContents_(path, driveRead_(file.id)) };
+    return { path: path, text: fileContents_(path, driveRead_(file.id, options)) };
   });
 }
 

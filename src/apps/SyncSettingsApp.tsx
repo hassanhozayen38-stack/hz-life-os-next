@@ -65,6 +65,7 @@ export function SyncSettingsApp() {
   const [busy, setBusy] = useState(false);
   const [activating, setActivating] = useState(false);
   const [sharedActive, setSharedActive] = useState(Boolean(window.hzGoogle?.sharedActive));
+  const [legacyRetired, setLegacyRetired] = useState(Boolean(window.hzGoogle?.legacyRetired));
   const [purge, setPurge] = useState<{ items: TrashItem[]; all: boolean }>();
   const snapshot = React.useSyncExternalStore(vault.subscribe, vault.getSnapshot);
   const selectedFile = snapshot.files.find(file => file.path === selectedPath);
@@ -194,6 +195,18 @@ export function SyncSettingsApp() {
       await webRpc('shared.activate', account.id);
       setSharedActive(true);
     }, 'رابط Apps Script المعتاد هيفتح مساحة المزامنة المشتركة').finally(() => setActivating(false));
+  };
+  const retireLegacy = () => {
+    if (!account) return;
+    setActivating(true);
+    void act(async () => {
+      const result = await webRpc<{ retired: boolean; verifiedRecords?: number }>('shared.retireLegacy', account.id);
+      if (!result.retired) throw new Error('تعذّر نقل مجلد Apps Script القديم للسلة');
+      setLegacyRetired(true);
+      const message = result.verifiedRecords === undefined ? 'مجلد Apps Script القديم موجود في السلة'
+        : `تم التحقق من ${result.verifiedRecords} سجل ونقل المجلد القديم إلى سلة Google Drive`;
+      pushToast({ message, tone: 'success' });
+    }).finally(() => setActivating(false));
   };
 
   return (
@@ -342,10 +355,16 @@ export function SyncSettingsApp() {
                     استخدم المساحة المشتركة على الرابط المعتاد
                   </button>
                 )}
-                {window.hzGoogle?.shared && <a href={appsScriptWorkspaceUrl('legacy')} target="_top"
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
-                  فتح مساحة Apps Script الأصلية
-                </a>}
+                {window.hzGoogle?.shared && !legacyRetired && <>
+                  <a href={appsScriptWorkspaceUrl('legacy')} target="_top"
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                    فتح مساحة Apps Script الأصلية
+                  </a>
+                  {sharedActive && <button type="button" disabled={activating || sync.pendingCount > 0} onClick={retireLegacy}
+                    className="px-3 py-1.5 rounded-lg border border-rose-500/50 text-rose-600 dark:text-rose-400">
+                    نقل مجلد Apps Script القديم إلى سلة Drive
+                  </button>}
+                </>}
                 <button
                   type="button"
                   onClick={() => void act(backup)}

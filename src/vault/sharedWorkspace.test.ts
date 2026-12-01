@@ -11,6 +11,8 @@ test('Apps Script keeps its original workspace until the same-account Cloud Run 
   const refreshToken = 'server-only-refresh';
   const broker = 'https://broker.example.test';
   let authorizedEmail = 'other@example.test';
+  let cloudRecord = 'different';
+  const trashedFolders: string[] = [];
   const context = {
     SHARED_BROKER: broker,
     PropertiesService: { getUserProperties: () => ({
@@ -19,18 +21,42 @@ test('Apps Script keeps its original workspace until the same-account Cloud Run 
       deleteProperty: properties.delete.bind(properties),
     }) },
     Session: { getActiveUser: () => ({ getEmail: () => owner }) },
-    ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/deploy/exec' }) },
+    ScriptApp: {
+      getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/deploy/exec' }),
+      getOAuthToken: () => 'legacy-token',
+    },
+    LockService: { getUserLock: () => ({ waitLock() {}, releaseLock() {} }) },
     HtmlService: { createTemplateFromFile: () => ({
       bootstrap: '{}',
       evaluate() { return this; },
       setTitle() { return this; },
       addMetaTag() { return JSON.parse(this.bootstrap); },
     }) },
-    UrlFetchApp: { fetch(url: string, options: { payload: string; followRedirects: boolean }) {
-      assert.equal(options.followRedirects, false);
-      const data = JSON.parse(options.payload);
+    UrlFetchApp: { fetch(url: string, options: { payload?: string; followRedirects?: boolean; method?: string; headers?: Record<string, string> }) {
+      const data = options.payload && JSON.parse(options.payload);
+      const endpoint = new URL(url);
       let result;
-      if (url === broker + '/oauth/start') {
+      if (endpoint.hostname === 'www.googleapis.com') {
+        const workspace = options.headers?.Authorization === 'Bearer legacy-token' ? 'legacy' : 'cloud';
+        const file = endpoint.pathname.split('/').at(-1);
+        if (file === 'files') {
+          const folders = endpoint.searchParams.get('q')?.includes('mimeType');
+          result = { files: folders ? [{ id: workspace + '-folder' }] : [{ id: workspace + '-record', name: 'record.md' }] };
+        } else if (file === 'legacy-folder') {
+          if (options.method === 'patch') {
+            assert.equal(workspace, 'legacy');
+            assert.equal(data.trashed, true);
+            trashedFolders.push(file);
+            result = { id: file, trashed: true };
+          } else {
+            result = { ownedByMe: true, capabilities: { canTrash: true }, trashed: false };
+          }
+        } else {
+          const value = file === 'legacy-record' ? 'original' : cloudRecord;
+          return { getResponseCode: () => 200, getContentText: () => value };
+        }
+      } else if (url === broker + '/oauth/start') {
+        assert.equal(options.followRedirects, false);
         result = { ticket, secret, authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?state=' + ticket };
       } else if (url === broker + '/oauth/poll') {
         assert.equal(data.ticket, ticket);
@@ -62,4 +88,12 @@ test('Apps Script keeps its original workspace until the same-account Cloud Run 
   assert.equal(hzRpc('shared.activate', owner, null), true);
   assert.equal(doGet().shared, true);
   assert.equal(doGet({ parameter: { workspace: 'legacy' } }).shared, false);
+  assert.throws(() => hzRpc('shared.retireLegacy', owner, null), /سجلات مختلفة أو ناقصة/);
+  assert.deepEqual(trashedFolders, []);
+  cloudRecord = 'original';
+  assert.equal(hzRpc('shared.retireLegacy', owner, null).verifiedRecords, 1);
+  assert.equal(hzRpc('shared.retireLegacy', owner, null).retired, true);
+  assert.deepEqual(trashedFolders, ['legacy-folder']);
+  assert.equal(doGet({ parameter: { workspace: 'legacy' } }).legacyClosed, true);
+  assert.throws(() => hzRpc('drive.list', owner, null), /مجلد Apps Script القديم موجود في سلة/);
 });

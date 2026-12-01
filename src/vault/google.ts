@@ -15,6 +15,8 @@ interface WebConfig {
   shared?: boolean;
   sharedActive?: boolean;
   linkRequired?: boolean;
+  legacyRetired?: boolean;
+  legacyClosed?: boolean;
   account?: GoogleAccount;
   photosPicker?: boolean;
 }

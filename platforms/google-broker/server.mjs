@@ -112,8 +112,13 @@ async function serveWeb(request, response, url) {
   if (url.pathname === '/') {
     response.setHeader('X-Frame-Options', 'DENY');
     if (!session) {
-      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'" });
-      return response.end('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>HZ Life OS</title><h1>HZ Life OS</h1><p>مساحة خاصة للحسابات المصرح لها.</p><a href="/web/start">الدخول بحساب Google</a></html>');
+      const welcome = await readFile(resolve(root, 'welcome.html'), 'utf8');
+      const appearance = /^(dark|light)\.([a-z]{1,10})$/.exec(cookieValue(request, 'hz-appearance') ?? '');
+      const html = appearance
+        ? welcome.replace('<main class="hz-welcome" dir="rtl"', `<main class="hz-welcome" dir="rtl" data-theme="${appearance[1]}" data-welcome-accent="${appearance[2]}"`)
+        : welcome;
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; frame-ancestors 'none'" });
+      return response.end(html);
     }
     const bootstrap = JSON.stringify({ deploymentUrl: PUBLIC_ORIGIN, cloud: true, account: session.account, photosPicker: true }).replace(/</g, '\\u003c');
     const html = await readFile(resolve(root, 'index.html'), 'utf8');

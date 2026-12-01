@@ -486,6 +486,9 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     const accent = resolveAccent(settings.accent);
     html.style.setProperty('--hz-accent-tint', ACCENTS[accent].swatch);
     html.dataset.accent = accent;
+    const appearance = settings.theme + '.' + accent;
+    localStorage.setItem('hz-welcome-appearance', appearance);
+    if (window.hzGoogle?.cloud) document.cookie = '__Host-hz-appearance=' + appearance + '; Path=/; Secure; SameSite=Lax; Max-Age=31536000';
     html.setAttribute('data-reduced-motion', String(settings.reducedMotion));
     html.setAttribute('data-font-scale', settings.fontScale);
   }, [settings.theme, settings.reducedMotion, settings.fontScale, settings.accent]);

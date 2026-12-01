@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { appsScriptWorkspaceUrl, connectGoogle, googleWorkspaceScope, readNativeAccount, webAccount, webRpc, type GoogleAccount } from './vault/google';
+import { appsScriptWorkspaceUrl, connectGoogle, googleConfigured, googleWorkspaceScope, readNativeAccount, webAccount, webRpc, type GoogleAccount } from './vault/google';
 import { nativeRequest, platform } from './vault/platform';
 import { MarkdownVault } from './vault/vault';
 import { CalendarApp } from './apps/CalendarApp';
@@ -15,6 +15,10 @@ import { RelationshipsApp } from './apps/RelationshipsApp';
 import { SyncSettingsApp } from './apps/SyncSettingsApp';
 import { TasksApp } from './apps/TasksApp';
 import { Shell } from './components/Shell';
+import { WelcomeScreen } from './components/WelcomeScreen';
+import './components/welcome.css';
+import logo from '../platforms/android/app/src/main/res/drawable/hz_logo.png?inline';
+import { ACCENTS, resolveAccent } from './data/accents';
 import { DEMO_DATA, LifeOSProvider, useLifeOS } from './store/LifeOSContext';
 
 function AppRouter() {
@@ -80,21 +84,22 @@ function SharedWorkspaceLink({ account }: { account: GoogleAccount }) {
     }
   }
 
-  return <main dir="rtl" className="m-auto max-w-lg space-y-4 p-6">
-    <h1 className="text-2xl font-bold">ربط مساحة HZ Life OS المشتركة</h1>
+  return <WelcomeScreen logo={logo} status={message} {...welcomeAppearance()}>
     {linked
-      ? <a className="block underline" href={appsScriptWorkspaceUrl('shared')} target="_top">فتح المساحة المشتركة</a>
-      : <div className="flex flex-wrap gap-4">
-        {authorization
-          ? <>
-            <a className="underline" href={authorization} target="_blank" rel="noreferrer">الموافقة في Google</a>
-            <button className="underline" disabled={busy} onClick={() => void link('finish')}>تم التفويض</button>
-          </>
-          : <button className="underline" disabled={busy} onClick={() => void link('start')}>ابدأ ربط Google</button>}
-      </div>}
-    {message && <p role="status">{message}</p>}
-    <a className="block underline" href={appsScriptWorkspaceUrl('legacy')} target="_top">فتح مساحة Apps Script الأصلية</a>
-  </main>;
+      ? <a className="hz-welcome__primary" href={appsScriptWorkspaceUrl('shared')} target="_top">فتح المساحة المشتركة</a>
+      : authorization
+        ? <>
+          <a className="hz-welcome__primary" href={authorization} target="_blank" rel="noreferrer">الموافقة في Google</a>
+          <button className="hz-welcome__secondary" disabled={busy} onClick={() => void link('finish')}>تم التفويض</button>
+        </>
+        : <button className="hz-welcome__primary" disabled={busy} onClick={() => void link('start')}>الدخول بحساب Google</button>}
+    {!window.hzGoogle?.legacyRetired && <a className="hz-welcome__secondary" href={appsScriptWorkspaceUrl('legacy')} target="_top">فتح مساحة Apps Script الأصلية</a>}
+  </WelcomeScreen>;
+}
+
+function welcomeAppearance() {
+  const [theme, accent] = localStorage.getItem('hz-welcome-appearance')?.split('.') ?? [];
+  return { theme: theme === 'light' || theme === 'dark' ? theme : undefined, accent: accent ? ACCENTS[resolveAccent(accent)].swatch : undefined } as const;
 }
 
 export default function App() {
@@ -102,6 +107,9 @@ export default function App() {
   const [ready, setReady] = useState(platform === 'Web');
   const [workspace, setWorkspace] = useState<{ scope: string; vault: MarkdownVault }>();
   const [error, setError] = useState('');
+  const [useLocal, setUseLocal] = useState(() => localStorage.getItem('hz-continue-locally') === '1');
+  const [openingGoogle, setOpeningGoogle] = useState(false);
+  const [signInStatus, setSignInStatus] = useState('');
   const scope = googleWorkspaceScope(account);
   const demo = !account && new URLSearchParams(location.search).get('demo') === '1';
 
@@ -126,16 +134,42 @@ export default function App() {
 
   const connectAccount = async () => {
     const selected = await connectGoogle();
-    if (!selected) return;
+    if (!selected) return false;
     await nativeRequest('system.clear');
     setAccount(selected);
+    return true;
+  };
+  const signIn = async () => {
+    setOpeningGoogle(true);
+    setSignInStatus('كمّل تسجيل الدخول في المتصفح.');
+    try {
+      if (!(await connectAccount())) {
+        setSignInStatus('تفويض Google لم يكتمل. تقدر تحاول تاني.');
+      }
+    } catch (failure) {
+      setSignInStatus((failure as Error).message);
+    } finally {
+      setOpeningGoogle(false);
+    }
   };
 
   if (account && window.hzGoogle?.linkRequired) return <SharedWorkspaceLink account={account} />;
+  if (window.hzGoogle?.legacyClosed) return <WelcomeScreen logo={logo} status="مجلد مساحة Apps Script الأصلية موجود في سلة Google Drive." {...welcomeAppearance()}>
+    <a className="hz-welcome__primary" href={appsScriptWorkspaceUrl('shared')} target="_top">فتح المساحة المشتركة</a>
+  </WelcomeScreen>;
+  if (ready && platform !== 'Web' && googleConfigured() && !account && !demo && !useLocal) {
+    return <WelcomeScreen logo={logo} status={signInStatus} {...welcomeAppearance()}>
+      <button className="hz-welcome__primary" disabled={openingGoogle} onClick={() => void signIn()}>الدخول بحساب Google</button>
+      <button className="hz-welcome__secondary" disabled={openingGoogle} onClick={() => {
+        localStorage.setItem('hz-continue-locally', '1');
+        setUseLocal(true);
+      }}>المتابعة بدون تسجيل دخول</button>
+    </WelcomeScreen>;
+  }
   if (error) return <p role="alert" className="p-6">تعذر فتح المساحة المحلية. {error}</p>;
   if (!ready || workspace?.scope !== scope) return <p className="p-6">جارٍ فتح المساحة المحلية…</p>;
   return (
-    <LifeOSProvider key={scope} account={account} connectAccount={connectAccount} vault={workspace.vault} demo={demo}>
+    <LifeOSProvider key={scope} account={account} connectAccount={async () => { await connectAccount(); }} vault={workspace.vault} demo={demo}>
       <AppRouter />
     </LifeOSProvider>
   );
