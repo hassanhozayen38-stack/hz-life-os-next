@@ -1,0 +1,79 @@
+name: Package private downloads
+
+on:
+  push:
+    branches: [main]
+    paths: ['package.json', '.github/workflows/distribution.yml']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    env:
+      VITE_GOOGLE_BROKER_URL: ${{ vars.VITE_GOOGLE_BROKER_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - id: version
+        run: node -p '"tag=v" + require("./package.json").version' >> "$GITHUB_OUTPUT"
+      - run: npm run lint && npm test
+      - run: npm run build:gas
+      - name: Package Windows, Cloud Run, and Apps Script
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=45.5.0
+          runtime="electron-v${version}-win32-x64.zip"
+          base="https://github.com/electron/electron/releases/download/v${version}"
+          curl --fail --silent --show-error --location --retry 3 "$base/$runtime" -o "$runtime"
+          curl --fail --silent --show-error --location --retry 3 "$base/SHASUMS256.txt" -o electron-sha256.txt
+          grep " ${runtime}$" electron-sha256.txt | sha256sum --check -
+          python3 scripts/package-web-desktop.py --electron "$runtime"
+          (cd artifacts && sha256sum HZ-Life-OS-*.zip > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HZ-Life-OS-downloads
+          path: artifacts/
+  release:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: HZ-Life-OS-downloads
+          path: downloads
+      - name: Publish the release on the private repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.package.outputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          BROKER_URL: ${{ vars.VITE_GOOGLE_BROKER_URL }}
+        run: |
+          set -euo pipefail
+          if [[ "$REF_TYPE" == tag && "$REF_NAME" != "$TAG" ]]; then
+            exit 1
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            exit 0
+          fi
+          flags=()
+          if [[ -z "$BROKER_URL" ]]; then
+            flags+=(--prerelease --notes 'Windows preview. Google sign-in requires a configured Cloud Run broker.')
+          else
+            flags+=(--generate-notes)
+          fi
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "HZ Life OS $TAG" "${flags[@]}" downloads/*

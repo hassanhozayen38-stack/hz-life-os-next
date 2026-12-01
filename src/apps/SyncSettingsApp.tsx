@@ -24,6 +24,8 @@ import { decodeRecord, encodeRecord, indexFiles, type VaultFile } from '../vault
 import { nativeRequest, platform } from '../vault/platform';
 import { downloadText } from '../vault/download';
 import { trashedRecord } from '../vault/vault';
+import { readJournalPhoto, uploadJournalPhoto } from '../vault/google';
+import { parseWorkspaceBackup, replaceWorkspacePhotos, workspacePhotoReferences, type BackupPhoto } from '../vault/workspaceBackup';
 
 const trashTitles = { tasks: 'مهمة', notes: 'ملاحظة', habits: 'عادة' };
 type TrashItem = { file: VaultFile; title: string; record?: ReturnType<typeof trashedRecord> };
@@ -57,6 +59,9 @@ export function SyncSettingsApp() {
   const [editor, setEditor] = useState('');
   const [editorBaseline, setEditorBaseline] = useState('');
   const [importPreview, setImportPreview] = useState<VaultFile[]>([]);
+  const [importPhotos, setImportPhotos] = useState<BackupPhoto[]>([]);
+  const uploadedImportPhotos = React.useRef(new Map<string, string>());
+  const [transferring, setTransferring] = useState(false);
   const [busy, setBusy] = useState(false);
   const [purge, setPurge] = useState<{ items: TrashItem[]; all: boolean }>();
   const snapshot = React.useSyncExternalStore(vault.subscribe, vault.getSnapshot);
@@ -107,6 +112,7 @@ export function SyncSettingsApp() {
   };
   const importFiles = async (files: FileList) => {
     const imported: VaultFile[] = [];
+    const photos: BackupPhoto[] = [];
     for (const file of [...files]) {
       const path = 'Attachments/' + file.name;
       if (file.name.endsWith('.jpg') && isAttachmentPath(path)) {
@@ -116,9 +122,9 @@ export function SyncSettingsApp() {
       if (!file.name.endsWith('.json') && !file.name.endsWith('.md')) continue;
       const text = await file.text();
       if (file.name.endsWith('.json')) {
-        const data = JSON.parse(text);
-        if (data.format !== 'hz-markdown-backup-v1' || !Array.isArray(data.files)) throw new Error('ملف النسخة الاحتياطية غير صالح');
+        const data = parseWorkspaceBackup(text);
         imported.push(...data.files);
+        photos.push(...data.photos);
         continue;
       }
       if (!file.name.toLowerCase().endsWith('.md')) continue;
@@ -137,10 +143,42 @@ export function SyncSettingsApp() {
     }
     indexFiles(imported);
     if (!imported.length) throw new Error('اختر ملف Markdown أو نسخة احتياطية');
+    uploadedImportPhotos.current.clear();
     setImportPreview(imported);
+    setImportPhotos(photos);
   };
   const backup = () => downloadText('HZ-Life-OS-' + TODAY_ISO + '.json',
     JSON.stringify({ format: 'hz-markdown-backup-v1', files: snapshot.files }, null, 2), 'application/json');
+  const transferBackup = async () => {
+    if (!account) throw new Error('اربط حساب Google لتحميل الصور المرفقة');
+    const files = snapshot.files;
+    const photos: BackupPhoto[] = [];
+    const signal = new AbortController().signal;
+    for (const [id, label] of workspacePhotoReferences(files)) {
+      const blob = await readJournalPhoto(account, id, signal);
+      photos.push({ id, label, dataUrl: 'data:' + blob.type + ';base64,' + encodeBase64(await blob.arrayBuffer()) });
+    }
+    await downloadText('HZ-Life-OS-Transfer-' + TODAY_ISO + '.json',
+      JSON.stringify({ format: 'hz-workspace-backup-v2', files, photos }), 'application/json');
+  };
+  const runTransfer = (action: () => Promise<void>) => {
+    setTransferring(true);
+    void act(action).finally(() => setTransferring(false));
+  };
+  const confirmImport = () => runTransfer(async () => {
+    const moved = uploadedImportPhotos.current;
+    if (importPhotos.length) {
+      if (!account) throw new Error('اربط حساب Google قبل استيراد نسخة فيها صور Drive');
+      for (const photo of importPhotos) {
+        if (!moved.has(photo.id)) moved.set(photo.id, await uploadJournalPhoto(account, photo.label, photo.dataUrl));
+      }
+    }
+    vault.mergeImport(replaceWorkspacePhotos(importPreview, moved));
+    moved.clear();
+    setImportPreview([]);
+    setImportPhotos([]);
+    pushToast({ message: 'تم استيراد ملفات Markdown', tone: 'success' });
+  });
 
   return (
     <div className="space-y-6">
@@ -284,6 +322,10 @@ export function SyncSettingsApp() {
                 >
                   تنزيل نسخة احتياطية
                 </button>
+                {account && <button type="button" disabled={transferring} onClick={() => runTransfer(transferBackup)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-muted dark:hover:bg-strong">
+                  تنزيل نسخة نقل تشمل صور اليوميات
+                </button>}
               </div>
             </div>
           </section>
@@ -336,14 +378,14 @@ export function SyncSettingsApp() {
               </button>
               <label className="px-3 py-2 rounded-xl border border-violet-500/40 text-violet-500 text-xs cursor-pointer">
                 استيراد ملفات أو استعادة نسخة
-                <input type="file" accept=".md,.jpg,.json" multiple className="sr-only" onChange={event => {
+                <input type="file" accept=".md,.jpg,.json" multiple disabled={transferring} className="sr-only" onChange={event => {
                   const files = event.currentTarget.files;
                   if (files?.length) void act(() => importFiles(files));
                 }} />
               </label>
               <label className="px-3 py-2 rounded-xl border border-violet-500/40 text-violet-500 text-xs cursor-pointer">
                 معاينة مجلد Obsidian
-                <input type="file" multiple {...{ webkitdirectory: '' }} className="sr-only" onChange={event => {
+                <input type="file" multiple {...{ webkitdirectory: '' }} disabled={transferring} className="sr-only" onChange={event => {
                   const files = event.currentTarget.files;
                   if (files?.length) void act(() => importFiles(files));
                 }} />
@@ -352,10 +394,8 @@ export function SyncSettingsApp() {
             {importPreview.length > 0 && (
               <div className="rounded-xl bg-violet-500/10 border border-violet-500/30 p-3 text-xs space-y-2">
                 <p>{importPreview.length} ملفات جاهزة للاستيراد. المعرفات الموجودة ستحتفظ بنسختيها عند اختلاف المحتوى.</p>
-                <button className="px-3 py-2 rounded-lg bg-violet-600 text-white" onClick={() => void act(() => {
-                  vault.mergeImport(importPreview);
-                  setImportPreview([]);
-                }, 'تم استيراد ملفات Markdown')}>تأكيد الاستيراد</button>
+                {importPhotos.length > 0 && <p>تُرفع {importPhotos.length} من الصور المرفقة إلى Drive الخاص بالحساب النشط.</p>}
+                <button className="px-3 py-2 rounded-lg bg-violet-600 text-white" disabled={transferring} onClick={confirmImport}>تأكيد الاستيراد</button>
               </div>
             )}
             <div className="space-y-1.5 max-h-[26rem] overflow-auto">

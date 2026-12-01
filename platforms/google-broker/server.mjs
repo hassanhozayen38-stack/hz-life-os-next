@@ -1,18 +1,25 @@
 import { createServer } from 'node:http';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { extname, resolve, sep } from 'node:path';
 import { Firestore } from '@google-cloud/firestore';
 
 const {
   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, PUBLIC_ORIGIN, TICKET_ENCRYPTION_KEY,
-  GOOGLE_PROJECT_NUMBER, GOOGLE_PICKER_KEY, UNSPLASH_ACCESS_KEY, ALLOWED_ORIGINS = '',
+  GOOGLE_PROJECT_NUMBER, GOOGLE_PICKER_KEY, UNSPLASH_ACCESS_KEY, ALLOWED_ORIGINS = '', ALLOWED_GOOGLE_EMAILS = '', WEB_ROOT,
 } = process.env;
 const encryptionKey = Buffer.from(TICKET_ENCRYPTION_KEY ?? '', 'base64');
 if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET || !PUBLIC_ORIGIN?.startsWith('https://') || encryptionKey.length !== 32) {
   throw new Error('Configure the Google broker client, HTTPS origin, and 32-byte ticket encryption key');
 }
 const origins = new Set(ALLOWED_ORIGINS.split(',').filter(Boolean));
+const allowedEmails = new Set(ALLOWED_GOOGLE_EMAILS.split(',').map(email => email.trim().toLowerCase()).filter(Boolean));
+if (!allowedEmails.size) throw new Error('Configure at least one permitted Google account');
 const db = new Firestore();
 const tickets = db.collection('hzOAuthTickets');
+const sessions = db.collection('hzWebSessions');
+const workspaces = db.collection('hzDriveWorkspaces');
+const root = WEB_ROOT ? resolve(WEB_ROOT) : undefined;
 const redirectUri = PUBLIC_ORIGIN + '/oauth/callback';
 const random = () => randomBytes(32).toString('base64url');
 const digest = value => createHash('sha256').update(value).digest();
@@ -59,7 +66,67 @@ async function googleIdentity(accessToken) {
   if (!profile.ok) throw Object.assign(new Error('تعذر تحديد حساب Google'), { statusCode: 401 });
   const { email, email_verified: verified } = await profile.json();
   if (!verified || typeof email !== 'string') throw new Error('يلزم حساب Google بعنوان بريد مؤكد');
-  return { id: email.toLowerCase(), email };
+  const id = email.toLowerCase();
+  if (!allowedEmails.has(id)) throw Object.assign(new Error('الحساب خارج قائمة الوصول الخاصة.'), { statusCode: 403 });
+  return { id, email };
+}
+
+const sessionAge = 30 * 86400;
+const cookie = (name, value, age) => `__Host-${name}=${value}; Max-Age=${age}; Path=/; Secure; HttpOnly; SameSite=Lax`;
+const cookieValue = (request, name) => (request.headers.cookie ?? '').split(';')
+  .map(part => part.trim()).find(part => part.startsWith('__Host-' + name + '='))?.split('=')[1];
+const redirect = (response, location) => response.writeHead(303, { Location: location }).end();
+
+async function webSession(request) {
+  const id = cookieValue(request, 'hz-session');
+  if (!validTicket(id)) return;
+  const session = (await sessions.doc(sign(id)).get()).data();
+  if (!session || session.expiresAt.toMillis() <= Date.now()) return;
+  const result = unseal(session.value);
+  return allowedEmails.has(result.account.id) ? result : undefined;
+}
+
+async function startLogin(mode) {
+  const ticket = random();
+  const secret = random();
+  const verifier = random();
+  await tickets.doc(ticket).create({ mode, secret: sign(secret), verifier: seal(verifier), status: 'pending', expiresAt: new Date(Date.now() + 6 * 60_000) });
+  const authorizationUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  authorizationUrl.search = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID, redirect_uri: redirectUri, response_type: 'code', scope: scopes.join(' '),
+    access_type: 'offline', prompt: 'select_account consent', state: ticket,
+    code_challenge: digest(verifier).toString('base64url'), code_challenge_method: 'S256',
+  });
+  return { ticket, secret, authorizationUrl: authorizationUrl.href };
+}
+
+const staticTypes = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain' };
+
+async function serveWeb(request, response, url) {
+  if (url.pathname === '/web/start') {
+    const login = await startLogin('web');
+    response.setHeader('Set-Cookie', cookie('hz-login', login.secret, 360));
+    return redirect(response, login.authorizationUrl);
+  }
+  const session = await webSession(request);
+  if (url.pathname === '/') {
+    response.setHeader('X-Frame-Options', 'DENY');
+    if (!session) {
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'" });
+      return response.end('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>HZ Life OS</title><h1>HZ Life OS</h1><p>مساحة خاصة للحسابات المصرح لها.</p><a href="/web/start">الدخول بحساب Google</a></html>');
+    }
+    const bootstrap = JSON.stringify({ deploymentUrl: PUBLIC_ORIGIN, cloud: true, account: session.account, photosPicker: true }).replace(/</g, '\\u003c');
+    const html = await readFile(resolve(root, 'index.html'), 'utf8');
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return response.end(html.replace('</head>', () => '<script>window.hzGoogle=' + bootstrap + ';</script></head>'));
+  }
+  const path = resolve(root, '.' + decodeURIComponent(url.pathname));
+  const type = staticTypes[extname(path)];
+  if (!session || !path.startsWith(root + sep) || !/^\/(assets|licenses)\//.test(url.pathname) || !type) return send(response, 404, { error: 'المسار غير متاح' });
+  const data = await readFile(path).catch(error => { if (error.code !== 'ENOENT') throw error; });
+  if (!data) return send(response, 404, { error: 'الملف غير موجود' });
+  response.writeHead(200, { 'Content-Type': type });
+  response.end(data);
 }
 
 async function jsonBody(request) {
@@ -97,12 +164,14 @@ createServer(async (request, response) => {
   const url = new URL(request.url, PUBLIC_ORIGIN);
   try {
     if (request.method === 'OPTIONS') return response.writeHead(origin && origins.has(origin) ? 204 : 403).end();
+    if (request.method === 'GET' && url.pathname === '/healthz') return send(response, 200, { ready: true });
     if (request.method === 'GET' && url.pathname === '/oauth/callback') {
       const ticket = url.searchParams.get('state');
       if (!validTicket(ticket)) return page(response, 'تعذر إكمال الربط. عُد إلى التطبيق.');
       const ref = tickets.doc(ticket);
       const data = (await ref.get()).data();
       if (!data || data.expiresAt.toMillis() <= Date.now() || data.status !== 'pending') return page(response, 'انتهت مدة الربط. عُد إلى التطبيق.');
+      if (data.mode === 'web' && !secretMatches(cookieValue(request, 'hz-login'), data.secret)) return page(response, 'ابدأ الدخول من نفس المتصفح.');
       const code = url.searchParams.get('code');
       if (!code) {
         if (url.searchParams.get('error') === 'access_denied') await ref.update({ status: 'cancelled' });
@@ -114,31 +183,43 @@ createServer(async (request, response) => {
         return page(response, 'اسمح بتفويض Drive وCalendar وGoogle Photos في HZ Life OS ثم حاول ثانية.');
       }
       const account = await googleIdentity(grant.access_token);
+      if (data.mode === 'web') {
+        const id = random();
+        await sessions.doc(sign(id)).create({ expiresAt: new Date(Date.now() + sessionAge * 1000), value: seal({
+          account, refreshToken: grant.refresh_token, accessToken: grant.access_token, until: Date.now() + grant.expires_in * 1000,
+        }) });
+        await ref.update({ status: 'authorized' });
+        response.setHeader('Set-Cookie', [cookie('hz-session', id, sessionAge), cookie('hz-login', '', 0)]);
+        return redirect(response, '/');
+      }
       await ref.update({ status: 'authorized', result: seal({
         session: { account, refreshToken: grant.refresh_token }, accessToken: grant.access_token, expiresIn: grant.expires_in,
       }) });
       return page(response, 'تم تفويض حساب Google. يمكنك العودة إلى HZ Life OS.');
     }
 
-    if (request.method !== 'POST' || (origin && !origins.has(origin))) return send(response, 404, { error: 'المسار غير متاح' });
+    if (root && request.method === 'GET') return await serveWeb(request, response, url);
+    if (request.method !== 'POST' || (origin && origin !== PUBLIC_ORIGIN && !origins.has(origin))) return send(response, 404, { error: 'المسار غير متاح' });
     const body = await jsonBody(request);
+    if (root && url.pathname === '/web/access') {
+      if (origin !== PUBLIC_ORIGIN) return send(response, 403, { error: 'المصدر غير مسموح' });
+      const session = await webSession(request);
+      if (!session || session.account.id !== body.account) return send(response, 401, { error: 'سجّل الدخول مجددًا' });
+      if (session.until > Date.now() + 90_000) return send(response, 200, { accessToken: session.accessToken, expiresIn: Math.floor((session.until - Date.now()) / 1000) });
+      const data = await tokenRequest({ grant_type: 'refresh_token', refresh_token: session.refreshToken });
+      const account = await googleIdentity(data.access_token);
+      if (account.id !== session.account.id) return send(response, 403, { error: 'الحساب مختلف' });
+      const current = { ...session, accessToken: data.access_token, until: Date.now() + data.expires_in * 1000 };
+      await sessions.doc(sign(cookieValue(request, 'hz-session'))).update({ value: seal(current) });
+      return send(response, 200, { accessToken: current.accessToken, expiresIn: data.expires_in });
+    }
     if (url.pathname === '/oauth/start') {
-      const ticket = random();
-      const secret = random();
-      const verifier = random();
-      await tickets.doc(ticket).create({ secret: sign(secret), verifier: seal(verifier), status: 'pending', expiresAt: new Date(Date.now() + 6 * 60_000) });
-      const authorizationUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
-      authorizationUrl.search = new URLSearchParams({
-        client_id: GOOGLE_CLIENT_ID, redirect_uri: redirectUri, response_type: 'code', scope: scopes.join(' '),
-        access_type: 'offline', prompt: 'select_account consent', state: ticket,
-        code_challenge: digest(verifier).toString('base64url'), code_challenge_method: 'S256',
-      });
-      return send(response, 200, { ticket, secret, authorizationUrl: authorizationUrl.href });
+      return send(response, 200, await startLogin('native'));
     }
     if (url.pathname === '/oauth/poll') {
       if (!validTicket(body.ticket)) return send(response, 400, { error: 'طلب تفويض غير صالح' });
       const data = (await tickets.doc(body.ticket).get()).data();
-      if (!data || !secretMatches(body.secret, data.secret) || data.expiresAt.toMillis() <= Date.now()) {
+      if (!data || data.mode !== 'native' || !secretMatches(body.secret, data.secret) || data.expiresAt.toMillis() <= Date.now()) {
         return send(response, 401, { error: 'طلب التفويض منتهي' });
       }
       return send(response, 200, { status: data.status, ...(data.result ? unseal(data.result) : {}) });
@@ -146,10 +227,26 @@ createServer(async (request, response) => {
     if (url.pathname === '/oauth/refresh') {
       if (typeof body.refreshToken !== 'string' || body.refreshToken.length > 4096) return send(response, 400, { error: 'جلسة غير صالحة' });
       const data = await tokenRequest({ grant_type: 'refresh_token', refresh_token: body.refreshToken });
+      await googleIdentity(data.access_token);
       return send(response, 200, { accessToken: data.access_token, expiresIn: data.expires_in });
     }
     if (url.pathname === '/picker') {
+      await googleIdentity(body.accessToken);
       return send(response, 200, { projectNumber: GOOGLE_PROJECT_NUMBER, developerKey: GOOGLE_PICKER_KEY });
+    }
+    if (url.pathname === '/vault/folder') {
+      const account = await googleIdentity(body.accessToken);
+      if (typeof body.candidate !== 'string' || !/^[A-Za-z0-9_-]{12,150}$/.test(body.candidate)) {
+        return send(response, 400, { error: 'مرجع مجلد Drive غير صالح' });
+      }
+      const ref = workspaces.doc(sign(account.id));
+      const id = await db.runTransaction(async transaction => {
+        const known = (await transaction.get(ref)).data()?.folderId;
+        if (known) return known;
+        transaction.create(ref, { folderId: body.candidate });
+        return body.candidate;
+      });
+      return send(response, 200, { id });
     }
     if (['/photos/begin', '/photos/status', '/photos/end', '/photos/selection'].includes(url.pathname)) {
       await googleIdentity(body.accessToken);

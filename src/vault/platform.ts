@@ -1,7 +1,7 @@
 import { decodeBase64, encodeBase64, isAttachmentPath, indexFiles, sameFile, type VaultFile } from './markdown';
 import type { VaultTarget } from './vault';
 
-export type Platform = 'Linux' | 'Android' | 'Web';
+export type Platform = 'Linux' | 'Windows' | 'Android' | 'Web';
 export interface Reminder {
   id: string;
   title: string;

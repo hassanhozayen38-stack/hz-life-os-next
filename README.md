@@ -1,10 +1,25 @@
-# HZ Life OS Next
+# HZ Life OS
 
-إصدار عربي لـ HZ Life OS مبني على موقع React المرفق. تشغّل حزمة الويب المصدر نفسه في المتصفح وداخل Electron على لينكس وWebView على أندرويد. يبدأ التشغيل بمساحة محلية فارغة. استخدم `?demo=1` في المعاينة المحلية لعرض بيانات مرجع التصميم في ذاكرة مؤقتة.
+مساحة شخصية بالعربي لتسجيل المهام والعادات واليوميات والماليات، وقراءة الكتب ومتابعة الملاحظات. بيانات السجلات بصيغة Markdown وبتتزامن مع مساحة خاصة في Google Drive لما تربط حسابك.
 
-## التشغيل والبناء
+## تشغيل التطبيق وتنزيل النسخ
 
-يتطلب بناء الواجهة Node.js ‏24 وnpm. بناء أندرويد يستخدم JDK ‏21 وGradle ‏9.5 وAndroid SDK ‏36. بناء لينكس الحالي لعمارة `x86_64` ويستخدم Electron ‏45.5.0 وFreedesktop Runtime ‏25.08.
+- **الويب الحالي** هو نسخة [Google Apps Script](https://script.google.com/macros/s/AKfycbwcUwddtT6TjVE97dAIrmhg8tn9M3AHp_kgBYSXoIbKC2TOx9Hb7GV2xfVSzqwJBE9M/exec) لحساب المالك.
+- **ويندوز x64** استخدم `HZ-Life-OS-windows-x64.zip`. فك الضغط وشغّل `HZ Life OS.exe` من المجلد الناتج.
+- **لينكس x64** ثبّت `HZ-Life-OS-linux-x86_64.flatpak` مع Freedesktop Runtime ‏25.08.
+- **أندرويد** ثبّت `HZ-Life-OS-android.apk`. حزمة `AAB` مخصصة للتوزيع عبر متجر التطبيقات.
+- **Google Cloud Run** حزمة `HZ-Life-OS-cloud-run.zip` للنشر على مشروعك. راجع [خطوات تشغيل Cloud Run](docs/cloud-run.md).
+- **Apps Script** حزمة `HZ-Life-OS-apps-script.zip` لإعادة نشر النسخة الحالية. راجع [دليل Apps Script والتوقيع](docs/deployment.md).
+
+[صفحة Releases](https://github.com/hassanhozayen38-stack/hz-life-os-next/releases) تعرض الحزم المرفوعة للإصدارات. ويمكن تحميل مخرجات البناء المتاحة من [GitHub Actions](https://github.com/hassanhozayen38-stack/hz-life-os-next/actions). تحتاج تسجيل الدخول بحساب له صلاحية قراءة المستودع الخاص.
+
+## المزامنة ونقل مساحة موجودة
+
+لو بياناتك الحالية بدأت على Apps Script، افتحها أولًا واعمل مزامنة واحتفظ بنسخة نقل من **المزامنة والإعدادات**. نسخة النقل تشمل سجلات Markdown وقصاصات القراءة وصور اليوميات المخزّنة في Drive. ملفات PDF بتفضل في Drive، وتحتاج منح تطبيق Google الجديد وصولًا لنفس الملفات إذا كان التفويض القديم لا يشملها. ابدأ بالتحقق على Cloud Run قبل تحويل عملاء لينكس وويندوز وأندرويد إلى نفس مساحة Drive. [دليل ملفات البيانات](docs/markdown.md) · [ترتيب نقل البيانات](docs/cloud-run.md#نقل-المساحة-الحالية)
+
+## البناء من المصدر
+
+الواجهة مشتركة بين المتصفح وويندوز ولينكس وأندرويد. يلزم Node.js 24 وnpm لبنائها. للأندرويد يلزم أيضًا JDK 21 وGradle وAndroid SDK 36.
 
 ```sh
 npm ci
@@ -14,15 +29,4 @@ npm run dev
 npm run build:gas
 ```
 
-- يكتب بناء Apps Script الملفات الجاهزة للرفع في `build/apps-script`. راجع [إعداد Google والنشر](docs/deployment.md).
-- إعداد أندرويد في `platforms/android`. بعد `npm run build` شغّل `gradle -p platforms/android assembleDebug`. للتوقيع المتكرر استخدم متغيرات البناء في دليل النشر.
-- استخرج حزمة Electron الرسمية في `build/electron/runtime` ثم شغّل `scripts/build-flatpak.sh`. يمكن تحديد مسار آخر في `HZ_ELECTRON_RUNTIME`.
-- تحقق من تنزيل Linux عبر `flatpak install --user --bundle artifacts/HZ-Life-OS-linux-x86_64.flatpak` ثم `flatpak run io.github.hassanhozayen38_stack.HZLifeOS`.
-- ثبّت APK من الجهاز أو عبر `adb install -r artifacts/HZ-Life-OS-android.apk` مع تفعيل USB debugging. يبقى `applicationId` ثابتًا وتزداد `versionCode` في كل تحديث.
-
-## الملفات والاختبارات
-
-- [حصر الموقع المرجعي وخطوات التحقق](docs/feature-matrix.md)
-- [نتائج الاختبار والفجوات المتبقية](docs/acceptance.md)
-- [ملفات Markdown والمزامنة والاستعادة](docs/markdown.md)
-- [دليل البناء والتوقيع والنشر](docs/deployment.md)
+يبني `python3 scripts/package-web-desktop.py` حزمتي Cloud Run وApps Script بعد بناء الواجهة. مرّر `--electron` مع حزمة Electron ‏45.5.0 الرسمية لويندوز x64 لبناء نسخة ويندوز. راجع [دليل بناء لينكس وأندرويد](docs/deployment.md) و[نتائج الاختبار](docs/acceptance.md).

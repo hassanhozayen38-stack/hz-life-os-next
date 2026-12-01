@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('hzNative', {
-  platform: 'Linux',
+  platform: process.platform === 'win32' ? 'Windows' : 'Linux',
   request: (operation, payload) => ipcRenderer.invoke('hz.native', operation, payload),
 });
 ipcRenderer.on('hz.open-item', (_event, app, item) => {

@@ -10,6 +10,7 @@ export interface GoogleAccount {
 }
 interface WebConfig {
   deploymentUrl: string;
+  cloud?: boolean;
   account?: GoogleAccount;
   photosPicker?: boolean;
 }
@@ -53,6 +54,7 @@ export async function readNativeAccount() {
 
 export async function connectGoogle(): Promise<GoogleAccount | undefined> {
   if (platform !== 'Web') return connectNativeGoogle();
+  if (window.hzGoogle?.cloud) { window.location.assign('/web/start'); return; }
 
   const url = window.hzGoogle?.deploymentUrl;
   if (!url) throw new Error('ربط Google متاح من رابط نشر المشروع');
@@ -66,7 +68,7 @@ export async function connectGoogle(): Promise<GoogleAccount | undefined> {
 }
 
 export const googleRpc = <T>(operation: string, account: string, payload: unknown = null): Promise<T> =>
-  platform === 'Web'
+  platform === 'Web' && !window.hzGoogle?.cloud
     ? webRpc<T>(operation, account, payload)
     : nativeGoogleRpc(operation, account, payload) as Promise<T>;
 
@@ -141,7 +143,7 @@ export function uploadJournalPhoto(account: GoogleAccount, fileName: string, enc
 }
 
 export async function readJournalPhoto(account: GoogleAccount, id: string, signal: AbortSignal) {
-  if (platform !== 'Web') return nativeGoogleRpc('drive.photo.read', account.id, id, signal) as Promise<Blob>;
+  if (platform !== 'Web' || window.hzGoogle?.cloud) return nativeGoogleRpc('drive.photo.read', account.id, id, signal) as Promise<Blob>;
   const image = await googleRpc<{ mime: string; data: string }>('drive.photo.read', account.id, id);
   signal.throwIfAborted();
   return new Blob([decodeBase64(image.data)], { type: image.mime });
@@ -187,6 +189,7 @@ export async function collectPhotosSelection(account: GoogleAccount, session: Ph
 }
 
 export async function pdfRange(account: GoogleAccount, id: string, begin: number, end: number, signal?: AbortSignal) {
+  if (window.hzGoogle?.cloud) return nativeGoogleRpc('drive.range', account.id, { id, begin, end }, signal) as Promise<Uint8Array>;
   const width = 262144;
   const bytes = new Uint8Array(end - begin);
   for (let offset = begin; offset < end; offset += width) {

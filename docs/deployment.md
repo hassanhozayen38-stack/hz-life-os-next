@@ -24,6 +24,7 @@
 | `GOOGLE_CLIENT_ID` و`GOOGLE_CLIENT_SECRET` | بيانات عميل OAuth في المشروع نفسه. احفظ السر في Secret Manager |
 | `TICKET_ENCRYPTION_KEY` | مفتاح عشوائي 32 بايت بترميز base64، محفوظ في Secret Manager |
 | `ALLOWED_ORIGINS` | أصول التطبيق `hzlife://app,https://app.hzlife.invalid` |
+| `ALLOWED_GOOGLE_EMAILS` | عناوين حسابات Google التي يمكنها الدخول، مفصولة بفواصل |
 | `GOOGLE_PROJECT_NUMBER` و`GOOGLE_PICKER_KEY` | إعداد مشروع Drive Picker |
 | `UNSPLASH_ACCESS_KEY` | مفتاح Unsplash المقيد بخدمة الوسيط |
 

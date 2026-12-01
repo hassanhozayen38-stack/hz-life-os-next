@@ -21,7 +21,8 @@ const appNames = new Set(['home', 'tasks', 'calendar', 'para', 'habits', 'focus'
 protocol.registerSchemesAsPrivileged([{
   scheme: 'hzlife', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
 }]);
-app.setDesktopName(appId + '.desktop');
+if (process.platform === 'linux') app.setDesktopName(appId + '.desktop');
+if (process.platform === 'win32') app.setAppUserModelId(appId);
 
 function rootFor(scope) {
   if (typeof scope !== 'string' || scope.length > 254) throw new Error('معرّف مساحة غير صالح');
@@ -194,8 +195,9 @@ async function handle(operation, payload) {
         throw new Error('تعذر قراءة جلسة Google من مخزن النظام');
       }
     case 'google.session.set':
-      if (!safeStorage.isEncryptionAvailable() || safeStorage.getSelectedStorageBackend() === 'basic_text') {
-        throw new Error('فعّل KWallet أو خدمة الأسرار لحفظ جلسة Google على لينكس');
+      if (!safeStorage.isEncryptionAvailable() ||
+          (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')) {
+        throw new Error('تعذّر حفظ جلسة Google في مخزن الأسرار الآمن للنظام');
       }
       return atomicWrite(accountFile, safeStorage.encryptString(JSON.stringify(payload)));
     case 'browser.open': {

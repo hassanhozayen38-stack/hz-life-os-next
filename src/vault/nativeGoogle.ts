@@ -13,9 +13,10 @@ export const nativeGoogleConfigured = Boolean(broker);
 let access: { account: string; token: string; expires: number } | undefined;
 
 async function brokerRequest<T>(path: string, data: unknown): Promise<T> {
-  if (!broker || !broker.startsWith('https://')) throw new Error('خدمة تفويض Google غير مهيأة في هذا الإصدار');
-  const response = await fetch(broker + path, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+  const endpoint = window.hzGoogle?.cloud ? window.location.origin : broker;
+  if (!endpoint || !endpoint.startsWith('https://')) throw new Error('خدمة تفويض Google غير مهيأة في هذا الإصدار');
+  const response = await fetch(endpoint + path, {
+    method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
   });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'تعذر تفويض Google');
@@ -54,9 +55,14 @@ export async function connectNativeGoogle(): Promise<GoogleAccount | undefined> 
 
 async function tokenFor(account: string) {
   if (access?.account === account && access.expires > Date.now() + 90_000) return access.token;
-  const saved = await readSession();
-  if (!saved || saved.account.id !== account) throw new Error('تغيّر الحساب النشط. أعد فتح المساحة.');
-  const refreshed = await brokerRequest<{ accessToken: string; expiresIn: number }>('/oauth/refresh', { refreshToken: saved.refreshToken });
+  let refreshed: { accessToken: string; expiresIn: number };
+  if (window.hzGoogle?.cloud) {
+    refreshed = await brokerRequest('/web/access', { account });
+  } else {
+    const saved = await readSession();
+    if (!saved || saved.account.id !== account) throw new Error('تغيّر الحساب النشط. أعد فتح المساحة.');
+    refreshed = await brokerRequest('/oauth/refresh', { refreshToken: saved.refreshToken });
+  }
   access = { account, token: refreshed.accessToken, expires: Date.now() + refreshed.expiresIn * 1000 };
   return access.token;
 }
@@ -69,7 +75,7 @@ async function driveRequest(account: string, path: string, query?: Record<string
   headers.set('Authorization', 'Bearer ' + token);
   const response = await fetch(url, { ...options, headers });
   if (response.status === 412) throw new Error('تغيّر ملف Drive أثناء المزامنة. ستُعاد المحاولة.');
-  if (!response.ok) throw new Error('تعذر تنفيذ طلب Google (' + response.status + ')');
+  if (!response.ok) throw Object.assign(new Error('تعذر تنفيذ طلب Google (' + response.status + ')'), { status: response.status });
   return response;
 }
 
@@ -97,11 +103,21 @@ async function folder(account: string) {
   }, 'files');
   if (matches.length > 1) throw new Error('يوجد أكثر من مجلد HZ Life OS في Drive. يلزم تسوية المجلدات.');
   if (matches.length) return matches[0].id;
-  const response = await driveRequest(account, filePath, { fields: 'id' }, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: 'HZ Life OS', mimeType: folderMime, appProperties: { hzRole: folderRole } }),
-  });
-  return (await response.json()).id as string;
+  const generated = await driveRequest(account, filePath + '/generateIds', { count: '1', space: 'drive', type: 'files' });
+  const { ids: [candidate] } = await generated.json();
+  const { id } = await brokerRequest<{ id: string }>('/vault/folder', { candidate, accessToken: await tokenFor(account) });
+  try {
+    await driveRequest(account, filePath, { fields: 'id' }, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, name: 'HZ Life OS', mimeType: folderMime, appProperties: { hzRole: folderRole } }),
+    });
+  } catch (error) {
+    if ((error as Error & { status?: number }).status !== 409) throw error;
+    const response = await driveRequest(account, filePath + '/' + id, { fields: 'mimeType,trashed,appProperties' });
+    const metadata = await response.json();
+    if (metadata.trashed || metadata.mimeType !== folderMime || metadata.appProperties?.hzRole !== folderRole) throw error;
+  }
+  return id;
 }
 
 async function getFiles(account: string, root: string) {
@@ -205,9 +221,20 @@ export async function nativeGoogleRpc(operation: string, account: string, payloa
     }
     return { token: await tokenFor(account), size: Number(metadata.size) };
   }
+  if (operation === 'drive.range') {
+    const { id, begin, end } = payload as { id: string; begin: number; end: number };
+    if (!/^[A-Za-z0-9_-]{12,150}$/.test(id) || !Number.isSafeInteger(begin) || !Number.isSafeInteger(end) ||
+        begin < 0 || end <= begin || end - begin > 262144) throw new Error('نطاق PDF غير صالح');
+    const response = await driveRequest(account, filePath + '/' + id, { alt: 'media' }, {
+      headers: { Range: `bytes=${begin}-${end - 1}` }, cache: 'no-store', signal,
+    });
+    if (response.status !== 206) throw new Error('تعذر جلب نطاق PDF من Drive');
+    return new Uint8Array(await response.arrayBuffer());
+  }
   if (operation === 'drive.picker') {
-    const config = await brokerRequest<{ projectNumber: string; developerKey: string }>('/picker', {});
-    return { token: await tokenFor(account), ...config };
+    const token = await tokenFor(account);
+    const config = await brokerRequest<{ projectNumber: string; developerKey: string }>('/picker', { accessToken: token });
+    return { token, ...config };
   }
   if (operation === 'covers.search' || operation === 'covers.select') {
     return brokerRequest(operation === 'covers.search' ? '/covers/search' : '/covers/select', {
