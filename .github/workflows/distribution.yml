@@ -10,13 +10,14 @@ on:
 permissions:
   contents: read
 
+env:
+  VITE_GOOGLE_BROKER_URL: ${{ vars.VITE_GOOGLE_BROKER_URL || (github.repository == 'hassanhozayen38-stack/hz-life-os-next' && 'https://hz-life-os-992900006219.us-central1.run.app') || '' }}
+
 jobs:
   package:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.version.outputs.tag }}
-    env:
-      VITE_GOOGLE_BROKER_URL: ${{ vars.VITE_GOOGLE_BROKER_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,7 +62,6 @@ jobs:
           TAG: ${{ needs.package.outputs.tag }}
           REF_NAME: ${{ github.ref_name }}
           REF_TYPE: ${{ github.ref_type }}
-          BROKER_URL: ${{ vars.VITE_GOOGLE_BROKER_URL }}
         run: |
           set -euo pipefail
           if [[ "$REF_TYPE" == tag && "$REF_NAME" != "$TAG" ]]; then
@@ -71,7 +71,7 @@ jobs:
             exit 0
           fi
           flags=()
-          if [[ -z "$BROKER_URL" ]]; then
+          if [[ -z "$VITE_GOOGLE_BROKER_URL" ]]; then
             flags+=(--prerelease --notes 'Windows preview. Google sign-in requires a configured Cloud Run broker.')
           else
             flags+=(--generate-notes)
