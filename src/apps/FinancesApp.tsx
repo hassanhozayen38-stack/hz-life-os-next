@@ -33,6 +33,7 @@ import {
 import { bankRows, csvCell, type BankRow } from '../vault/csv';
 import { downloadText } from '../vault/download';
 import { FinanceSetup, type FinanceForm } from './FinanceSetup';
+import { ExpenseCategoryReport } from './ExpenseCategoryReport';
 import { useLifeOS } from '../store/LifeOSContext';
 import type { ExpensePriority, TransactionItem, TransactionType } from '../types/lifeos';
 import {
@@ -73,7 +74,7 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
   } = useLifeOS();
 
   const [tab, setTab] = useState<
-    'overview' | 'transactions' | 'priority-report' | 'categories' | 'budgets' | 'debts'
+    'overview' | 'transactions' | 'priority-report' | 'expense-report' | 'categories' | 'budgets' | 'debts'
   >('overview');
   const [txPriorityFilter, setTxPriorityFilter] = useState<'all' | ExpensePriority>('all');
   const [reportSelectedTier, setReportSelectedTier] = useState<'all' | ExpensePriority>('all');
@@ -241,6 +242,7 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
             ['overview', 'نظرة عامة والمحافظ'],
             ['transactions', 'المعاملات اليومية'],
             ['priority-report', 'تقرير الأولوية'],
+            ['expense-report', 'تقرير المصروفات'],
             ['categories', 'الأقسام والتصنيفات'],
             ['budgets', 'الميزانيات وأهداف الادخار'],
             ['debts', 'الديون والأقساط'],
@@ -248,6 +250,7 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
             <button
               key={id}
               type="button"
+              aria-pressed={tab === id}
               onClick={() => setTab(id)}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap ${
                 tab === id ? 'bg-sky-600 text-white' : 'text-slate-600 dark:text-slate-300'
@@ -266,22 +269,25 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
           <button className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs" onClick={() => setSetup({ type: 'goal' })}>إضافة هدف ادخار</button>
         </>}
         {!readOnly && tab === 'debts' && <button className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs" onClick={() => setSetup({ type: 'debt' })}>إضافة دين</button>}
-        {tab === 'priority-report' && <>
-          <select aria-label="فترة التقرير" className="rounded-lg border dark:border-slate-700 dark:bg-surface px-2 text-xs" value={period}
+        {(tab === 'priority-report' || tab === 'expense-report') && <>
+          <select aria-label="فترة التقرير" className="rounded-lg border dark:border-slate-700 dark:bg-surface px-2 py-2 text-xs" value={period}
             onChange={event => setPeriod(event.target.value as typeof period)}>
             <option value="month">شهري</option><option value="day">يومي</option><option value="all">كل الفترات</option>
           </select>
           {period !== 'all' && <input aria-label="تاريخ التقرير" className="rounded-lg border dark:border-slate-700 dark:bg-surface px-2 text-xs"
-            type={period === 'month' ? 'month' : 'date'} value={period === 'month' ? reportDate.slice(0,7) : reportDate}
-            onChange={event => setReportDate(period === 'month' ? event.target.value + '-01' : event.target.value)} />}
-          <button className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs" onClick={exportReport}>تصدير التقرير CSV</button>
+            type={period === 'month' ? 'month' : 'date'} value={period === 'month' ? reportDate.slice(0, 7) : reportDate}
+            onChange={event => {
+              const date = event.target.value;
+              if (date) setReportDate(period === 'month' ? date + '-01' : date);
+            }} />}
+          {tab === 'priority-report' && <button className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs" onClick={exportReport}>تصدير التقرير CSV</button>}
         </>}
       </div>
       {sharing && !readOnly && <FinanceShareDialog close={() => setSharing(false)} />}
       {setup && !readOnly && <FinanceSetup form={setup} close={() => setSetup(undefined)} />}
 
       {/* KPI Row (Strictly tabular figures & transfers separated) */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {tab !== 'expense-report' && <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface">
           <div className="text-xs text-slate-500">إجمالي المحافظ المدرجة</div>
           <div className="text-2xl font-bold font-mono-num mt-1">{formatCurrency(summary.totalBalance, hidden)}</div>
@@ -304,7 +310,9 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
             {formatCurrency(summary.totalTransfers, hidden)}
           </div>
         </div>
-      </section>
+      </section>}
+
+      {tab === 'expense-report' && <ExpenseCategoryReport transactions={reportRows} hidden={hidden} />}
 
       {tab === 'overview' && (
         <div className="space-y-6">
