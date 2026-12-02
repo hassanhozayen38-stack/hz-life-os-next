@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+version=$(node -p 'require("./package.json").version')
 app_id=io.github.hassanhozayen38_stack.HZLifeOS
 electron_runtime=${HZ_ELECTRON_RUNTIME:-"$PWD/build/electron/runtime"}
 stage=$(mktemp -d "$PWD/build/flatpak-stage.XXXXXX")
@@ -27,4 +28,4 @@ flatpak build-finish --command=hz-life-os --share=ipc --share=network --socket=w
   --talk-name=org.freedesktop.secrets --talk-name=org.kde.kwalletd6 "$stage"
 mkdir -p artifacts
 flatpak build-export --no-update-summary build/flatpak-repo "$stage"
-flatpak build-bundle build/flatpak-repo "artifacts/HZ-Life-OS-linux-x86_64.flatpak" "$app_id"
+flatpak build-bundle build/flatpak-repo "artifacts/HZ-Life-OS-linux-x86_64-$version.flatpak" "$app_id"

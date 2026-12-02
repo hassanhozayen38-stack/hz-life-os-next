@@ -161,14 +161,13 @@ public abstract class Widgets extends AppWidgetProvider {
         int hue = switch (key) { case "habits" -> 0xff10b981; case "relationships" -> 0xffec4899; case "calendar" -> 0xff6366f1; default -> 0xff38bdf8; };
         try { hue = Color.parseColor(item.optString("color")); } catch (IllegalArgumentException missing) {}
         row.setInt(R.id.widget_row_stripe, "setBackgroundColor", hue | 0xff000000);
-        int tint = light ? mix(0xfff8fafc, hue, 0.11f) : mix(0xff111827, hue, done ? 0.27f : 0.15f);
-        row.setInt(R.id.widget_row, "setBackgroundColor", tint);
+        row.setImageViewBitmap(R.id.widget_row_glass, WidgetGlass.card(done ? WidgetGlass.mix(hue, 0xff10b981, .18f) : hue, light, 170, 32, 12, true));
         row.setTextColor(R.id.widget_row_action, done ? (light ? 0xff167b48 : 0xff6ee7b7) : (light ? 0xff185d95 : 0xff93c5fd));
         row.setTextViewText(R.id.widget_row_label, item.optString("title"));
         row.setViewVisibility(R.id.widget_habit_check, key.equals("habits") ? View.VISIBLE : View.GONE);
         row.setViewVisibility(R.id.widget_row_action, key.equals("habits") ? View.GONE : View.VISIBLE);
         if (key.equals("habits")) {
-            row.setTextColor(R.id.widget_habit_open, light ? mix(hue, 0xff142317, .38f) : mix(hue, 0xffffffff, .40f));
+            row.setTextColor(R.id.widget_habit_open, light ? WidgetGlass.mix(hue, 0xff142317, .38f) : WidgetGlass.mix(hue, 0xffffffff, .40f));
             row.setDisplayedChild(R.id.widget_habit_check, done ? 1 : 0);
             row.setContentDescription(R.id.widget_habit_check, done ? "العادة مكتملة" : "إكمال العادة");
         }
@@ -188,19 +187,20 @@ public abstract class Widgets extends AppWidgetProvider {
         try { label = context.getPackageManager().getReceiverInfo(new ComponentName(context, getClass()), 0).loadLabel(context.getPackageManager()).toString(); }
         catch (Exception ignored) { label = "HZ Life OS"; }
         boolean light = light(context);
-        int accent = light ? 0xff0369a1 : 0xff7dd3fc;
+
         for (int id : ids) {
             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.hz_widget);
-            views.setInt(R.id.widget_root, "setBackgroundResource", light ? R.drawable.widget_light : R.drawable.widget_dark);
             int featureColor = 0xff38bdf8;
             try { featureColor = Color.parseColor(summary.optString("accent", "#38BDF8")); } catch (IllegalArgumentException ignored) {}
-            views.setImageViewBitmap(R.id.widget_theme, surface(featureColor, light));
+            int accent = light ? WidgetGlass.mix(featureColor, 0xff102644, .58f) : WidgetGlass.mix(featureColor, 0xffffffff, .50f);
             int symbol = context.getResources().getIdentifier("widget_" + key, "drawable", context.getPackageName());
             if (symbol != 0) views.setImageViewResource(R.id.widget_icon, symbol);
             try { views.setInt(R.id.widget_icon, "setColorFilter", Color.parseColor(summary.optString("accent", "#38BDF8"))); } catch (IllegalArgumentException ignored) {}
             Bundle size = manager.getAppWidgetOptions(id);
             int width = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
             int height = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT);
+            views.setImageViewBitmap(android.R.id.background, WidgetGlass.card(featureColor, light,
+                width > 0 ? width : 160, height > 0 ? height : 100, 20, false));
             boolean narrow = width > 0 && width < 105;
             boolean compact = height > 0 && height < 65;
             if (narrow || compact) {
@@ -221,7 +221,7 @@ public abstract class Widgets extends AppWidgetProvider {
 
             boolean collection = list(key) && items.length() > 0;
             views.setViewVisibility(R.id.widget_rows, collection ? View.VISIBLE : View.GONE);
-            boolean inlineCollection = collection && Build.VERSION.SDK_INT >= 31 && items.length() <= 40;
+            boolean inlineCollection = collection && Build.VERSION.SDK_INT >= 31 && items.length() <= 24;
             if (collection) {
                 if (inlineCollection) {
                     var builder = new RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(false).setViewTypeCount(1);
@@ -272,22 +272,6 @@ public abstract class Widgets extends AppWidgetProvider {
             manager.updateAppWidget(id, views);
             if (collection && !inlineCollection) manager.notifyAppWidgetViewDataChanged(id, R.id.widget_rows);
         }
-    }
-
-    private static int mix(int base, int accent, float amount) {
-        return Color.rgb(Math.round(Color.red(base) * (1 - amount) + Color.red(accent) * amount),
-            Math.round(Color.green(base) * (1 - amount) + Color.green(accent) * amount),
-            Math.round(Color.blue(base) * (1 - amount) + Color.blue(accent) * amount));
-    }
-
-    private static android.graphics.Bitmap surface(int accent, boolean light) {
-        var bitmap = android.graphics.Bitmap.createBitmap(110, 70, android.graphics.Bitmap.Config.ARGB_8888);
-        var canvas = new android.graphics.Canvas(bitmap);
-        var paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        int base = light ? 0xfff8fafc : 0xff101827;
-        paint.setShader(new android.graphics.LinearGradient(110, 0, 12, 70, mix(base, accent, light ? .13f : .24f), base, android.graphics.Shader.TileMode.CLAMP));
-        canvas.drawRoundRect(0, 0, 110, 70, 9, 9, paint);
-        return bitmap;
     }
 
     private static boolean focusPending(Context context) {

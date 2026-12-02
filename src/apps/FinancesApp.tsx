@@ -1,3 +1,4 @@
+import { FinanceShareDialog } from './FinanceShare';
 import type { TransferFee } from '../vault/financeRecords';
 import React, { useMemo, useState } from 'react';
 import {
@@ -8,6 +9,7 @@ import {
   EyeOff,
   FileSpreadsheet,
   FolderTree,
+  Link2,
   Pencil,
   PieChart,
   Plus,
@@ -49,7 +51,7 @@ interface PrefilledCategory {
   subCategory?: string;
 }
 
-export function FinancesApp() {
+export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
   const {
     wallets,
     toggleWalletInclude,
@@ -78,6 +80,7 @@ export function FinancesApp() {
   const [catGroupTab, setCatGroupTab] = useState<FinanceCategoryGroup>('expense');
   const [catSearch, setCatSearch] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [editing, setEditing] = useState<TransactionItem>();
   const [removing, setRemoving] = useState<TransactionItem>();
   const [prefilledCat, setPrefilledCat] = useState<PrefilledCategory | null>(null);
@@ -104,7 +107,7 @@ export function FinancesApp() {
     };
   }), [transactions]);
   const maximumCashflow = Math.max(1, ...cashflow.flatMap(month => [month.inc, month.exp]));
-  const transactionActions = (tx: TransactionItem) => <div className="flex items-center gap-1 shrink-0">
+  const transactionActions = (tx: TransactionItem) => readOnly ? null : <div className="flex items-center gap-1 shrink-0">
     <button type="button" className="p-2 rounded-lg hover:bg-raised" title="تعديل المعاملة" aria-label="تعديل المعاملة" onClick={() => setEditing(tx)}><Pencil className="size-4" /></button>
     <button type="button" className="p-2 rounded-lg text-rose-500 hover:bg-rose-500/10" title="نقل المعاملة إلى السلة" aria-label="نقل المعاملة إلى السلة" onClick={() => setRemoving(tx)}><Trash2 className="size-4" /></button>
   </div>;
@@ -205,16 +208,19 @@ export function FinancesApp() {
             <span>{hidden ? 'إظهار الأرقام' : 'إخفاء الأرقام'}</span>
           </button>
 
-          <button
+          {!readOnly && <button type="button" onClick={() => setSharing(true)} className="h-9 px-3 rounded-xl bg-surface border border-slate-500/25 text-xs font-semibold flex items-center gap-1.5">
+            <Link2 className="size-4 text-sky-500" /> رابط مشاهدة
+          </button>}
+          {!readOnly && <button
             type="button"
             onClick={() => setShowCsvModal(true)}
             className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-surface text-xs font-medium flex items-center gap-1.5"
           >
             <FileSpreadsheet className="w-4 h-4 text-teal-500" />
             <span>استيراد CSV</span>
-          </button>
+          </button>}
 
-          <button
+          {!readOnly && <button
             type="button"
             onClick={() => {
               setPrefilledCat(null);
@@ -224,7 +230,7 @@ export function FinancesApp() {
           >
             <Plus className="w-4 h-4" />
             <span>معاملة / تحويل جديد</span>
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -254,12 +260,12 @@ export function FinancesApp() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {tab === 'overview' && <button className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs" onClick={() => setSetup({ type: 'wallet' })}>إضافة محفظة</button>}
-        {tab === 'budgets' && <>
+        {!readOnly && tab === 'overview' && <button className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs" onClick={() => setSetup({ type: 'wallet' })}>إضافة محفظة</button>}
+        {!readOnly && tab === 'budgets' && <>
           <button className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs" onClick={() => setSetup({ type: 'budget' })}>إضافة ميزانية</button>
           <button className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs" onClick={() => setSetup({ type: 'goal' })}>إضافة هدف ادخار</button>
         </>}
-        {tab === 'debts' && <button className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs" onClick={() => setSetup({ type: 'debt' })}>إضافة دين</button>}
+        {!readOnly && tab === 'debts' && <button className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs" onClick={() => setSetup({ type: 'debt' })}>إضافة دين</button>}
         {tab === 'priority-report' && <>
           <select aria-label="فترة التقرير" className="rounded-lg border dark:border-slate-700 dark:bg-surface px-2 text-xs" value={period}
             onChange={event => setPeriod(event.target.value as typeof period)}>
@@ -271,7 +277,8 @@ export function FinancesApp() {
           <button className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs" onClick={exportReport}>تصدير التقرير CSV</button>
         </>}
       </div>
-      {setup && <FinanceSetup form={setup} close={() => setSetup(undefined)} />}
+      {sharing && !readOnly && <FinanceShareDialog close={() => setSharing(false)} />}
+      {setup && !readOnly && <FinanceSetup form={setup} close={() => setSetup(undefined)} />}
 
       {/* KPI Row (Strictly tabular figures & transfers separated) */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -387,6 +394,7 @@ export function FinancesApp() {
                       <input
                         type="checkbox"
                         checked={w.includeInTotal}
+                        disabled={readOnly}
                         onChange={() => toggleWalletInclude(w.id)}
                         className="accent-white"
                       />
@@ -396,7 +404,7 @@ export function FinancesApp() {
                   <div>
                     <div className="flex items-center justify-between gap-2 text-sm font-semibold">
                       <span className="min-w-0 wrap-anywhere">{w.name}</span>
-                      <button type="button" aria-label={`تعديل محفظة ${w.name}`} onClick={() => setSetup({ type: 'wallet', editing: w })} className="rounded-md bg-black/20 px-2 py-1 text-xs font-medium hover:bg-black/35">تعديل</button>
+                      {!readOnly && <button type="button" aria-label={`تعديل محفظة ${w.name}`} onClick={() => setSetup({ type: 'wallet', editing: w })} className="rounded-md bg-black/20 px-2 py-1 text-xs font-medium hover:bg-black/35">تعديل</button>}
                     </div>
                     <div className="mt-1 text-[11px] text-white/85">{walletKinds[w.kind]}{walletInstitution(w.kind, w.institutionId) ? ' · ' + walletInstitution(w.kind, w.institutionId)?.name : ''}</div>
                     <div className="text-xl font-bold font-mono-num mt-0.5">
@@ -534,9 +542,7 @@ export function FinancesApp() {
                 );
               })}
             </div>
-            <span className="text-xs text-slate-500">
-              يمكنك تغيير أولوية أي مصروف فورًا بالضغط على الإيموجي بجانبه
-            </span>
+            {!readOnly && <span className="text-xs text-slate-500">يمكنك تغيير أولوية المصروف بالضغط على الإيموجي بجانبه</span>}
           </div>
 
           {groupedByDay.length === 0 ? (
@@ -599,7 +605,7 @@ export function FinancesApp() {
                         </div>
 
                         <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                          {resolvedPriority && (
+                          {!readOnly && resolvedPriority && (
                             <div
                               className="flex items-center gap-1 p-1 rounded-xl bg-muted dark:bg-inset border border-slate-200/70 dark:border-slate-800"
                               role="group"
@@ -832,7 +838,7 @@ export function FinancesApp() {
                     </div>
 
                     <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                      <div className="flex items-center gap-1 p-1 rounded-xl bg-muted dark:bg-inset border border-slate-200/70 dark:border-slate-800">
+                      {!readOnly && <div className="flex items-center gap-1 p-1 rounded-xl bg-muted dark:bg-inset border border-slate-200/70 dark:border-slate-800">
                         {EXPENSE_PRIORITY_LIST.map((m) => {
                           const isSel = resolvedPriority === m.id;
                           return (
@@ -852,7 +858,7 @@ export function FinancesApp() {
                             </button>
                           );
                         })}
-                      </div>
+                      </div>}
                       <span className="text-sm font-bold font-mono-num text-rose-500 min-w-[78px] text-left">
                         {formatCurrency(tx.amount, hidden)}
                       </span>
@@ -929,6 +935,7 @@ export function FinancesApp() {
                     <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-2 hover:bg-subtle dark:hover:bg-raised transition-colors">
                       <button
                         type="button"
+                        disabled={readOnly}
                         onClick={() => openModalWithCategory(parent.group, parent.name)}
                         className="flex items-center gap-3 min-w-0 flex-1 text-right"
                       >
@@ -953,7 +960,7 @@ export function FinancesApp() {
                       </button>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        {showDefaultPriority && (
+                        {!readOnly && showDefaultPriority && (
                           <div
                             className="hidden sm:flex items-center gap-0.5 p-0.5 rounded-lg bg-muted dark:bg-inset border border-slate-200/70 dark:border-slate-800"
                             role="group"
@@ -977,13 +984,13 @@ export function FinancesApp() {
                             ))}
                           </div>
                         )}
-                        <button
+                        {!readOnly && <button
                           type="button"
                           onClick={() => openModalWithCategory(parent.group, parent.name)}
                           className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline px-1.5 py-1"
                         >
                           {parent.children?.length ? 'رئيسي مباشر +' : 'تسجيل +'}
-                        </button>
+                        </button>}
                       </div>
                     </div>
 
@@ -1003,7 +1010,8 @@ export function FinancesApp() {
                             >
                               <button
                                 type="button"
-                                onClick={() => openModalWithCategory(parent.group, parent.name, sub.name)}
+                                disabled={readOnly}
+                        onClick={() => openModalWithCategory(parent.group, parent.name, sub.name)}
                                 className="flex items-center gap-3 min-w-0 flex-1 text-right"
                               >
                                 <FinanceCategoryBadge
@@ -1024,7 +1032,7 @@ export function FinancesApp() {
                               </button>
 
                               <div className="flex items-center gap-2 shrink-0">
-                                {showDefaultPriority && (
+                                {!readOnly && showDefaultPriority && (
                                   <div
                                     className="hidden sm:flex items-center gap-0.5 p-0.5 rounded-lg bg-surface dark:bg-inset border border-slate-200/70 dark:border-slate-800"
                                     role="group"
@@ -1048,13 +1056,13 @@ export function FinancesApp() {
                                     ))}
                                   </div>
                                 )}
-                                <button
+                                {!readOnly && <button
                                   type="button"
                                   onClick={() => openModalWithCategory(parent.group, parent.name, sub.name)}
                                   className="text-[11px] text-slate-500 hover:text-sky-500 px-1.5 py-1"
                                 >
                                   فرعي +
-                                </button>
+                                </button>}
                               </div>
                             </div>
                           );
@@ -1083,7 +1091,7 @@ export function FinancesApp() {
                   <div className="flex items-center justify-between text-xs gap-2">
                     <span className="font-semibold flex items-center gap-2">
                       <FinanceCategoryBadge {...vis} size="xs" />
-                      <span>{b.category}<button type="button" onClick={() => setSetup({ type: 'budget', editing: b })} className="mr-2 text-xs text-sky-500">تعديل</button></span>
+                      <span>{b.category}{!readOnly && <button type="button" onClick={() => setSetup({ type: 'budget', editing: b })} className="mr-2 text-xs text-sky-500">تعديل</button>}</span>
                       <ExpensePriorityEmoji priority={defPrio} size="xs" />
                     </span>
                     <span className="font-mono-num text-slate-500">
@@ -1108,7 +1116,7 @@ export function FinancesApp() {
               return (
                 <div key={g.id} className="p-3.5 rounded-xl bg-subtle space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold">{g.title}<button type="button" onClick={() => setSetup({ type: 'goal', editing: g })} className="mr-2 text-xs text-sky-500">تعديل</button></span>
+                    <span className="font-bold">{g.title}{!readOnly && <button type="button" onClick={() => setSetup({ type: 'goal', editing: g })} className="mr-2 text-xs text-sky-500">تعديل</button>}</span>
                     <span className="font-mono-num text-sky-500 font-bold">{pct}%</span>
                   </div>
                   <div className="h-2 rounded-full bg-strong overflow-hidden">
@@ -1156,21 +1164,21 @@ export function FinancesApp() {
                 </div>
                 <div>
                   <h3 className="text-base font-bold">{d.person}</h3>
-                  <p className="text-xs text-slate-500">{d.title}<button className="mr-2 text-xs text-sky-500" type="button" onClick={() => setSetup({ type: 'debt', editing: d })}>تعديل</button></p>
+                  <p className="text-xs text-slate-500">{d.title}{!readOnly && <button className="mr-2 text-xs text-sky-500" type="button" onClick={() => setSetup({ type: 'debt', editing: d })}>تعديل</button>}</p>
                 </div>
                 <div className="h-2 rounded-full bg-muted dark:bg-strong overflow-hidden">
                   <div className="h-full bg-sky-500 rounded-full" style={{ width: `${pct}%` }} />
                 </div>
                 <div className="flex items-center justify-between text-xs font-mono-num">
                   <span>المتبقي: {formatCurrency(remaining, hidden)}</span>
-                  <button
+                  {!readOnly && <button
                     type="button"
                     disabled={remaining <= 0}
                     onClick={() => payDebtInstallment(d.id)}
                     className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white font-semibold"
                   >
                     تسجيل دفعة ({formatCurrency(d.installmentAmount ?? 500, hidden)})
-                  </button>
+                  </button>}
                 </div>
               </div>
             );
@@ -1179,7 +1187,7 @@ export function FinancesApp() {
       )}
 
       {/* Add Income / Expense / Wallet Transfer Modal with Hierarchical Category Picker + Auto Priority */}
-      {(showAddModal || editing) && (
+      {!readOnly && (showAddModal || editing) && (
         <AddTransactionModal
           existing={editing}
           linkedFee={editing && transactions.find(row => row.linkedTransferId === editing.id)}
@@ -1194,7 +1202,7 @@ export function FinancesApp() {
         />
       )}
 
-      {removing && <div className="fixed inset-0 z-50 bg-slate-950/60 grid place-items-center p-4">
+      {!readOnly && removing && <div className="fixed inset-0 z-50 bg-slate-950/60 grid place-items-center p-4">
         <div role="alertdialog" aria-label="نقل المعاملة إلى السلة" className="max-w-md w-full rounded-2xl bg-surface p-5 space-y-4">
           <h2 className="font-bold">نقل المعاملة إلى السلة</h2>
           <p className="text-sm text-slate-500">هيتحدّث رصيد المحفظة، وتقدر تستعيد المعاملة من السلة.</p>
@@ -1206,7 +1214,7 @@ export function FinancesApp() {
       </div>}
 
       {/* CSV Bank Statement Import Preview Modal */}
-      {showCsvModal && (
+      {!readOnly && showCsvModal && (
         <CsvImportModal
           wallets={wallets}
           importKeys={new Set(transactions.flatMap(tx => tx.importKey ? [tx.importKey] : []))}

@@ -54,7 +54,7 @@ export type FinanceWidgetData = ReturnType<typeof financeWidgetData>;
 export function financeWidgetData(wallets: WalletItem[], overrides: Record<string, ExpensePriority> = {}) {
   const categories = FINANCE_CATEGORIES.flatMap(parent => [parent, ...(parent.children ?? [])].map(category => ({
     id: category.id, name: parent.name, subCategory: category === parent ? undefined : category.name,
-    group: parent.group, icon: nativeFinanceIcon(category.iconName), color: category.bgFrom,
+    group: parent.group, icon: nativeFinanceIcon(category.iconName), color: category.bgFrom, colorTo: category.bgTo,
     priority: getDefaultExpensePriority(parent.name, category === parent ? undefined : category.name, overrides),
   })));
   const totals = new Map<string, number>();

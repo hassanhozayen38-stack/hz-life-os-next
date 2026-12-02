@@ -1,7 +1,6 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@drawable/widget_dark">
-    <ImageView android:id="@+id/widget_theme" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:contentDescription="@null" />
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:contentDescription="@null" />
     <LinearLayout android:id="@+id/widget_content" android:layout_width="match_parent" android:layout_height="match_parent"
         android:layoutDirection="rtl" android:orientation="vertical" android:paddingHorizontal="10dp" android:paddingVertical="7dp"
         android:gravity="center_vertical">
@@ -16,16 +15,16 @@
         <TextView android:id="@+id/widget_detail" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:textColor="#CBD5E1" android:textSize="11sp" android:maxLines="2" android:ellipsize="end"/>
         <ListView android:id="@+id/widget_rows" android:layout_width="match_parent" android:layout_height="0dp"
-            android:layout_weight="1" android:dividerHeight="2dp" android:divider="@android:color/transparent"
+            android:layout_weight="1" android:dividerHeight="5dp" android:divider="@android:color/transparent"
             android:clipToPadding="false" android:visibility="gone"/>
         <Chronometer android:id="@+id/widget_clock" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:gravity="center" android:textColor="#CBD5E1" android:textSize="16sp" android:countDown="true" android:visibility="gone" />
         <LinearLayout android:id="@+id/widget_actions" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:visibility="gone">
             <TextView android:id="@+id/widget_action" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:minHeight="22dp" android:fontFamily="sans-serif-medium" android:gravity="center" android:textSize="11sp" />
+                android:minHeight="28dp" android:fontFamily="sans-serif-medium" android:gravity="center" android:textSize="11sp" android:layout_marginHorizontal="2dp" android:background="@drawable/widget_action_pill" />
             <TextView android:id="@+id/widget_second_action" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:minHeight="22dp" android:fontFamily="sans-serif-medium" android:gravity="center" android:textSize="11sp" android:visibility="gone" />
+                android:minHeight="28dp" android:fontFamily="sans-serif-medium" android:gravity="center" android:textSize="11sp" android:layout_marginHorizontal="2dp" android:background="@drawable/widget_action_pill" android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

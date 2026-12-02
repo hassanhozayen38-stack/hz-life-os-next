@@ -4,6 +4,7 @@ import { appsScriptWorkspaceUrl, connectGoogle, googleConfigured, googleWorkspac
 import { nativeRequest, platform } from './vault/platform';
 import { MarkdownVault } from './vault/vault';
 import { CalendarApp } from './apps/CalendarApp';
+import { FinanceShareViewer } from './apps/FinanceShareViewer';
 import { FinancesApp } from './apps/FinancesApp';
 import { FocusApp } from './apps/FocusApp';
 import { HabitsApp } from './apps/HabitsApp';
@@ -104,6 +105,10 @@ function welcomeAppearance() {
 }
 
 export default function App() {
+  return /^\/share\/[A-Za-z0-9_-]{43}$/.test(location.pathname) ? <FinanceShareViewer /> : <OwnerApp />;
+}
+
+function OwnerApp() {
   const [account, setAccount] = useState<GoogleAccount | undefined>(webAccount);
   const [ready, setReady] = useState(platform === 'Web');
   const [workspace, setWorkspace] = useState<{ scope: string; vault: MarkdownVault }>();

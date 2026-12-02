@@ -45,6 +45,7 @@ public final class WidgetPanel extends Activity {
     private boolean requestingBiometric;
     private boolean financeVisible;
     private boolean light;
+    private int panelTint;
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -54,6 +55,14 @@ public final class WidgetPanel extends Activity {
         finance = "finances".equals(app);
         addFirst = "add".equals(getIntent().getStringExtra("item"));
         light = Widgets.light(this);
+        panelTint = finance ? 0xff14b8a6 : 0xffa855f7;
+        if (Build.VERSION.SDK_INT >= 31 && getSystemService(WindowManager.class).isCrossWindowBlurEnabled()) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
+            var attributes = getWindow().getAttributes();
+            attributes.setBlurBehindRadius(dp(22));
+            attributes.dimAmount = .23f;
+            getWindow().setAttributes(attributes);
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
 
         var root = new FrameLayout(this);
@@ -61,7 +70,8 @@ public final class WidgetPanel extends Activity {
         var panel = new ScrollView(this);
         panel.setOnClickListener(view -> {});
         panel.setFillViewport(true);
-        panel.setBackground(shape(light ? 0xfff8fafc : 0xff111b30, 24));
+        panel.setBackground(WidgetGlass.panel(panelTint, light, dp(26), dp(1)));
+        panel.setClipToOutline(true);
         var size = new FrameLayout.LayoutParams(Math.min(dp(410), getResources().getDisplayMetrics().widthPixels - dp(28)), -2, Gravity.CENTER);
         size.height = Math.min(dp(finance ? 490 : 390), getResources().getDisplayMetrics().heightPixels * 2 / 3);
         root.addView(panel, size);
@@ -138,7 +148,9 @@ public final class WidgetPanel extends Activity {
         button.setText(value);
         button.setAllCaps(false);
         button.setTextColor(primary ? Color.WHITE : ink());
-        button.setBackground(shape(primary ? 0xff0369a1 : light ? 0xffe4eaf3 : 0xff233250, 12));
+        button.setBackground(primary
+            ? WidgetGlass.rounded(new int[]{WidgetGlass.mix(0xff036275, panelTint, .35f), 0xff075381}, dp(13), dp(1), 0x5586f2fa)
+            : inputSurface(false));
         var params = new LinearLayout.LayoutParams(-1, dp(42));
         params.topMargin = dp(6);
         body.addView(button, params);
@@ -153,8 +165,31 @@ public final class WidgetPanel extends Activity {
         field.setInputType(type);
         field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});
         field.setHint(hint);
-        body.addView(field, new LinearLayout.LayoutParams(-1, -2));
+        field.setContentDescription(hint);
+        field.setBackground(inputSurface(false));
+        field.setPaddingRelative(dp(13), dp(10), dp(13), dp(10));
+        field.setMinHeight(dp(47));
+        var params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(7);
+        body.addView(field, params);
         return field;
+    }
+
+    private GradientDrawable inputSurface(boolean child) {
+        int base = light ? (child ? 0xffdde5f1 : 0xfff3f7ff) : (child ? 0xff0b1526 : 0xff162339);
+        return WidgetGlass.rounded(new int[]{WidgetGlass.alpha(WidgetGlass.mix(base, panelTint, child ? .06f : .10f), 235),
+            WidgetGlass.alpha(base, 223)}, dp(13), dp(1), light ? 0x4999aacc : 0x53677c9f);
+    }
+
+    private Spinner menu() {
+        var spinner = new Spinner(this, Spinner.MODE_DROPDOWN);
+        spinner.setBackground(inputSurface(false));
+        spinner.setPopupBackgroundDrawable(WidgetGlass.panel(panelTint, light, dp(16), dp(1)));
+        spinner.setPaddingRelative(dp(5), 0, dp(5), 0);
+        var params = new LinearLayout.LayoutParams(-1, dp(46));
+        params.topMargin = dp(7);
+        body.addView(spinner, params);
+        return spinner;
     }
 
     private JSONObject financeData() throws Exception {
@@ -303,16 +338,15 @@ public final class WidgetPanel extends Activity {
     }
 
     private Spinner select(String[] options) {
-        var field = new Spinner(this);
+        var field = menu();
         var adapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, options) {
             @Override public View getView(int position, View view, android.view.ViewGroup parent) {
                 View item = super.getView(position, view, parent);
-                if (item instanceof TextView label) label.setTextColor(ink());
+                if (item instanceof TextView label) { label.setTextColor(ink()); label.setText(label.getText() + "  ▾"); }
                 return item;
             }
         };
         field.setAdapter(adapter);
-        body.addView(field, new LinearLayout.LayoutParams(-1, dp(40)));
         return field;
     }
 
@@ -323,27 +357,40 @@ public final class WidgetPanel extends Activity {
         };
     }
 
-    private View categoryRow(JSONObject node) {
+    private View categoryRow(JSONObject node, boolean dropdown) {
         var row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         row.setPadding(dp(7), dp(5), dp(7), dp(5));
-        row.setBackgroundColor(light ? 0xfff8fafc : 0xff111b30);
+        String sub = node.optString("subCategory");
+        boolean child = !sub.isBlank();
+        var wrapper = new FrameLayout(this);
+        var params = new FrameLayout.LayoutParams(-1, -2);
+        params.setMarginStart(dp(dropdown && child ? 23 : 4));
+        params.setMarginEnd(dp(4));
+        params.topMargin = dp(dropdown && !child ? 5 : 2);
+        params.bottomMargin = dp(2);
+        wrapper.addView(row, params);
+        if (dropdown) row.setBackground(inputSurface(child));
         var icon = new android.widget.ImageView(this);
         int drawable = getResources().getIdentifier(node.optString("icon"), "drawable", getPackageName());
         if (drawable != 0) icon.setImageResource(drawable);
         int color;
         try { color = Color.parseColor(node.optString("color")); } catch (IllegalArgumentException invalid) { color = 0xff0369a1; }
-        icon.setBackground(shape(color, 20));
+        int end = WidgetGlass.mix(color, 0xff08172a, .40f);
+        try { end = Color.parseColor(node.optString("colorTo")); } catch (IllegalArgumentException invalid) { }
+        icon.setBackground(WidgetGlass.rounded(new int[]{color, end}, dp(15), dp(1), 0x4affffff));
         icon.setPadding(dp(6), dp(6), dp(6), dp(6));
         row.addView(icon, new LinearLayout.LayoutParams(dp(30), dp(30)));
         var name = new TextView(this);
         name.setTextColor(ink());
-        String sub = node.optString("subCategory");
-        name.setText(node.optString("name") + (sub.isBlank() ? "" : " · " + sub));
+        name.setText(dropdown ? child ? sub : node.optString("name")
+            : node.optString("name") + (child ? " · " + sub : "") + "  ▾");
+        name.setTextSize(child ? 13 : 14);
+        if (!child) name.setTypeface(null, Typeface.BOLD);
         name.setPadding(dp(8), 0, dp(8), 0);
         row.addView(name);
-        return row;
+        return wrapper;
     }
 
     private void transaction(String error) {
@@ -371,8 +418,8 @@ public final class WidgetPanel extends Activity {
         var feeKind = select(new String[]{"رسوم تحويل · اختياري", "رسوم سحب · اختياري"});
         var fee = field("المصاريف (اختياري)", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 16);
         var amount = field("المبلغ، مثال ١٢٫٥٠", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 16);
-        var category = new Spinner(this);
-        body.addView(category, new LinearLayout.LayoutParams(-1, dp(46)));
+        var category = menu();
+        category.setContentDescription("القسم الرئيسي أو الفرعي");
         var priorities = new LinearLayout(this);
         priorities.setOrientation(LinearLayout.HORIZONTAL);
         body.addView(priorities, new LinearLayout.LayoutParams(-1, -2));
@@ -418,8 +465,8 @@ public final class WidgetPanel extends Activity {
                 if (spending ? !group.equals("income") : group.equals("income")) options.add(node);
             }
             category.setAdapter(new ArrayAdapter<JSONObject>(this, android.R.layout.simple_spinner_dropdown_item, options) {
-                @Override public View getView(int position, View view, android.view.ViewGroup parent) { return categoryRow(getItem(position)); }
-                @Override public View getDropDownView(int position, View view, android.view.ViewGroup parent) { return categoryRow(getItem(position)); }
+                @Override public View getView(int position, View view, android.view.ViewGroup parent) { return categoryRow(getItem(position), false); }
+                @Override public View getDropDownView(int position, View view, android.view.ViewGroup parent) { return categoryRow(getItem(position), true); }
             });
             priorities.setVisibility(spending ? View.VISIBLE : View.GONE);
         }));

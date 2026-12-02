@@ -255,12 +255,13 @@ export const DEMO_DATA = {
 const DEVICE_SETTINGS = { ...INITIAL_SETTINGS, androidNotificationsGranted: false };
 const emptyOverrides: Record<string, ExpensePriority> = {};
 
-export function LifeOSProvider({ children, account, connectAccount, vault, demo = false }: {
+export function LifeOSProvider({ children, account, connectAccount, vault, demo = false, viewing = false }: {
   children: React.ReactNode;
   account?: GoogleAccount;
   connectAccount: () => Promise<void>;
   vault: MarkdownVault;
   demo?: boolean;
+  viewing?: boolean;
 }) {
   const scope = googleWorkspaceScope(account);
   const vaultState = React.useSyncExternalStore(vault.subscribe, vault.getSnapshot);
@@ -515,11 +516,11 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     html.style.setProperty('--hz-accent-tint', ACCENTS[accent].swatch);
     html.dataset.accent = accent;
     const appearance = settings.theme + '.' + accent;
-    localStorage.setItem('hz-welcome-appearance', appearance);
-    if (window.hzGoogle?.cloud) document.cookie = '__Host-hz-appearance=' + appearance + '; Path=/; Secure; SameSite=Lax; Max-Age=31536000';
+    if (!viewing) localStorage.setItem('hz-welcome-appearance', appearance);
+    if (!viewing && window.hzGoogle?.cloud) document.cookie = '__Host-hz-appearance=' + appearance + '; Path=/; Secure; SameSite=Lax; Max-Age=31536000';
     html.setAttribute('data-reduced-motion', String(settings.reducedMotion));
     html.setAttribute('data-font-scale', settings.fontScale);
-  }, [settings.theme, settings.reducedMotion, settings.fontScale, settings.accent]);
+  }, [settings.theme, settings.reducedMotion, settings.fontScale, settings.accent, viewing]);
 
   // Keep URL query params cleanly synced so user has direct links for every variant
   useEffect(() => {

@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
+import { createFinanceSharing, financePath, shareableFinanceFile } from './finance-share.mjs';
 import { Firestore } from '@google-cloud/firestore';
 
 const {
@@ -77,13 +78,92 @@ const cookieValue = (request, name) => (request.headers.cookie ?? '').split(';')
   .map(part => part.trim()).find(part => part.startsWith('__Host-' + name + '='))?.split('=')[1];
 const redirect = (response, location) => response.writeHead(303, { Location: location }).end();
 
+async function storedWebSession(key) {
+  const doc = await sessions.doc(key).get();
+  const session = doc.data();
+  if (!session || session.expiresAt.toMillis() <= Date.now()) return;
+  const result = unseal(session.value);
+  return allowedEmails.has(result.account.id) ? { ...result, session: key, expires: session.expiresAt.toMillis() } : undefined;
+}
+
 async function webSession(request) {
   const id = cookieValue(request, 'hz-session');
   if (!validTicket(id)) return;
-  const session = (await sessions.doc(sign(id)).get()).data();
-  if (!session || session.expiresAt.toMillis() <= Date.now()) return;
-  const result = unseal(session.value);
-  return allowedEmails.has(result.account.id) ? result : undefined;
+  return storedWebSession(sign(id));
+}
+
+async function currentWebToken(session) {
+  if (session.until > Date.now() + 90_000) return session;
+  const data = await tokenRequest({ grant_type: 'refresh_token', refresh_token: session.refreshToken });
+  const account = await googleIdentity(data.access_token);
+  if (account.id !== session.account.id) throw Object.assign(new Error('الحساب مختلف'), { statusCode: 403 });
+  const current = { account: session.account, refreshToken: session.refreshToken, accessToken: data.access_token, until: Date.now() + data.expires_in * 1000 };
+  await sessions.doc(session.session).update({ value: seal(current) });
+  return current;
+}
+
+const financeCache = new Map();
+async function financeFiles(account, sessionKey) {
+  const session = await storedWebSession(sessionKey);
+  if (!session || session.account.id !== account) throw Object.assign(new Error('انتهت صلاحية مشاركة الماليات.'), { statusCode: 410 });
+  const key = sign(account);
+  const existing = financeCache.get(key);
+  if (existing && existing.freshUntil > Date.now()) return existing.files;
+  const files = fetchFinanceRecords(account, session, existing?.media).catch(error => {
+    if (financeCache.get(key)?.files === files) financeCache.delete(key);
+    throw error;
+  });
+  const media = existing?.media ?? new Map();
+  if (financeCache.size >= 16 && !financeCache.has(key)) financeCache.delete(financeCache.keys().next().value);
+  financeCache.set(key, { files, media, freshUntil: Date.now() + 35_000 });
+  return files;
+}
+
+async function fetchFinanceRecords(account, session, cached) {
+  const media = cached ?? new Map();
+  const state = financeCache.get(sign(account));
+  if (state && !cached) state.media = media;
+  const { folderId } = (await workspaces.doc(sign(account)).get()).data() ?? {};
+  if (!/^[A-Za-z0-9_-]{12,150}$/.test(folderId ?? '')) return [];
+  const { accessToken } = await currentWebToken(session);
+  const get = async (suffix, parameters) => {
+    const response = await fetch('https://www.googleapis.com/drive/v3/files' + suffix + '?' + new URLSearchParams(parameters), {
+      headers: { Authorization: 'Bearer ' + accessToken }, signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw Object.assign(new Error('تعذر قراءة الماليات المتزامنة من Google Drive.'), { statusCode: 502 });
+    return response;
+  };
+  const records = [];
+  let pageToken;
+  const directories = ['Wallets', 'Transactions', 'Budgets', 'Savings', 'Debts', 'Settings'];
+  do {
+    const response = await get('', {
+      q: `'${folderId}' in parents and trashed = false and (${directories.map(name => `appProperties has { key='hzDirectory' and value='${name}' }`).join(' or ')})`,
+      fields: 'files(id,name,size,version,appProperties),nextPageToken', pageSize: '1000', ...(pageToken ? { pageToken } : {}),
+    });
+    const page = await response.json();
+    for (const item of page.files ?? []) {
+      const path = item.appProperties?.hzDirectory + '/' + item.name;
+      if (financePath(path) && Number(item.size) <= 131072) records.push({ ...item, path });
+    }
+    pageToken = page.nextPageToken;
+  } while (pageToken);
+
+  const stillPresent = new Set(records.map(item => item.id));
+  for (const id of media.keys()) if (!stillPresent.has(id)) media.delete(id);
+  const result = [];
+  for (let start = 0; start < records.length; start += 12) {
+    const batch = await Promise.all(records.slice(start, start + 12).map(async item => {
+      const existing = media.get(item.id);
+      if (existing?.version === item.version && existing?.path === item.path) return existing.file;
+      const data = await get('/' + encodeURIComponent(item.id), { alt: 'media' });
+      const file = shareableFinanceFile(item.path, await data.text());
+      media.set(item.id, { version: item.version, path: item.path, file });
+      return file;
+    }));
+    result.push(...batch.filter(Boolean));
+  }
+  return result;
 }
 
 async function startLogin(mode) {
@@ -132,7 +212,7 @@ async function serveWeb(request, response, url) {
   }
   const path = resolve(root, '.' + decodeURIComponent(url.pathname));
   const type = staticTypes[extname(path)];
-  if (!session || !path.startsWith(root + sep) || !/^\/(assets|licenses)\//.test(url.pathname) || !type) return send(response, 404, { error: 'المسار غير متاح' });
+  if (!path.startsWith(root + sep) || !/^\/(assets|licenses)\//.test(url.pathname) || !type) return send(response, 404, { error: 'المسار غير متاح' });
   const data = await readFile(path).catch(error => { if (error.code !== 'ENOENT') throw error; });
   if (!data) return send(response, 404, { error: 'الملف غير موجود' });
   response.writeHead(200, { 'Content-Type': type });
@@ -159,6 +239,14 @@ const page = (response, message) => {
   response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'" });
   response.end('<!doctype html><html lang="ar" dir="rtl"><title>HZ Life OS</title><p>' + message + '</p></html>');
 };
+
+const financeRoute = root && createFinanceSharing({
+  db, origin: PUBLIC_ORIGIN, root, sign, seal, unseal, readFile, readFiles: financeFiles, send,
+  owner: async request => {
+    const session = await webSession(request);
+    return session && { id: session.account.id, session: session.session, expires: session.expires };
+  },
+});
 
 createServer(async (request, response) => {
   response.setHeader('Cache-Control', 'no-store');
@@ -208,6 +296,10 @@ createServer(async (request, response) => {
       return page(response, 'تم تفويض حساب Google. يمكنك العودة إلى HZ Life OS.');
     }
 
+    if (financeRoute && (url.pathname.startsWith('/share/') || url.pathname === '/web/finance-share')) {
+      if (await financeRoute(request, response, url, jsonBody) === false) return send(response, 404, { error: 'الرابط غير متاح' });
+      return;
+    }
     if (root && request.method === 'GET') return await serveWeb(request, response, url);
     if (request.method !== 'POST' || (origin && origin !== PUBLIC_ORIGIN && !origins.has(origin))) return send(response, 404, { error: 'المسار غير متاح' });
     const body = await jsonBody(request);
@@ -215,13 +307,8 @@ createServer(async (request, response) => {
       if (origin !== PUBLIC_ORIGIN) return send(response, 403, { error: 'المصدر غير مسموح' });
       const session = await webSession(request);
       if (!session || session.account.id !== body.account) return send(response, 401, { error: 'سجّل الدخول مجددًا' });
-      if (session.until > Date.now() + 90_000) return send(response, 200, { accessToken: session.accessToken, expiresIn: Math.floor((session.until - Date.now()) / 1000) });
-      const data = await tokenRequest({ grant_type: 'refresh_token', refresh_token: session.refreshToken });
-      const account = await googleIdentity(data.access_token);
-      if (account.id !== session.account.id) return send(response, 403, { error: 'الحساب مختلف' });
-      const current = { ...session, accessToken: data.access_token, until: Date.now() + data.expires_in * 1000 };
-      await sessions.doc(sign(cookieValue(request, 'hz-session'))).update({ value: seal(current) });
-      return send(response, 200, { accessToken: current.accessToken, expiresIn: data.expires_in });
+      const current = await currentWebToken(session);
+      return send(response, 200, { accessToken: current.accessToken, expiresIn: Math.floor((current.until - Date.now()) / 1000) });
     }
     if (url.pathname === '/oauth/start') {
       return send(response, 200, await startLogin('native'));
