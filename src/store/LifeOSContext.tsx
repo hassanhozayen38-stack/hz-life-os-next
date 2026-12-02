@@ -1,3 +1,5 @@
+import { sendWebNotification } from '../components/NotificationGuide';
+import { accruedTransactions, activeTransactions, saveTransactionRecord, transferRecords, type TransferFee } from '../vault/financeRecords';
 import { EMPTY_FOCUS, financeWidgetData, taskSuccessor, walletBalances } from '../vault/widgetActions';
 import { acknowledgeWidgetActions, drainWidgetActions, syncAndroidWorkspace, publishAndroidWidgets, saveWidgetCalendar } from '../vault/backgroundSync';
 import { createCropAttachment, encodeRecord, isAttachmentPath, jpegPrefix } from '../vault/markdown';
@@ -51,7 +53,6 @@ import type {
   WalletItem,
 } from '../types/lifeos';
 import {
-  applyWalletTransaction,
   calculateNextSrsReview,
   getCategoryPriorityKey,
   shiftIsoDate,
@@ -198,8 +199,10 @@ interface LifeOSContextValue {
   saveDebt: (value: Omit<DebtItem, 'id'>, id?: string) => void;
   toggleWalletInclude: (walletId: string) => void;
   transactions: TransactionItem[];
-  addTransaction: (tx: Omit<TransactionItem, 'id'>) => void;
-  updateTransaction: (id: string, patch: Partial<TransactionItem>) => void;
+  addTransaction: (tx: Omit<TransactionItem, 'id'>, fee?: TransferFee) => void;
+  updateTransaction: (id: string, patch: Partial<TransactionItem>, fee?: TransferFee | null) => void;
+  deleteTransaction: (id: string) => void;
+  restoreTransaction: (id: string) => void;
   categoryPriorityOverrides: Record<string, ExpensePriority>;
   setCategoryDefaultPriority: (category: string, subCategory: string | undefined, priority: ExpensePriority) => void;
   budgets: BudgetItem[];
@@ -413,7 +416,8 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   const [notes, setNotes] = useRecords<KnowledgeNote>(vault, 'notes');
   const [flashcards, setFlashcards] = useRecords<FlashcardItem>(vault, 'flashcards');
   const [storedWallets, setWallets] = useRecords<WalletItem>(vault, 'wallets');
-  const [transactions, setTransactions] = useRecords<TransactionItem>(vault, 'transactions');
+  const [storedTransactions] = useRecords<TransactionItem>(vault, 'transactions');
+  const transactions = useMemo(() => activeTransactions(storedTransactions), [storedTransactions]);
   const [financePrefs, setFinancePrefs] = useRecords<{ id: string; value: Record<string, ExpensePriority> }>(vault, 'preferences');
   const categoryPriorityOverrides = financePrefs.find(item => item.id === 'finance')?.value ?? emptyOverrides;
   const setCategoryPriorityOverrides = useCallback((updater: (value: Record<string, ExpensePriority>) => Record<string, ExpensePriority>) => {
@@ -459,6 +463,25 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   const reminders = useMemo(() => buildReminders({
     tasks, events: [...calendarEvents, ...googleEvents], habits, people, debts, books, flashcards, timer: focusTimer,
   }), [tasks, calendarEvents, googleEvents, habits, people, debts, books, flashcards, focusTimer]);
+  useEffect(() => {
+    if (platform !== 'Web' || demo || window.top !== window) return;
+    if ('serviceWorker' in navigator && window.isSecureContext) void navigator.serviceWorker.register('./hz-notifications.js').catch(() => {});
+    const poll = () => {
+      if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+      const now = Date.now();
+      for (const item of reminders) {
+        if (item.at > now || now - item.at > 60_000) continue;
+        const key = 'hz.notification.' + scope + '.' + item.id + '.' + item.at;
+        if (localStorage.getItem(key)) continue;
+        localStorage.setItem(key, String(now));
+        void sendWebNotification(item.title, item.id).catch(() => { localStorage.removeItem(key); });
+      }
+    };
+    poll();
+    const clock = window.setInterval(poll, 5000);
+    window.addEventListener('focus', poll);
+    return () => { clearInterval(clock); window.removeEventListener('focus', poll); };
+  }, [demo, scope, reminders]);
   const notifications: NotificationItem[] = demo ? savedNotifications : reminders.slice(0, 35).map(reminder => {
     const id = reminder.id.replace(/[^a-zA-Z0-9_.-]/g, '-').slice(0, 120);
     const saved = savedNotifications.find(item => item.id === id);
@@ -473,9 +496,9 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   useEffect(() => {
     if (platform === 'Web' || demo) return;
     const widgets = buildWidgetSummaries({ tasks, calendarEvents: [...calendarEvents, ...googleEvents], habits, paraItems, books, notes, flashcards, people, debts, journalEntries, focusTimer, account });
-    void nativeRequest('system.update', { scope, reminders, widgets, ...(platform === 'Android' ? { finance: financeWidgetData(wallets) } : {}), theme: settings.theme, tray: settings.linuxTrayEnabled })
+    void nativeRequest('system.update', { scope, reminders, widgets, ...(platform === 'Android' ? { finance: financeWidgetData(wallets, categoryPriorityOverrides) } : {}), theme: settings.theme, tray: settings.linuxTrayEnabled })
       .catch(error => setSync(previous => ({ ...previous, syncError: error.message })));
-  }, [scope, demo, reminders, tasks, calendarEvents, googleEvents, habits, people, debts, books, flashcards, focusTimer, paraItems, notes, journalEntries, account, wallets, settings.theme, settings.linuxTrayEnabled]);
+  }, [scope, demo, reminders, tasks, calendarEvents, googleEvents, habits, people, debts, books, flashcards, focusTimer, paraItems, notes, journalEntries, account, wallets, categoryPriorityOverrides, settings.theme, settings.linuxTrayEnabled]);
 
   const soundRef = useRef(settings.soundEnabled);
   soundRef.current = settings.soundEnabled;
@@ -1218,12 +1241,9 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   const saveDebt = (value: Omit<DebtItem, 'id'>, id?: string) => saveFinanceRecord(setDebts, 'debt', value, id);
 
   const addTransaction = useCallback(
-    (tx: Omit<TransactionItem, 'id'>) => {
-      const created: TransactionItem = { ...tx, id: `tx-${crypto.randomUUID()}` };
-      if (tx.importKey && vault.read<TransactionItem>('transactions', []).some(item => item.importKey === tx.importKey)) return;
-      setTransactions((prev) => [created, ...prev]);
-      setWallets((prev) => applyWalletTransaction(prev, created).map((wallet, index) =>
-        wallet.openingBalance === undefined ? wallet : prev[index]));
+    (tx: Omit<TransactionItem, 'id'>, fee?: TransferFee) => {
+      const created: TransactionItem = { ...tx, id: `tx-${crypto.randomUUID()}`, createdAt: new Date().toISOString() };
+      if (!saveTransactionRecord(vault, created, transferRecords([], created, fee).slice(1))) return;
 
       if (tx.type === 'transfer') {
         markJourney('walletTransfer');
@@ -1239,13 +1259,36 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
         tone: 'success',
       });
     },
-    [markJourney, pushToast, setTransactions, setWallets, vault]
+    [markJourney, pushToast, vault]
   );
 
-  const updateTransaction = useCallback((id: string, patch: Partial<TransactionItem>) => {
-    setTransactions((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+  const updateTransaction = useCallback((id: string, patch: Partial<TransactionItem>, fee?: TransferFee | null) => {
+    const record = vault.read<TransactionItem>('transactions', []).find(item => item.id === id && !item.deletedAt);
+    if (!record) return;
+    const next = { ...record, ...patch, id };
+    const linked = fee !== undefined ? transferRecords(vault.read('transactions', []), next, fee ?? undefined).slice(1) : [];
+    saveTransactionRecord(vault, next, linked);
     pushToast({ message: 'تم تحديث تفاصيل المعاملة', tone: 'success' });
-  }, [pushToast]);
+  }, [vault, pushToast]);
+
+  const restoreTransaction = useCallback((id: string) => {
+    const record = vault.read<TransactionItem>('transactions', []).find(item => item.id === id && item.deletedAt);
+    if (!record) return;
+    const linked = vault.read<TransactionItem>('transactions', []).filter(row => row.linkedTransferId === id && row.deletedWithTransfer)
+      .map(row => ({ ...row, deletedAt: undefined, deletedWithTransfer: undefined }));
+    saveTransactionRecord(vault, { ...record, deletedAt: undefined, deletedWithTransfer: undefined }, linked);
+    pushToast({ message: 'تمت استعادة المعاملة وتحديث الرصيد', tone: 'success' });
+  }, [vault, pushToast]);
+
+  const deleteTransaction = useCallback((id: string) => {
+    const record = vault.read<TransactionItem>('transactions', []).find(item => item.id === id && !item.deletedAt);
+    if (!record) return;
+    const deletedAt = new Date().toISOString();
+    const linked = vault.read<TransactionItem>('transactions', []).filter(row => row.linkedTransferId === id && !row.deletedAt)
+      .map(row => ({ ...row, deletedAt, deletedWithTransfer: true }));
+    saveTransactionRecord(vault, { ...record, deletedAt }, linked);
+    pushToast({ message: 'نُقلت المعاملة إلى السلة', tone: 'info', undoLabel: 'استعادة', onUndo: () => restoreTransaction(id) });
+  }, [vault, pushToast, restoreTransaction]);
 
   const setCategoryDefaultPriority = useCallback(
     (category: string, subCategory: string | undefined, priority: ExpensePriority) => {
@@ -1292,19 +1335,8 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
 
   useEffect(() => {
     if (demo) return;
-    const existing = new Set(transactions.map(item => item.id));
-    const accrued: TransactionItem[] = [];
-    for (const entry of transactions) {
-      if (!entry.recurrence || entry.recurrence === 'none') continue;
-      let date = nextOccurrence(entry.date, entry.recurrence);
-      for (let count = 0; date <= TODAY_ISO && count < 200; count++, date = nextOccurrence(date, entry.recurrence)) {
-        const id = 'rec-' + entry.id.slice(0,90) + '-' + date;
-        if (existing.has(id)) continue;
-        accrued.push({ ...entry, id, date, recurrence: 'none', importKey: undefined });
-      }
-    }
-    if (accrued.length) setTransactions(previous => [...accrued, ...previous]);
-  }, [demo, transactions, setTransactions]);
+    for (const entry of accruedTransactions(storedTransactions, TODAY_ISO)) saveTransactionRecord(vault, entry);
+  }, [demo, storedTransactions, vault]);
 
   // Relationships & Journal
   const logContactToday = useCallback(
@@ -1477,6 +1509,8 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     transactions,
     addTransaction,
     updateTransaction,
+    deleteTransaction,
+    restoreTransaction,
     categoryPriorityOverrides,
     setCategoryDefaultPriority,
     budgets,

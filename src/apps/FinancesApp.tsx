@@ -1,3 +1,4 @@
+import type { TransferFee } from '../vault/financeRecords';
 import React, { useMemo, useState } from 'react';
 import {
   Check,
@@ -7,10 +8,12 @@ import {
   EyeOff,
   FileSpreadsheet,
   FolderTree,
+  Pencil,
   PieChart,
   Plus,
   Search,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react';
 import { WalletMark } from '../components/WalletMark';
@@ -53,6 +56,7 @@ export function FinancesApp() {
     transactions,
     addTransaction,
     updateTransaction,
+    deleteTransaction,
     categoryPriorityOverrides,
     setCategoryDefaultPriority,
     budgets,
@@ -74,6 +78,8 @@ export function FinancesApp() {
   const [catGroupTab, setCatGroupTab] = useState<FinanceCategoryGroup>('expense');
   const [catSearch, setCatSearch] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editing, setEditing] = useState<TransactionItem>();
+  const [removing, setRemoving] = useState<TransactionItem>();
   const [prefilledCat, setPrefilledCat] = useState<PrefilledCategory | null>(null);
   const [showCsvModal, setShowCsvModal] = useState(false);
   const [setup, setSetup] = useState<FinanceForm>();
@@ -85,6 +91,23 @@ export function FinancesApp() {
       setTab('debts'); clearFocusedItem();
     }
   }, [focusedItemId, debts, clearFocusedItem]);
+
+  const cashflow = useMemo(() => Array.from({ length: 3 }, (_, index) => {
+    const [year, month] = TODAY_ISO.split('-').map(Number);
+    const date = new Date(year, month - 3 + index, 1);
+    const prefix = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+    const rows = transactions.filter(row => row.date.startsWith(prefix));
+    return {
+      month: new Intl.DateTimeFormat('ar-EG', { month: 'long', year: 'numeric' }).format(date),
+      inc: rows.filter(row => row.type === 'income').reduce((sum, row) => sum + row.amount, 0),
+      exp: rows.filter(row => row.type === 'expense').reduce((sum, row) => sum + row.amount, 0),
+    };
+  }), [transactions]);
+  const maximumCashflow = Math.max(1, ...cashflow.flatMap(month => [month.inc, month.exp]));
+  const transactionActions = (tx: TransactionItem) => <div className="flex items-center gap-1 shrink-0">
+    <button type="button" className="p-2 rounded-lg hover:bg-raised" title="تعديل المعاملة" aria-label="تعديل المعاملة" onClick={() => setEditing(tx)}><Pencil className="size-4" /></button>
+    <button type="button" className="p-2 rounded-lg text-rose-500 hover:bg-rose-500/10" title="نقل المعاملة إلى السلة" aria-label="نقل المعاملة إلى السلة" onClick={() => setRemoving(tx)}><Trash2 className="size-4" /></button>
+  </div>;
 
   const reportRows = useMemo(() => transactions.filter(transaction => period === 'all' ||
     (period === 'day' ? transaction.date === reportDate : transaction.date.startsWith(reportDate.slice(0, 7)))
@@ -390,18 +413,14 @@ export function FinancesApp() {
             <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold">مقارنة التدفق المالي بين الفترات</h2>
-                <span className="text-xs text-slate-500">سبتمبر — نوفمبر 2026</span>
+                <span className="text-xs text-slate-500">آخر ٣ شهور</span>
               </div>
               <div className="grid grid-cols-3 gap-4 items-end h-40 pt-4">
-                {[
-                  { month: 'سبتمبر', inc: 78, exp: 42 },
-                  { month: 'أكتوبر', inc: 84, exp: 51 },
-                  { month: 'نوفمبر (الحالي)', inc: 92, exp: 34 },
-                ].map((m) => (
+                {cashflow.map((m) => (
                   <div key={m.month} className="flex flex-col items-center gap-2 h-full justify-end">
                     <div className="flex items-end gap-2 h-28 w-full justify-center">
-                      <div className="w-6 rounded-t-lg bg-emerald-500/85" style={{ height: `${m.inc}%` }} title="دخل" />
-                      <div className="w-6 rounded-t-lg bg-rose-500/80" style={{ height: `${m.exp}%` }} title="مصروف" />
+                      <div className="w-6 rounded-t-lg bg-emerald-500/85" style={{ height: `${m.inc / maximumCashflow * 100}%` }} title="دخل" />
+                      <div className="w-6 rounded-t-lg bg-rose-500/80" style={{ height: `${m.exp / maximumCashflow * 100}%` }} title="مصروف" />
                     </div>
                     <span className="text-xs text-slate-500">{m.month}</span>
                   </div>
@@ -414,14 +433,15 @@ export function FinancesApp() {
                 <h2 className="text-sm font-bold">أحدث المعاملات</h2>
                 <button
                   type="button"
-                  onClick={() => setTab('categories')}
+                  onClick={() => setTab('transactions')}
                   className="text-xs text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1"
                 >
                   <FolderTree className="w-3.5 h-3.5" />
-                  <span>تصفّح الأقسام</span>
+                  <span>كل المعاملات</span>
                 </button>
               </div>
               <div className="space-y-2">
+                {!transactions.length && <p className="text-sm text-slate-500">مفيش معاملات مسجلة.</p>}
                 {transactions.slice(0, 5).map((tx) => {
                   const w = wallets.find((x) => x.id === tx.walletId);
                   const toW = wallets.find((x) => x.id === tx.toWalletId);
@@ -469,6 +489,7 @@ export function FinancesApp() {
                         {tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : '⇄'}{' '}
                         {formatCurrency(tx.amount, hidden)}
                       </span>
+                      {transactionActions(tx)}
                     </div>
                   );
                 })}
@@ -621,6 +642,7 @@ export function FinancesApp() {
                             </div>
                             <div className="text-[11px] font-mono-num text-slate-400">{tx.time}</div>
                           </div>
+                          {transactionActions(tx)}
                         </div>
                       </div>
                     );
@@ -1157,18 +1179,31 @@ export function FinancesApp() {
       )}
 
       {/* Add Income / Expense / Wallet Transfer Modal with Hierarchical Category Picker + Auto Priority */}
-      {showAddModal && (
+      {(showAddModal || editing) && (
         <AddTransactionModal
+          existing={editing}
+          linkedFee={editing && transactions.find(row => row.linkedTransferId === editing.id)}
           wallets={wallets}
           prefilled={prefilledCat}
           categoryPriorityOverrides={categoryPriorityOverrides}
-          onClose={() => setShowAddModal(false)}
-          onSave={(tx) => {
-            addTransaction(tx);
+          onClose={() => { setEditing(undefined); setShowAddModal(false); }}
+          onSave={(tx, fee) => {
+            if (editing) { updateTransaction(editing.id, tx, fee ?? null); setEditing(undefined); } else addTransaction(tx, fee);
             setShowAddModal(false);
           }}
         />
       )}
+
+      {removing && <div className="fixed inset-0 z-50 bg-slate-950/60 grid place-items-center p-4">
+        <div role="alertdialog" aria-label="نقل المعاملة إلى السلة" className="max-w-md w-full rounded-2xl bg-surface p-5 space-y-4">
+          <h2 className="font-bold">نقل المعاملة إلى السلة</h2>
+          <p className="text-sm text-slate-500">هيتحدّث رصيد المحفظة، وتقدر تستعيد المعاملة من السلة.</p>
+          <div className="flex justify-end gap-2">
+            <button type="button" className="px-3 py-2 rounded-lg bg-inset" onClick={() => setRemoving(undefined)}>إلغاء</button>
+            <button type="button" className="px-3 py-2 rounded-lg bg-rose-700 text-white" onClick={() => { deleteTransaction(removing.id); setRemoving(undefined); }}>نقل إلى السلة</button>
+          </div>
+        </div>
+      </div>}
 
       {/* CSV Bank Statement Import Preview Modal */}
       {showCsvModal && (
@@ -1270,46 +1305,52 @@ function PriorityDonutChart({
 }
 
 function AddTransactionModal({
+  existing,
+  linkedFee,
   wallets,
   prefilled,
   categoryPriorityOverrides,
   onClose,
   onSave,
 }: {
+  existing?: TransactionItem;
+  linkedFee?: TransactionItem;
   wallets: ReturnType<typeof useLifeOS>['wallets'];
   prefilled: PrefilledCategory | null;
   categoryPriorityOverrides: Record<string, ExpensePriority>;
   onClose: () => void;
-  onSave: (tx: Parameters<ReturnType<typeof useLifeOS>['addTransaction']>[0]) => void;
+  onSave: (tx: Parameters<ReturnType<typeof useLifeOS>['addTransaction']>[0], fee?: TransferFee) => void;
 }) {
-  const initialCat = prefilled?.category ?? 'الغذاء';
-  const initialSub = prefilled?.subCategory;
+  const initialCat = existing?.category ?? prefilled?.category ?? 'الغذاء';
+  const initialSub = existing?.subCategory ?? prefilled?.subCategory;
   const initialDefaultPriority = getDefaultExpensePriority(
     initialCat,
     initialSub,
     categoryPriorityOverrides
   );
 
-  const [type, setType] = useState<TransactionType>(prefilled?.type ?? 'expense');
-  const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(TODAY_ISO);
-  const [time, setTime] = useState(() => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
-  const [recurrence, setRecurrence] = useState<NonNullable<TransactionItem['recurrence']>>('none');
-  const [priorityExplicit, setPriorityExplicit] = useState(false);
-  const [walletId, setWalletId] = useState(wallets[0]?.id ?? '');
-  const [toWalletId, setToWalletId] = useState(wallets[3]?.id ?? wallets[1]?.id ?? '');
+  const [feeAmount, setFeeAmount] = useState(linkedFee ? String(linkedFee.amount) : '');
+  const [feeCategory, setFeeCategory] = useState<TransferFee['category']>(linkedFee?.category === 'رسوم سحب' ? 'رسوم سحب' : 'رسوم تحويل');
+  const [type, setType] = useState<TransactionType>(existing?.type ?? prefilled?.type ?? 'expense');
+  const [amount, setAmount] = useState(existing ? String(existing.amount) : '');
+  const [date, setDate] = useState(existing?.date ?? TODAY_ISO);
+  const [time, setTime] = useState(() => existing?.time ?? new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
+  const [recurrence, setRecurrence] = useState<NonNullable<TransactionItem['recurrence']>>(existing?.recurrence ?? 'none');
+  const [priorityExplicit, setPriorityExplicit] = useState(Boolean(existing?.priority));
+  const [walletId, setWalletId] = useState(existing?.walletId ?? wallets[0]?.id ?? '');
+  const [toWalletId, setToWalletId] = useState(existing?.toWalletId ?? wallets[3]?.id ?? wallets[1]?.id ?? '');
   const [category, setCategory] = useState(initialCat);
   const [subCategory, setSubCategory] = useState<string | undefined>(initialSub);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerGroup, setPickerGroup] = useState<FinanceCategoryGroup>(
-    prefilled?.type === 'income' ? 'income' : 'expense'
+    (existing?.type ?? prefilled?.type) === 'income' ? 'income' : 'expense'
   );
   const [pickerSearch, setPickerSearch] = useState('');
-  const [note, setNote] = useState('');
-  const [priority, setPriority] = useState<ExpensePriority>(initialDefaultPriority);
+  const [note, setNote] = useState(existing?.note ?? '');
+  const [priority, setPriority] = useState<ExpensePriority>(existing?.priority ?? initialDefaultPriority);
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [counterparty, setCounterparty] = useState('');
-  const [splitNote, setSplitNote] = useState('');
+  const [counterparty, setCounterparty] = useState(existing?.counterparty ?? '');
+  const [splitNote, setSplitNote] = useState(existing?.splitNote ?? '');
   const [error, setError] = useState<string | null>(null);
 
   const currentDefaultPriority = useMemo(
@@ -1372,6 +1413,9 @@ function AddTransactionModal({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const numAmount = parseTransactionAmount(amount);
+    if (!wallets.some(wallet => wallet.id === walletId) || type === 'transfer' && !wallets.some(wallet => wallet.id === toWalletId)) {
+      setError('اختَر المحفظة من المحافظ المتاحة.'); return;
+    }
     const err = validateTransactionInput({
       type,
       amount: numAmount,
@@ -1382,6 +1426,8 @@ function AddTransactionModal({
       setError(err);
       return;
     }
+    const fee = type === 'transfer' && feeAmount.trim() ? parseTransactionAmount(feeAmount) : 0;
+    if (!Number.isFinite(fee) || fee < 0) { setError('اكتب الرسوم برقم صحيح حتى خانتين عشريتين.'); return; }
     onSave({
       type,
       amount: numAmount,
@@ -1397,7 +1443,7 @@ function AddTransactionModal({
       priority: type === 'expense' && priorityExplicit ? priority : undefined,
       counterparty: counterparty || undefined,
       splitNote: splitNote || undefined,
-    });
+    }, fee > 0 ? { amount: fee, category: feeCategory } : undefined);
   };
 
   return (
@@ -1409,12 +1455,12 @@ function AddTransactionModal({
         onSubmit={handleSubmit}
         role="dialog"
         aria-modal="true"
-        aria-label="إضافة معاملة مالية أو تحويل"
+        aria-label={existing ? "تعديل معاملة مالية" : "إضافة معاملة مالية أو تحويل"}
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl"
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold">تسجيل معاملة سريعة</h2>
+          <h2 className="text-base font-bold">{existing ? "تعديل المعاملة" : "تسجيل معاملة سريعة"}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -1477,6 +1523,7 @@ function AddTransactionModal({
           </label>
 
           {type === 'transfer' ? (
+            <>
             <label className="space-y-1 sm:col-span-2">
               <span className="text-slate-500">إلى محفظة</span>
               <select
@@ -1491,6 +1538,17 @@ function AddTransactionModal({
                 ))}
               </select>
             </label>
+            <div className="sm:col-span-2 grid grid-cols-2 gap-2">
+              <label className="space-y-1">نوع الرسوم
+                <select className="block w-full p-2 rounded-lg bg-inset" value={feeCategory} onChange={event => setFeeCategory(event.target.value as TransferFee['category'])}>
+                  <option>رسوم تحويل</option><option>رسوم سحب</option>
+                </select>
+              </label>
+              <label className="space-y-1">الرسوم (اختياري)
+                <input className="block w-full p-2 rounded-lg bg-inset" value={feeAmount} inputMode="decimal" onChange={event => setFeeAmount(event.target.value)} placeholder="٠٫٠٠" />
+              </label>
+            </div>
+            </>
           ) : (
             <div className="sm:col-span-2 space-y-2">
               <div className="flex items-center justify-between">

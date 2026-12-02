@@ -63,10 +63,18 @@ public final class SyncJob extends JobService {
         boolean workspaceChanged = !scope.equals(prefs.getString("active", "local"));
         String widgets = data.getJSONArray("widgets").toString();
         String theme = data.getString("theme");
+        if (workspaceChanged) WidgetBalance.clear();
         boolean changed = workspaceChanged || !widgets.equals(prefs.getString("widgets", "")) || !theme.equals(prefs.getString("theme", ""));
         Reminders.update(context, scope, data.getJSONArray("reminders"));
         prefs.edit().putString("widgets", widgets).putString("theme", theme).apply();
-        return changed;
+        long deadline = 0;
+        var widgetItems = data.getJSONArray("widgets");
+        for (int index = 0; index < widgetItems.length(); index++) {
+            var item = widgetItems.getJSONObject(index);
+            if ("focus".equals(item.optString("id"))) deadline = item.optLong("endsAt");
+        }
+        Reminders.focus(context, scope, deadline);
+        return changed || WidgetBalance.display(context, scope) != null;
     }
 
     static void openUi(MainActivity activity) {

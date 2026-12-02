@@ -148,7 +148,9 @@ public final class MainActivity extends Activity {
                         break;
                     case "system.clear":
                         SyncJob.workspaceChanging(this);
+                        WidgetBalance.clear();
                         Reminders.update(this, "local", new JSONArray());
+                        Reminders.focus(this, "local", 0);
                         getSharedPreferences("hz_system", 0).edit().remove("widgets").apply();
                         runOnUiThread(() -> Widgets.refresh(this)); break;
                     case "system.update":
@@ -157,10 +159,10 @@ public final class MainActivity extends Activity {
                         break;
                     case "sync.schedule": SyncJob.schedule(this, data.optBoolean("enabled")); break;
                     case "sync.finished": runOnUiThread(() -> SyncJob.finishedUi(data.optBoolean("retry"))); break;
-                    case "system.notifications": runOnUiThread(() -> {
-                        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 103);
-                        else startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
-                    }); break;
+                    case "notifications.status": result = NotificationSetup.status(this); break;
+                    case "notifications.open": runOnUiThread(() -> NotificationSetup.open(this, data.optString("step"))); break;
+                    case "notifications.test": Reminders.test(this); break;
+                    case "system.notifications": runOnUiThread(() -> NotificationSetup.open(this, "notifications")); break;
                     case "system.pin": {
                         boolean active = data.optBoolean("active");
                         runOnUiThread(() -> {

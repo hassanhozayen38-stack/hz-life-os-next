@@ -427,7 +427,9 @@ export const DEFAULT_CATEGORY_PRIORITIES: Record<string, ExpensePriority> = {
   'دفع ديون و أقساط': 'essential',
 
   // === عادي (Normal / Regular) ===
-  'تحويل رصيد': 'normal',
+  'تحويل رصيد': 'essential',
+  'رسوم تحويل': 'essential',
+  'رسوم سحب': 'essential',
   'سحب رصيد': 'normal',
   'السحب النقدي': 'normal',
   'الرسوم و الإشتراكات': 'normal',

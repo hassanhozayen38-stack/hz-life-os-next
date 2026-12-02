@@ -56,3 +56,30 @@ test('launcher transaction keeps piastres and updates older wallets exactly once
   assert.equal(transactions[0].amount, 12.34);
   assert.equal(walletBalances(vault.read('wallets', []), transactions)[0].balance, 27.66);
 });
+
+test('Android transfer saves an essential withdrawal fee and both wallet movements on replay', () => {
+  const vault = new MarkdownVault('test-widget-transfer', false);
+  const wallet: WalletItem = { id: 'wallet-a', name: 'Cash', kind: 'cash', balance: 30, currency: 'EGP', color: '#fff', iconName: 'Banknote', includeInTotal: true };
+  vault.update('wallets', [wallet, { ...wallet, id: 'wallet-b', balance: 0, openingBalance: 0 }], []);
+  const transfer = { type: 'transfer' as const, amount: '٢٠', toWalletId: 'wallet-b', category: 'تحويل رصيد', feeAmount: '١٫١٩', feeCategory: 'رسوم سحب', note: '' };
+  send(vault, 'finances', wallet.id, transfer);
+  send(vault, 'finances', wallet.id, transfer);
+  const records = vault.read<TransactionItem>('transactions', []);
+  assert.deepEqual(records.map(row => [row.type, row.amount, row.priority]), [['transfer', 20, undefined], ['expense', 1.19, 'essential']]);
+  assert.deepEqual(walletBalances(vault.read('wallets', []), records).map(row => row.balance), [8.81, 20]);
+});
+
+test('widget pauses only the active deadline and can skip a resumed phase', () => {
+  const vault = new MarkdownVault('test-widget-focus-control', false);
+  send(vault, 'focus', 'start');
+  const deadline = getWidgetTimer(vault).endsAt!;
+  applyWidgetAction(vault, { uid: 'pause', item: String(deadline), kind: 'focus-pause', at: at + 90_000 });
+  assert.equal(getWidgetTimer(vault).secondsLeft, 1410);
+  assert.equal(getWidgetTimer(vault).running, false);
+  applyWidgetAction(vault, { uid: 'resume', item: 'start', kind: 'focus', at: at + 100_000 });
+  applyWidgetAction(vault, { uid: 'stale', item: String(deadline), kind: 'focus-skip', at: at + 101_000 });
+  assert.equal(getWidgetTimer(vault).running, true);
+  applyWidgetAction(vault, { uid: 'skip', item: String(getWidgetTimer(vault).endsAt), kind: 'focus-skip', at: at + 101_000 });
+  assert.equal(getWidgetTimer(vault).mode, 'short_break');
+  assert.equal(getWidgetTimer(vault).secondsLeft, 300);
+});

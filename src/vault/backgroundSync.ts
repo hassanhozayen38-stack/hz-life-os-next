@@ -1,4 +1,4 @@
-import type { TransactionItem, WalletItem } from '../types/lifeos';
+import type { ExpensePriority, TransactionItem, WalletItem } from '../types/lifeos';
 import { todayIso } from '../utils/lifeOsLogic';
 import { googleCalendar, googleTarget, readNativeAccount, type GoogleAccount } from './google';
 import { nativeRequest, nativeVault } from './platform';
@@ -67,7 +67,8 @@ export async function publishAndroidWidgets(vault: MarkdownVault, scope: string,
   } satisfies Parameters<typeof buildWidgetSummaries>[0];
   await nativeRequest('system.update', {
     scope, reminders: buildReminders({ ...info, events: info.calendarEvents, timer }), widgets: buildWidgetSummaries(info),
-    finance: financeWidgetData(walletBalances(vault.read<WalletItem>('wallets', []), vault.read<TransactionItem>('transactions', []))),
+    finance: financeWidgetData(walletBalances(vault.read<WalletItem>('wallets', []), vault.read<TransactionItem>('transactions', [])),
+      vault.read<{ id: string; value: Record<string, ExpensePriority> }>('preferences', []).find(item => item.id === 'finance')?.value),
     theme: settings?.theme ?? 'dark', tray: settings?.linuxTrayEnabled ?? true,
   });
 }

@@ -1,0 +1,44 @@
+package io.github.hassanhozayen38_stack.hzlifeos;
+
+import android.Manifest;
+import android.app.AlarmManager;
+import android.app.NotificationManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.PowerManager;
+import android.provider.Settings;
+import org.json.JSONObject;
+
+final class NotificationSetup {
+    static JSONObject status(Context context) throws Exception {
+        return new JSONObject()
+            .put("enabled", context.getSystemService(NotificationManager.class).areNotificationsEnabled())
+            .put("exact", Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager.class).canScheduleExactAlarms())
+            .put("unrestricted", context.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(context.getPackageName()));
+    }
+
+    static void open(MainActivity activity, String step) {
+        if ("notifications".equals(step) && Build.VERSION.SDK_INT >= 33 &&
+            activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            !activity.getPreferences(0).getBoolean("notification-permission-requested", false)) {
+            activity.getPreferences(0).edit().putBoolean("notification-permission-requested", true).apply();
+            activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 103);
+        } else open((Context)activity, step);
+    }
+
+    static void open(Context context, String step) {
+        var app = Uri.parse("package:" + context.getPackageName());
+        Intent intent = switch (step) {
+            case "alarms" -> Build.VERSION.SDK_INT >= 31 ? new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, app)
+                : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app);
+            case "battery" -> new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+            case "app" -> new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app);
+            default -> new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName());
+        };
+        try { context.startActivity(intent); }
+        catch (android.content.ActivityNotFoundException missing) { context.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)); }
+    }
+}

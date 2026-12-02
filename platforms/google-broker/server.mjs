@@ -125,6 +125,11 @@ async function serveWeb(request, response, url) {
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return response.end(html.replace('</head>', () => '<script>window.hzGoogle=' + bootstrap + ';</script></head>'));
   }
+  if (url.pathname === '/hz-notifications.js') {
+    const worker = await readFile(resolve(root, 'hz-notifications.js'));
+    response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return response.end(worker);
+  }
   const path = resolve(root, '.' + decodeURIComponent(url.pathname));
   const type = staticTypes[extname(path)];
   if (!session || !path.startsWith(root + sep) || !/^\/(assets|licenses)\//.test(url.pathname) || !type) return send(response, 404, { error: 'المسار غير متاح' });

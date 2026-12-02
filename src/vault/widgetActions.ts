@@ -1,6 +1,8 @@
+import { FINANCE_CATEGORIES } from '../data/financeCategories';
+import { activeTransactions, saveTransactionRecord, transferRecords } from './financeRecords';
 import type { FocusTimerState } from '../store/LifeOSContext';
-import type { FlashcardItem, FocusSessionRecord, HabitItem, PersonItem, TaskItem, TransactionItem, WalletItem } from '../types/lifeos';
-import { applyWalletTransaction, calculateNextSrsReview, isHabitCompletedOnDate, nextOccurrence, parseTransactionAmount, shiftIsoDate, todayIso } from '../utils/lifeOsLogic';
+import type { FlashcardItem, FocusSessionRecord, HabitItem, PersonItem, TaskItem, TransactionItem, WalletItem, ExpensePriority } from '../types/lifeos';
+import { applyWalletTransaction, calculateNextSrsReview, getDefaultExpensePriority, isHabitCompletedOnDate, nextOccurrence, parseTransactionAmount, shiftIsoDate, todayIso } from '../utils/lifeOsLogic';
 import type { MarkdownVault } from './vault';
 
 export const EMPTY_FOCUS: FocusTimerState = {
@@ -10,10 +12,10 @@ export const EMPTY_FOCUS: FocusTimerState = {
 
 export interface WidgetAction {
   uid: string;
-  kind: 'tasks' | 'habits' | 'relationships' | 'focus' | 'focus-end' | 'knowledge' | 'finances';
+  kind: 'tasks' | 'habits' | 'relationships' | 'focus' | 'focus-pause' | 'focus-skip' | 'focus-end' | 'knowledge' | 'finances';
   item: string;
   at: number;
-  data?: { type: 'income' | 'expense'; amount: string; category: string; note: string };
+  data?: { type: 'income' | 'expense' | 'transfer'; toWalletId?: string; feeAmount?: string; feeCategory?: string; amount: string; category: string; subCategory?: string; priority?: ExpensePriority; note: string };
 }
 
 export function taskSuccessor(task: TaskItem): TaskItem | undefined {
@@ -31,20 +33,37 @@ export function taskSuccessor(task: TaskItem): TaskItem | undefined {
 export function walletBalances(wallets: WalletItem[], transactions: TransactionItem[]) {
   const opening = wallets.filter(wallet => wallet.openingBalance !== undefined)
     .map(wallet => ({ ...wallet, balance: Math.round(wallet.openingBalance! * 100) }));
-  const updated = transactions.reduce((balances, entry) =>
+  const updated = activeTransactions(transactions).reduce((balances, entry) =>
     applyWalletTransaction(balances, { ...entry, amount: Math.round(entry.amount * 100) }), opening);
   const balances = new Map(updated.map(wallet => [wallet.id, wallet.balance / 100]));
   return wallets.map(wallet => ({ ...wallet, balance: balances.get(wallet.id) ?? wallet.balance }));
 }
 
+export const nativeFinanceIcon = (name: string) => 'widget_finance_' + name.toLowerCase();
+
+export function nextFocusPhase(timer: FocusTimerState) {
+  const focus = timer.mode === 'focus';
+  const long = focus && timer.round % timer.roundsBeforeLongBreak === 0;
+  const mode = focus ? long ? 'long_break' as const : 'short_break' as const : 'focus' as const;
+  return { ...timer, mode, round: timer.round + (focus ? 0 : 1), running: false,
+    secondsLeft: 60 * (focus ? long ? timer.longBreakMinutes : timer.shortBreakMinutes : timer.focusMinutes),
+    pinnedFullscreen: false, endsAt: undefined };
+}
+
 export type FinanceWidgetData = ReturnType<typeof financeWidgetData>;
-export function financeWidgetData(wallets: WalletItem[]) {
+export function financeWidgetData(wallets: WalletItem[], overrides: Record<string, ExpensePriority> = {}) {
+  const categories = FINANCE_CATEGORIES.flatMap(parent => [parent, ...(parent.children ?? [])].map(category => ({
+    id: category.id, name: parent.name, subCategory: category === parent ? undefined : category.name,
+    group: parent.group, icon: nativeFinanceIcon(category.iconName), color: category.bgFrom,
+    priority: getDefaultExpensePriority(parent.name, category === parent ? undefined : category.name, overrides),
+  })));
   const totals = new Map<string, number>();
   for (const wallet of wallets) {
     if (wallet.includeInTotal) totals.set(wallet.currency, (totals.get(wallet.currency) ?? 0) + Math.round(wallet.balance * 100));
   }
   return {
     balances: [...totals].map(([currency, cents]) => ({ currency, amount: cents / 100 })),
+    categories,
     wallets: wallets.map(({ id, name, currency }) => ({ id, name, currency })),
   };
 }
@@ -87,6 +106,8 @@ export function applyWidgetAction(vault: MarkdownVault, action: WidgetAction) {
       break;
     }
     case 'focus':
+    case 'focus-pause':
+    case 'focus-skip':
     case 'focus-end': {
       const timer = getWidgetTimer(vault);
       if (action.kind === 'focus' && !timer.running) {
@@ -94,6 +115,12 @@ export function applyWidgetAction(vault: MarkdownVault, action: WidgetAction) {
         vault.update('focusTimer', [{ id: 'current', value: { ...timer, secondsLeft, running: true, endsAt: action.at + secondsLeft * 1000 } }], []);
       }
       const deadline = timer.endsAt;
+      if (deadline && String(deadline) === item && action.at < deadline) {
+        if (action.kind === 'focus-pause') vault.update('focusTimer', [{ id: 'current', value: {
+          ...timer, running: false, pinnedFullscreen: false, endsAt: undefined, secondsLeft: Math.max(1, Math.ceil((deadline - action.at) / 1000)),
+        } }], []);
+        if (action.kind === 'focus-skip') vault.update('focusTimer', [{ id: 'current', value: nextFocusPhase(timer) }], []);
+      }
       if (action.kind === 'focus-end' && timer.running && deadline && deadline <= Date.now() && String(deadline) === item) {
         vault.batch(editor => {
           const finished = new Date(deadline);
@@ -122,18 +149,22 @@ export function applyWidgetAction(vault: MarkdownVault, action: WidgetAction) {
     case 'finances': {
       const { data } = action;
       const wallet = vault.read<WalletItem>('wallets', []).find(entry => entry.id === item);
-      if (!data || !wallet || (data.type !== 'income' && data.type !== 'expense')) return;
+      if (!data || !wallet || !['income', 'expense', 'transfer'].includes(data.type)) return;
+      if (data.type === 'transfer' && (data.toWalletId === item || !vault.read<WalletItem>('wallets', []).some(row => row.id === data.toWalletId))) return;
       const amount = parseTransactionAmount(data.amount);
       if (!Number.isFinite(amount) || amount <= 0) return;
       const id = 'tx-' + action.uid;
       if (vault.read<TransactionItem>('transactions', []).some(entry => entry.id === id)) return;
+      const priority = ['essential', 'normal', 'leisure'].includes(data.priority ?? '') ? data.priority : undefined;
       const entry: TransactionItem = { id, type: data.type, walletId: item, currency: wallet.currency, amount,
         date, time: new Date(action.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
-        category: data.category.trim() || 'أخرى', note: data.note, priority: data.type === 'expense' ? 'normal' : undefined };
-      vault.batch(editor => {
-        editor.update<TransactionItem>('transactions', previous => [entry, ...previous], []);
-        if (wallet.openingBalance === undefined) editor.update<WalletItem>('wallets', previous => applyWalletTransaction(previous, entry), []);
-      });
+        createdAt: new Date(action.at).toISOString(), category: data.category.trim() || 'أخرى', subCategory: data.subCategory,
+        note: data.note, priority: data.type === 'expense' ? priority : undefined, toWalletId: data.type === 'transfer' ? data.toWalletId : undefined };
+      const feeAmount = parseTransactionAmount(data.feeAmount ?? '0');
+      const fee = data.type === 'transfer' && feeAmount > 0 ? {
+        amount: feeAmount, category: data.feeCategory === 'رسوم سحب' ? 'رسوم سحب' as const : 'رسوم تحويل' as const,
+      } : undefined;
+      saveTransactionRecord(vault, entry, transferRecords([], entry, fee).slice(1));
       break;
     }
   }

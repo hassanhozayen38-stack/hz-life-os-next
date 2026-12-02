@@ -2,8 +2,17 @@
     android:id="@+id/widget_row" android:layout_width="match_parent" android:layout_height="wrap_content"
     android:layoutDirection="rtl" android:orientation="horizontal" android:gravity="center_vertical"
     android:paddingHorizontal="2dp" android:minHeight="24dp">
+    <TextView android:id="@+id/widget_row_stripe" android:layout_width="3dp" android:layout_marginEnd="5dp"
+        android:layout_height="18dp" android:contentDescription="@null" />
     <TextView android:id="@+id/widget_row_label" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
         android:maxLines="1" android:ellipsize="end" android:textSize="11sp" android:textColor="#E2E8F0"/>
     <TextView android:id="@+id/widget_row_action" android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:paddingStart="5dp" android:maxLines="1" android:textSize="10sp" android:textColor="#93C5FD"/>
+    <ViewFlipper android:id="@+id/widget_habit_check" android:layout_width="27dp" android:layout_height="25dp"
+        android:inAnimation="@anim/habit_check_in" android:visibility="gone">
+        <TextView android:id="@+id/widget_habit_open" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:gravity="center" android:text="✓" android:textSize="15sp" />
+        <TextView android:layout_width="match_parent" android:layout_height="match_parent"
+            android:gravity="center" android:text="✓" android:textSize="15sp" android:textStyle="bold" android:textColor="#10B981"/>
+    </ViewFlipper>
 </LinearLayout>

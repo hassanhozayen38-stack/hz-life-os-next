@@ -212,6 +212,11 @@ async function handle(operation, payload) {
       if (url.origin !== 'https://accounts.google.com') throw new Error('رابط Google غير صالح');
       return shell.openExternal(url.href);
     }
+    case 'notifications.status': return { enabled: Notification.isSupported() };
+    case 'notifications.test':
+      if (!Notification.isSupported()) throw new Error('إشعارات النظام غير متاحة');
+      new Notification({ title: 'إشعار تجريبي من HZ Life OS', body: 'تنبيهات التطبيق شغّالة على الجهاز', icon }).show();
+      return;
     case 'system.clear': return applyReminders('local', []);
     case 'system.fullscreen': win?.setFullScreen(Boolean(payload.active)); return;
     case 'system.update':

@@ -1,3 +1,7 @@
+import { openNotificationGuide } from '../components/NotificationGuide';
+import { DynamicIcon } from '../components/BrandMark';
+import { getAppMeta } from '../data/appRegistry';
+import type { AppId } from '../types/lifeos';
 import { encodeBase64, isAttachmentPath, jpegPrefix } from '../vault/markdown';
 import { ACCENTS, resolveAccent, type Accent } from '../data/accents';
 import React, { useState } from 'react';
@@ -27,7 +31,19 @@ import { trashedRecord } from '../vault/vault';
 import { appsScriptWorkspaceUrl, googleTarget, readJournalPhoto, uploadJournalPhoto, webRpc } from '../vault/google';
 import { parseWorkspaceBackup, replaceWorkspacePhotos, workspacePhotoReferences, type BackupPhoto } from '../vault/workspaceBackup';
 
-const trashTitles = { tasks: 'مهمة', notes: 'ملاحظة', habits: 'عادة' };
+const trashTitles = { tasks: 'مهمة', notes: 'ملاحظة', habits: 'عادة', transactions: 'معاملة مالية' };
+const collectionApps: Record<ReturnType<typeof decodeRecord>['kind'], AppId> = {
+  tasks: 'tasks', calendarEvents: 'calendar', paraItems: 'para', habits: 'habits', focusSessions: 'focus',
+  readingNotes: 'library', books: 'library', attachments: 'library', inboxCaptures: 'knowledge', notes: 'knowledge',
+  flashcards: 'knowledge', wallets: 'finances', transactions: 'finances', budgets: 'finances', savingsGoals: 'finances',
+  debts: 'finances', people: 'relationships', journalEntries: 'journal', notifications: 'settings',
+  preferences: 'settings', focusTimer: 'focus',
+};
+function VaultFileIcon({ file }: { file: VaultFile }) {
+  const app = getAppMeta(collectionApps[decodeRecord(file).kind]);
+  return <span title={app.nameAr} aria-label={app.nameAr} role="img" className="grid place-items-center size-7 rounded-lg shrink-0"
+    style={{ color: app.accent, backgroundColor: app.accent + '23' }}><DynamicIcon name={app.iconName} className="size-4" /></span>;
+}
 type TrashItem = { file: VaultFile; title: string; record?: ReturnType<typeof trashedRecord> };
 
 export function SyncSettingsApp() {
@@ -48,6 +64,7 @@ export function SyncSettingsApp() {
     restoreNote,
     habits,
     restoreHabit,
+    restoreTransaction,
     books,
     flashcards,
     pushToast,
@@ -77,7 +94,7 @@ export function SyncSettingsApp() {
     }),
   ], [snapshot.files, snapshot.trash]);
   const totalTrash = trashItems.length;
-  const restoreRecord = { tasks: restoreTask, notes: restoreNote, habits: restoreHabit };
+  const restoreRecord = { tasks: restoreTask, notes: restoreNote, habits: restoreHabit, transactions: restoreTransaction };
 
   async function act(action: () => void | Promise<void>, success?: string) {
     try {
@@ -452,7 +469,7 @@ export function SyncSettingsApp() {
               {snapshot.files.map(file => (
                 <button key={file.path} type="button" dir="ltr" onClick={() => selectFile(file)}
                   className={`w-full p-3 rounded-xl border text-left font-mono text-xs flex items-center justify-between ${selectedPath === file.path ? 'border-sky-500 bg-sky-500/10' : 'border-slate-200 dark:border-slate-800'}`}>
-                  <span className="truncate">{file.path}</span><FileCode2 className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{file.path}</span><VaultFileIcon file={file} />
                 </button>
               ))}
             </div>
@@ -601,8 +618,7 @@ export function SyncSettingsApp() {
             <p className="text-xs text-slate-500 leading-relaxed">
               جرّب كيف يتعامل HZ Life OS بصريًا مع حالات التحميل أو انقطاع الشبكة أو أخطاء المزامنة في أي نسخة تصميم.
             </p>
-            {platform === 'Android' && <button type="button" className="px-3 py-2 rounded-lg bg-sky-600 text-white text-xs"
-              onClick={() => void act(() => nativeRequest<void>('system.notifications'))}>إدارة إذن الإشعارات</button>}
+            <button type="button" className="px-3 py-2 rounded-lg bg-sky-600 text-white text-xs" onClick={openNotificationGuide}>إعداد الإشعارات</button>
             {platform === 'Linux' && <label className="flex gap-2 text-xs"><input type="checkbox" checked={settings.linuxTrayEnabled}
               onChange={event => updateSettings({ linuxTrayEnabled: event.target.checked })} /> تابع المزامنة والتنبيهات من Tray عند إغلاق النافذة</label>}
             <div className="grid grid-cols-2 gap-2.5 text-xs">
@@ -741,7 +757,7 @@ export function SyncSettingsApp() {
             <ul className="space-y-2">
               {trashItems.map(({ file, title, record }, index) => (
                 <li key={file.path + index} className="p-3 rounded-xl bg-subtle flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span dir={record ? 'auto' : 'ltr'} className="min-w-0 wrap-anywhere">{title}</span>
+                  <span className="min-w-0 flex items-center gap-2"><VaultFileIcon file={file} /><span dir={record ? 'auto' : 'ltr'} className="wrap-anywhere">{title}</span></span>
                   <div className="flex flex-wrap items-center gap-2">
                     <button type="button" className="px-2 py-1.5 rounded-lg text-sky-700 dark:text-sky-300 hover:bg-sky-500/10 flex items-center gap-1"
                       onClick={() => record ? restoreRecord[record.kind](record.id) : void act(() => vault.restore(file), 'تمت الاستعادة')}>

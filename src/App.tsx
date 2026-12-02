@@ -1,3 +1,4 @@
+import { NotificationGuide } from './components/NotificationGuide';
 import { useEffect, useState } from 'react';
 import { appsScriptWorkspaceUrl, connectGoogle, googleConfigured, googleWorkspaceScope, readNativeAccount, webAccount, webRpc, type GoogleAccount } from './vault/google';
 import { nativeRequest, platform } from './vault/platform';
@@ -55,7 +56,7 @@ function AppRouter() {
     }
   };
 
-  return <Shell>{renderApp()}</Shell>;
+  return <Shell>{renderApp()}<NotificationGuide /></Shell>;
 }
 
 function SharedWorkspaceLink({ account }: { account: GoogleAccount }) {

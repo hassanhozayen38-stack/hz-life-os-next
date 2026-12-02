@@ -251,6 +251,11 @@ export interface TransactionItem {
   receiptName?: string;
   splitNote?: string;
   importKey?: string;
+  createdAt?: string;
+  deletedAt?: string;
+  excludedDates?: string[];
+  linkedTransferId?: string;
+  deletedWithTransfer?: boolean;
 }
 
 export interface BudgetItem {

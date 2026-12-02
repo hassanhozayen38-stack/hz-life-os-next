@@ -21,8 +21,8 @@ export interface VaultTarget {
 
 export function trashedRecord(file: VaultFile) {
   const { kind, record } = decodeRecord(file);
-  if ((kind === 'tasks' || kind === 'notes' || kind === 'habits') && record.deletedAt) {
-    return { kind, id: record.id, title: String(record.title) };
+  if ((kind === 'tasks' || kind === 'notes' || kind === 'habits' || kind === 'transactions') && record.deletedAt) {
+    return { kind, id: record.id, title: String(record.title ?? record.category ?? record.id) };
   }
 }
 

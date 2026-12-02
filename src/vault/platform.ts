@@ -16,7 +16,7 @@ export interface WidgetSummary {
   accent: string;
   endsAt?: number;
   item?: string;
-  rows?: { id: string; title: string; detail?: string; done?: boolean; answer?: string }[];
+  rows?: { id: string; title: string; detail?: string; done?: boolean; answer?: string; color?: string }[];
   date?: string;
 }
 export interface NativeBridge {

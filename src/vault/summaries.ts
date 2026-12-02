@@ -81,9 +81,9 @@ export function buildWidgetSummaries(input: {
   const sections: Record<string, Partial<WidgetSummary>> = {
     home: { detail: `${tasks.length} مهام اليوم` },
     tasks: { detail: 'كل مهام اليوم مكتملة', rows: tasks.map(task => ({ id: task.id, title: task.title, detail: task.startTime })) },
-    calendar: { detail: 'مفيش أحداث اليوم', rows: events.map(event => ({ id: event.id, title: event.title,
+    calendar: { detail: 'مفيش أحداث اليوم', rows: events.map(event => ({ id: event.id, title: event.title, color: event.color,
       detail: event.allDay ? 'طول اليوم' : [event.startTime, event.endTime].filter(Boolean).join(' – ') })) },
-    habits: { detail: 'مفيش عادات نشطة', rows: habits.map(habit => ({ id: habit.id, title: habit.title, done: isHabitCompletedOnDate(habit, date),
+    habits: { detail: 'مفيش عادات نشطة', rows: habits.map(habit => ({ id: habit.id, title: habit.title, color: habit.color, done: isHabitCompletedOnDate(habit, date),
       detail: habit.type === 'quantity' ? `${typeof habit.logs[date] === 'number' ? habit.logs[date] : 0} / ${habit.target ?? 1} ${habit.unit ?? ''}` : undefined })) },
     para: { detail: `${input.paraItems.filter(item => item.kind === 'project' && !item.deletedAt).length} مشروعات` },
     focus: { detail: input.focusTimer.running ? 'جلسة جارية' : 'ابدأ المؤقت', endsAt: input.focusTimer.running ? input.focusTimer.endsAt : undefined },
@@ -91,7 +91,7 @@ export function buildWidgetSummaries(input: {
     knowledge: { detail: cards.length ? `${cards.length} بطاقات للمراجعة اليوم` : '✓ خلّصت مراجعات اليوم',
       rows: cards.map(card => ({ id: card.id, title: card.front, answer: card.back })) },
     finances: { detail: 'الرصيد مقفول' },
-    relationships: { detail: 'مفيش متابعات اليوم', rows: people.map(person => ({ id: person.id, title: person.name, detail: person.relation })) },
+    relationships: { detail: 'مفيش متابعات اليوم', rows: people.map(person => ({ id: person.id, title: person.name, color: person.color, detail: person.relation })) },
     journal: { detail: input.journalEntries.some(entry => entry.date === date) ? 'افتح تدوينة اليوم' : 'اكتب تدوينة اليوم' },
     settings: { detail: input.account ? 'حساب Google مرتبط' : 'مساحة محلية' },
   };

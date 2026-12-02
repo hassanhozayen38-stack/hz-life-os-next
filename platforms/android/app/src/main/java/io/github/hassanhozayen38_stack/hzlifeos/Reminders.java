@@ -30,6 +30,38 @@ public final class Reminders extends BroadcastReceiver {
         notifications.createNotificationChannel(channel);
     }
 
+    private static final String FOCUS_CHANNEL = "hz-focus-session";
+
+    static void focus(Context context, String scope, long deadline) {
+        var manager = context.getSystemService(NotificationManager.class);
+        if (deadline <= System.currentTimeMillis() || !manager.areNotificationsEnabled()) {
+            manager.cancel("hz-focus-active", 0);
+            return;
+        }
+        var channel = new NotificationChannel(FOCUS_CHANNEL, "جلسة التركيز", NotificationManager.IMPORTANCE_LOW);
+        channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
+        manager.createNotificationChannel(channel);
+        var open = new Intent(context, MainActivity.class).setAction("hz.focus.open").putExtra("app", "focus").putExtra("scope", scope);
+        var notification = new Notification.Builder(context, FOCUS_CHANNEL).setSmallIcon(R.drawable.hz_logo)
+            .setContentTitle("جلسة تركيز HZ Life OS").setContentText("المؤقت شغّال")
+            .setWhen(deadline).setUsesChronometer(true).setChronometerCountDown(true).setOnlyAlertOnce(true)
+            .setOngoing(true).setTimeoutAfter(Math.max(1, deadline - System.currentTimeMillis())).setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setContentIntent(PendingIntent.getActivity(context, 0, open, FLAGS))
+            .addAction(new Notification.Action.Builder(null, "إيقاف مؤقت", Widgets.action(context, scope, Widgets.Focus.class, "focus", 0, false, "focus-pause")).build())
+            .addAction(new Notification.Action.Builder(null, "تخطّي", Widgets.action(context, scope, Widgets.Focus.class, "focus", 0, false, "focus-skip")).build())
+            .build();
+        manager.notify("hz-focus-active", 0, notification);
+    }
+
+    static void test(Context context) {
+        var manager = context.getSystemService(NotificationManager.class);
+        if (!manager.areNotificationsEnabled()) throw new IllegalStateException("اسمح بالإشعارات من إعدادات الجهاز");
+        channel(context);
+        manager.notify("hz-test", 0, new Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.hz_logo)
+            .setContentTitle("إشعار تجريبي من HZ Life OS").setContentText("تنبيهات التطبيق شغّالة على الجهاز")
+            .setAutoCancel(true).build());
+    }
+
     private static Map<String, JSONObject> entries(JSONArray items) throws Exception {
         Map<String, JSONObject> result = new LinkedHashMap<>();
         for (int i = 0; i < items.length(); i++) {
@@ -99,6 +131,7 @@ public final class Reminders extends BroadcastReceiver {
                 return;
             }
             if ("focus".equals(item.optString("app"))) {
+                focus(context, active, 0);
                 WidgetQueue.enqueue(context, active, "focus-end", Long.toString(item.getLong("at")), null);
             }
             if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;

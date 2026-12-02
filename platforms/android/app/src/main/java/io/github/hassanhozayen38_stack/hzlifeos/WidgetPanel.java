@@ -77,7 +77,13 @@ public final class WidgetPanel extends Activity {
         panel.setScaleX(0.96f);
         panel.setScaleY(0.96f);
         panel.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(210).setInterpolator(new DecelerateInterpolator()).start();
-        if (finance) pinScreen(null); else review(false);
+        if (finance && canUseBiometric()) {
+            start("الماليات");
+            var status = text("استخدم البصمة لفتح الماليات", 15, muted());
+            button("إلغاء", false, this::finish);
+            root.post(() -> { if (!isFinishing() && !isDestroyed()) biometricPrompt(status, true); });
+        } else if (finance) pinScreen(null);
+        else review(false);
     }
 
     @Override protected void onStart() {
@@ -191,16 +197,18 @@ public final class WidgetPanel extends Activity {
         if (!scope.equals(WidgetQueue.scope(this))) { finish(); return; }
         authenticated = true;
         pinAuthenticated = withPin;
-        if (addFirst) transaction(null); else balance();
+        if (addFirst) transaction(null);
+        else if (!withPin && WidgetBalance.reveal(this, scope)) finish();
+        else balance();
     }
 
-    private void biometricPrompt(TextView status) {
+    private void biometricPrompt(TextView status, boolean automatic) {
         if (!canUseBiometric()) return;
         biometric = new CancellationSignal();
         requestingBiometric = true;
         new BiometricPrompt.Builder(this).setTitle("فتح ماليات HZ Life OS")
             .setAllowedAuthenticators(STRONG_BIOMETRIC)
-            .setNegativeButton("استخدم الرقم السري", getMainExecutor(), (dialog, which) -> requestingBiometric = false)
+            .setNegativeButton(automatic ? "إلغاء" : "استخدم الرقم السري", getMainExecutor(), (dialog, which) -> { requestingBiometric = false; if (automatic) finish(); })
             .build().authenticate(biometric, getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
                 @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
                     requestingBiometric = false;
@@ -208,7 +216,9 @@ public final class WidgetPanel extends Activity {
                 }
                 @Override public void onAuthenticationError(int code, CharSequence message) {
                     requestingBiometric = false;
+                    if (automatic && code == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED) { finish(); return; }
                     status.setText(message);
+                    if (automatic) button("استخدم الرقم السري", false, () -> pinScreen(null));
                 }
             });
     }
@@ -258,13 +268,17 @@ public final class WidgetPanel extends Activity {
                 } catch (Exception error) { runOnUiThread(() -> { submit[0].setEnabled(true); status.setText("تعذّر فتح الماليات."); }); }
             });
         });
-        if (!creating && config.optBoolean("biometric") && canUseBiometric()) button("استخدم البصمة", false, () -> biometricPrompt(status));
+        if (!creating && config.optBoolean("biometric") && canUseBiometric()) button("استخدم البصمة", false, () -> biometricPrompt(status, false));
         button("إغلاق", false, this::finish);
     }
 
     private void balance() {
         financeVisible = true;
         start("إجمالي رصيد المحافظ");
+        if (!pinAuthenticated && Build.VERSION.SDK_INT >= 31 && !getSystemService(android.app.AlarmManager.class).canScheduleExactAlarms()) {
+            text("فعّل «المنبّهات والتذكيرات» عشان الرصيد يظهر في الويدجت ويتخفى تلقائيًا بعد ١٠ دقايق.", 13, muted());
+            button("إعدادات المنبّهات والتذكيرات", false, () -> NotificationSetup.open(this, "alarms"));
+        }
         try {
             var balances = financeData().optJSONArray("balances");
             if (balances == null || balances.length() == 0) text("مفيش محافظ مضافة للإجمالي.", 14, muted());
@@ -302,6 +316,36 @@ public final class WidgetPanel extends Activity {
         return field;
     }
 
+    private android.widget.AdapterView.OnItemSelectedListener selection(Runnable update) {
+        return new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) { update.run(); }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+        };
+    }
+
+    private View categoryRow(JSONObject node) {
+        var row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        row.setPadding(dp(7), dp(5), dp(7), dp(5));
+        row.setBackgroundColor(light ? 0xfff8fafc : 0xff111b30);
+        var icon = new android.widget.ImageView(this);
+        int drawable = getResources().getIdentifier(node.optString("icon"), "drawable", getPackageName());
+        if (drawable != 0) icon.setImageResource(drawable);
+        int color;
+        try { color = Color.parseColor(node.optString("color")); } catch (IllegalArgumentException invalid) { color = 0xff0369a1; }
+        icon.setBackground(shape(color, 20));
+        icon.setPadding(dp(6), dp(6), dp(6), dp(6));
+        row.addView(icon, new LinearLayout.LayoutParams(dp(30), dp(30)));
+        var name = new TextView(this);
+        name.setTextColor(ink());
+        String sub = node.optString("subCategory");
+        name.setText(node.optString("name") + (sub.isBlank() ? "" : " · " + sub));
+        name.setPadding(dp(8), 0, dp(8), 0);
+        row.addView(name);
+        return row;
+    }
+
     private void transaction(String error) {
         financeVisible = true;
         start("إضافة معاملة");
@@ -321,9 +365,70 @@ public final class WidgetPanel extends Activity {
         }
         text("المحفظة", 12, muted());
         var wallet = select(labels);
-        var type = select(new String[]{"مصروف", "دخل"});
+        var type = select(new String[]{"مصروف", "دخل", "تحويل بين المحافظ"});
+        var destination = select(labels);
+        destination.setPrompt("إلى محفظة");
+        var feeKind = select(new String[]{"رسوم تحويل · اختياري", "رسوم سحب · اختياري"});
+        var fee = field("المصاريف (اختياري)", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 16);
         var amount = field("المبلغ، مثال ١٢٫٥٠", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 16);
-        var category = field("الفئة", InputType.TYPE_CLASS_TEXT, 80);
+        var category = new Spinner(this);
+        body.addView(category, new LinearLayout.LayoutParams(-1, dp(46)));
+        var priorities = new LinearLayout(this);
+        priorities.setOrientation(LinearLayout.HORIZONTAL);
+        body.addView(priorities, new LinearLayout.LayoutParams(-1, -2));
+        String[] codes = {"essential", "normal", "leisure"};
+        String[] names = {"☺ أساسي", "😐 عادي", "😡 ترفيهي"};
+        int[] colors = {0xff128044, 0xff956200, 0xffbb2f56};
+        int[] priority = {1};
+        Button[] choicesPriority = new Button[3];
+        Runnable markPriority = () -> {
+            for (int index = 0; index < 3; index++) {
+                choicesPriority[index].setSelected(index == priority[0]);
+                choicesPriority[index].setBackground(shape(index == priority[0] ? colors[index] : light ? 0xffe4eaf3 : 0xff233250, 10));
+                choicesPriority[index].setTextColor(index == priority[0] ? Color.WHITE : ink());
+            }
+        };
+        for (int index = 0; index < codes.length; index++) {
+            final int selected = index;
+            var option = new Button(this);
+            option.setText(names[index]);
+            option.setTextSize(12);
+            option.setAllCaps(false);
+            priorities.addView(option, new LinearLayout.LayoutParams(0, dp(44), 1));
+            choicesPriority[index] = option;
+            option.setOnClickListener(view -> { priority[0] = selected; markPriority.run(); });
+        }
+        markPriority.run();
+        JSONArray catalog;
+        try { catalog = financeData().optJSONArray("categories"); }
+        catch (Exception unavailable) { catalog = null; }
+        final JSONArray categories = catalog == null ? new JSONArray() : catalog;
+        type.setOnItemSelectedListener(selection(() -> {
+            boolean spending = type.getSelectedItemPosition() == 0;
+            boolean transfer = type.getSelectedItemPosition() == 2;
+            destination.setVisibility(transfer ? View.VISIBLE : View.GONE);
+            feeKind.setVisibility(transfer ? View.VISIBLE : View.GONE);
+            fee.setVisibility(transfer ? View.VISIBLE : View.GONE);
+            category.setVisibility(transfer ? View.GONE : View.VISIBLE);
+            var options = new java.util.ArrayList<JSONObject>();
+            for (int index = 0; index < categories.length(); index++) {
+                var node = categories.optJSONObject(index);
+                if (node == null) continue;
+                var group = node.optString("group");
+                if (spending ? !group.equals("income") : group.equals("income")) options.add(node);
+            }
+            category.setAdapter(new ArrayAdapter<JSONObject>(this, android.R.layout.simple_spinner_dropdown_item, options) {
+                @Override public View getView(int position, View view, android.view.ViewGroup parent) { return categoryRow(getItem(position)); }
+                @Override public View getDropDownView(int position, View view, android.view.ViewGroup parent) { return categoryRow(getItem(position)); }
+            });
+            priorities.setVisibility(spending ? View.VISIBLE : View.GONE);
+        }));
+        category.setOnItemSelectedListener(selection(() -> {
+            if (!(category.getSelectedItem() instanceof JSONObject node)) return;
+            priority[0] = java.util.List.of(codes).indexOf(node.optString("priority", "normal"));
+            if (priority[0] < 0) priority[0] = 1;
+            markPriority.run();
+        }));
         var note = field("وصف اختياري", InputType.TYPE_CLASS_TEXT, 400);
         var status = text(error == null ? "" : error, 13, muted());
         button("حفظ المعاملة", true, () -> {
@@ -335,9 +440,25 @@ public final class WidgetPanel extends Activity {
                 return;
             }
             try {
-                var data = new JSONObject().put("amount", value).put("type", type.getSelectedItemPosition() == 0 ? "expense" : "income")
-                    .put("category", category.getText().toString()).put("note", note.getText().toString());
-                if (!WidgetQueue.enqueue(this, scope, "finances", choices.getJSONObject(wallet.getSelectedItemPosition()).getString("id"), data)) {
+                int selected = type.getSelectedItemPosition();
+                String source = choices.getJSONObject(wallet.getSelectedItemPosition()).getString("id");
+                var data = new JSONObject().put("amount", value).put("type", selected == 0 ? "expense" : selected == 1 ? "income" : "transfer")
+                    .put("note", note.getText().toString());
+                if (selected == 2) {
+                    String to = choices.getJSONObject(destination.getSelectedItemPosition()).getString("id");
+                    if (to.equals(source)) { status.setText("اختَر محفظة مختلفة للتحويل إليها."); return; }
+                    String extra = WidgetPin.pinDigits(fee.getText()).trim().replace('٫', '.').replace(',', '.');
+                    if (!extra.isBlank() && !extra.matches("(?:[0-9]+(?:\\.[0-9]{0,2})?|\\.[0-9]{1,2})")) {
+                        status.setText("اكتب الرسوم حتى خانتين عشريتين."); return;
+                    }
+                    data.put("category", "تحويل رصيد").put("toWalletId", to).put("feeAmount", extra)
+                        .put("feeCategory", feeKind.getSelectedItemPosition() == 1 ? "رسوم سحب" : "رسوم تحويل");
+                } else {
+                    if (!(category.getSelectedItem() instanceof JSONObject node)) { status.setText("اختَر فئة المعاملة"); return; }
+                    data.put("category", node.getString("name")).put("subCategory", node.opt("subCategory"));
+                    if (selected == 0) data.put("priority", codes[priority[0]]);
+                }
+                if (!WidgetQueue.enqueue(this, scope, "finances", source, data)) {
                     finish();
                     return;
                 }
