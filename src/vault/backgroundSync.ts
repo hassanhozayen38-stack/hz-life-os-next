@@ -61,13 +61,13 @@ export async function publishAndroidWidgets(vault: MarkdownVault, scope: string,
   const timer = getWidgetTimer(vault);
   const info = {
     account, focusTimer: timer, tasks: vault.read('tasks', []), habits: vault.read('habits', []),
-    calendarEvents: [...vault.read<Parameters<typeof buildWidgetSummaries>[0]['calendarEvents'][number]>('calendarEvents', []), ...googleEvents],
-    books: vault.read('books', []), people: vault.read('people', []), debts: vault.read('debts', []), flashcards: vault.read('flashcards', []),
-    paraItems: vault.read('paraItems', []), notes: vault.read('notes', []), journalEntries: vault.read('journalEntries', []),
+    calendarEvents: [...vault.active<Parameters<typeof buildWidgetSummaries>[0]['calendarEvents'][number]>('calendarEvents'), ...googleEvents],
+    books: vault.active('books'), people: vault.active('people'), debts: vault.active('debts'), flashcards: vault.active('flashcards'),
+    paraItems: vault.active('paraItems'), notes: vault.active('notes'), journalEntries: vault.active('journalEntries'),
   } satisfies Parameters<typeof buildWidgetSummaries>[0];
   await nativeRequest('system.update', {
     scope, reminders: buildReminders({ ...info, events: info.calendarEvents, timer }), widgets: buildWidgetSummaries(info),
-    finance: financeWidgetData(walletBalances(vault.read<WalletItem>('wallets', []), vault.read<TransactionItem>('transactions', [])),
+    finance: financeWidgetData(walletBalances(vault.active<WalletItem>('wallets'), vault.read<TransactionItem>('transactions', [])),
       vault.read<{ id: string; value: Record<string, ExpensePriority> }>('preferences', []).find(item => item.id === 'finance')?.value),
     theme: settings?.theme ?? 'dark', tray: settings?.linuxTrayEnabled ?? true,
   });

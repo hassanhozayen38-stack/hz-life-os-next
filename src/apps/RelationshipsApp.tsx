@@ -1,3 +1,4 @@
+import { TrashRecordButton } from '../components/TrashRecordButton';
 import React, { useEffect, useState } from 'react';
 import { Cake, Calendar, Check, FolderKanban, MessageCircle, Plus, X } from 'lucide-react';
 import { useLifeOS } from '../store/LifeOSContext';
@@ -155,6 +156,7 @@ export function RelationshipsApp() {
                   <Calendar className="w-3.5 h-3.5" />
                   <span>عرض في التقويم</span>
                 </button>
+                <TrashRecordButton kind="people" id={selected.id} label={selected.name} />
               </div>
 
               <div className="grid grid-cols-2 gap-3 text-xs">
@@ -254,6 +256,8 @@ export function RelationshipsApp() {
                     <div className="flex items-center justify-between text-[11px] text-slate-500">
                       <span>{lg.channel}</span>
                       <span className="font-mono-num">{lg.date}</span>
+                      <button type="button" aria-label={`إزالة متابعة ${lg.date}`} className="p-1 text-rose-500" onClick={() =>
+                        updatePerson(selected.id, { logs: selected.logs.filter(log => log.id !== lg.id) })}><X className="size-3.5" /></button>
                     </div>
                     <p className="text-slate-800 dark:text-slate-200">{lg.note}</p>
                   </div>

@@ -1,13 +1,50 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { decodeRecord, encodeRecord, indexFiles, sameFile, type VaultFile } from './markdown';
-import { MarkdownVault, type VaultTarget } from './vault';
+import { MarkdownVault, trashedRecord, type VaultTarget } from './vault';
 import { bankRows } from './csv';
 
 const makeNote = (text: string, path?: string) => encodeRecord('notes', {
   id: 'n1', title: 'ملاحظة', category: 'عام', tags: [], attachments: [],
   pinned: false, favorite: false, updatedAt: '2026-11-30', revisions: [], content: text,
 }, path);
+
+test('a deleted project or area syncs as recoverable trash without deleting its tasks', async () => {
+  const target = new MemoryTarget();
+  const first = new MarkdownVault('para-first', false);
+  const second = new MarkdownVault('para-second', false);
+  first.importFiles([
+    encodeRecord('paraItems', { id: 'area', title: 'Area', kind: 'area', coverMode: 'color_icon', color: '#fff', iconName: 'Folder' }),
+    encodeRecord('paraItems', { id: 'project', title: 'Project', kind: 'project', areaId: 'area', coverMode: 'color_icon', color: '#fff', iconName: 'Folder' }),
+    encodeRecord('tasks', { id: 'task', title: 'Task', status: 'todo', priority: 'high', tags: [], subtasks: [], attachments: [], projectId: 'project' }),
+  ]);
+  await first.sync('drive', target);
+  await second.sync('drive', target);
+  assert.equal(first.trashRecord('paraItems', 'area'), true);
+  assert.equal(first.trashRecord('paraItems', 'project'), true);
+  await first.sync('drive', target);
+  await second.sync('drive', target);
+  assert.deepEqual(second.active('paraItems'), []);
+  assert.equal(second.active('tasks').length, 1);
+  assert.deepEqual(second.getSnapshot().files.map(trashedRecord).flatMap(record => record ? [record.title] : []).sort(), ['Area', 'Project']);
+  assert.equal(second.restoreRecord('paraItems', 'area'), true);
+  assert.equal(second.restoreRecord('paraItems', 'project'), true);
+  await second.sync('drive', target);
+  await first.sync('drive', target);
+  assert.equal(first.active<{ id: string; areaId?: string }>('paraItems').find(item => item.id === 'project')?.areaId, 'area');
+});
+
+test('an older embedded reading note can move to trash and restore without duplicating it', () => {
+  const vault = new MarkdownVault('legacy-book', false);
+  const highlight = { id: 'h-1', bookId: 'b-1', page: 4, chapter: 'Chapter', quote: 'Quote', createdAt: '2026-11-30', note: 'Saved' };
+  vault.importFiles([encodeRecord('books', { id: 'b-1', title: 'Book', status: 'reading', totalPages: 40, chapters: [], bookmarks: [], highlights: [highlight], categories: [] })]);
+  assert.equal(vault.trashReadingNote('b-1', 'h-1'), 'h-1');
+  assert.equal(vault.trashReadingNote('b-1', 'h-1'), undefined);
+  assert.deepEqual(vault.active('readingNotes'), []);
+  assert.equal(vault.restoreRecord('readingNotes', 'h-1'), true);
+  assert.deepEqual(vault.active('readingNotes'), [highlight]);
+  assert.deepEqual(vault.active<{ highlights: unknown[] }>('books')[0].highlights, []);
+});
 
 class MemoryTarget implements VaultTarget {
   files: VaultFile[] = [];

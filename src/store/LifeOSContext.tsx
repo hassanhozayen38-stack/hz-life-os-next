@@ -62,7 +62,7 @@ import {
   type SrsRating,
 } from '../utils/lifeOsLogic';
 import { playLifeOsSound } from '../utils/sound';
-import { MarkdownVault, useRecords, useVaultValue } from '../vault/vault';
+import { isActiveRecord, MarkdownVault, useActiveRecords, useRecords, useVaultValue } from '../vault/vault';
 import { googleCalendar, googleConfigured, googleTarget, googleWorkspaceScope, type GoogleAccount } from '../vault/google';
 import { directoryVault, nativeRequest, nativeVault, platform, storeDirectory } from '../vault/platform';
 import { APP_REGISTRY } from '../data/appRegistry';
@@ -404,19 +404,19 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   }, [account, vaultState.files, syncNow, vault]);
 
   const [tasks, setTasks] = useRecords<TaskItem>(vault, 'tasks');
-  const [calendarEvents, setCalendarEvents] = useRecords<CalendarEventItem>(vault, 'calendarEvents');
-  const [paraItems, setParaItems] = useRecords<ParaItem>(vault, 'paraItems');
+  const [calendarEvents, setCalendarEvents] = useActiveRecords<CalendarEventItem>(vault, 'calendarEvents');
+  const [paraItems, setParaItems] = useActiveRecords<ParaItem>(vault, 'paraItems');
   const [habits, setHabits] = useRecords<HabitItem>(vault, 'habits');
-  const [focusSessions, setFocusSessions] = useRecords<FocusSessionRecord>(vault, 'focusSessions');
-  const [storedBooks, setBooks] = useRecords<BookItem>(vault, 'books');
-  const [readingNotes, setReadingNotes] = useRecords<BookHighlight>(vault, 'readingNotes');
+  const [focusSessions, setFocusSessions] = useActiveRecords<FocusSessionRecord>(vault, 'focusSessions');
+  const [storedBooks, setBooks] = useActiveRecords<BookItem>(vault, 'books');
+  const [readingNotes, setReadingNotes] = useActiveRecords<BookHighlight>(vault, 'readingNotes');
   const books = useMemo(() => storedBooks.map(book => ({
     ...book, highlights: [...readingNotes.filter(note => note.bookId === book.id), ...book.highlights],
   })), [storedBooks, readingNotes]);
-  const [inboxCaptures, setInboxCaptures] = useRecords<InboxCaptureItem>(vault, 'inboxCaptures');
+  const [inboxCaptures, setInboxCaptures] = useActiveRecords<InboxCaptureItem>(vault, 'inboxCaptures');
   const [notes, setNotes] = useRecords<KnowledgeNote>(vault, 'notes');
-  const [flashcards, setFlashcards] = useRecords<FlashcardItem>(vault, 'flashcards');
-  const [storedWallets, setWallets] = useRecords<WalletItem>(vault, 'wallets');
+  const [flashcards, setFlashcards] = useActiveRecords<FlashcardItem>(vault, 'flashcards');
+  const [storedWallets, setWallets] = useActiveRecords<WalletItem>(vault, 'wallets');
   const [storedTransactions] = useRecords<TransactionItem>(vault, 'transactions');
   const transactions = useMemo(() => activeTransactions(storedTransactions), [storedTransactions]);
   const [financePrefs, setFinancePrefs] = useRecords<{ id: string; value: Record<string, ExpensePriority> }>(vault, 'preferences');
@@ -427,15 +427,15 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     }]);
   }, [setFinancePrefs]);
   const wallets = useMemo(() => walletBalances(storedWallets, transactions), [storedWallets, transactions]);
-  const [storedBudgets, setBudgets] = useRecords<BudgetItem>(vault, 'budgets');
+  const [storedBudgets, setBudgets] = useActiveRecords<BudgetItem>(vault, 'budgets');
   const budgets = useMemo(() => storedBudgets.map(budget => ({ ...budget, spent: transactions.filter(tx =>
     tx.type === 'expense' && tx.category === budget.category && tx.date.startsWith(TODAY_ISO.slice(0, 7))
   ).reduce((total, tx) => total + Math.round(tx.amount * 100), 0) / 100 })), [storedBudgets, transactions]);
-  const [savingsGoals, setSavingsGoals] = useRecords<SavingsGoalItem>(vault, 'savingsGoals');
-  const [debts, setDebts] = useRecords<DebtItem>(vault, 'debts');
-  const [people, setPeople] = useRecords<PersonItem>(vault, 'people');
-  const [journalEntries, setJournalEntries] = useRecords<JournalEntry>(vault, 'journalEntries');
-  const [savedNotifications, setNotifications] = useRecords<NotificationItem>(vault, 'notifications');
+  const [savingsGoals, setSavingsGoals] = useActiveRecords<SavingsGoalItem>(vault, 'savingsGoals');
+  const [debts, setDebts] = useActiveRecords<DebtItem>(vault, 'debts');
+  const [people, setPeople] = useActiveRecords<PersonItem>(vault, 'people');
+  const [journalEntries, setJournalEntries] = useActiveRecords<JournalEntry>(vault, 'journalEntries');
+  const [savedNotifications, setNotifications] = useActiveRecords<NotificationItem>(vault, 'notifications');
 
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [journeys, setJourneys] = useState<JourneyProgress>({
@@ -1108,7 +1108,7 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
 
   const convertCapture = useCallback(
     (captureId: string, target: 'note' | 'task' | 'project' | 'review' | 'journal' | 'resource', answer?: string) => {
-      const cap = vault.read<InboxCaptureItem>('inboxCaptures', []).find(capture => capture.id === captureId);
+      const cap = vault.read<InboxCaptureItem>('inboxCaptures', []).find(capture => capture.id === captureId && isActiveRecord(capture));
       if (!cap || target === 'review' && !answer?.trim()) return;
       const title = cap.text.split('\n')[0].trim().slice(0, 72);
       if (target === 'note') {
@@ -1126,10 +1126,10 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
         }, ...previous]);
       } else if (target === 'journal') {
         setJournalEntries(previous => {
-          const entry = previous.find(item => item.date === TODAY_ISO && (!item.reviewType || item.reviewType === 'daily'));
+          const entry = previous.find(item => isActiveRecord(item) && item.date === TODAY_ISO && (!item.reviewType || item.reviewType === 'daily'));
           if (entry) return previous.map(item => item.id === entry.id ? { ...item, content: [item.content, cap.text].filter(Boolean).join('\n\n') } : item);
           return [{
-            id: `journal-${TODAY_ISO}`, date: TODAY_ISO, title: 'تدوينة اليوم', content: cap.text, isDraft: true,
+            id: `journal-${crypto.randomUUID()}`, date: TODAY_ISO, title: 'تدوينة اليوم', content: cap.text, isDraft: true,
             mood: 'هادئ', energy: 3, gratitude: [], photos: [], reviewType: 'daily',
           }, ...previous];
         });
@@ -1374,11 +1374,10 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   const saveJournalEntry = useCallback(
     (entry: JournalEntry) => {
       setJournalEntries((prev) => {
-        const exists = prev.some((j) => j.id === entry.id || j.date === entry.date);
-        if (exists) {
-          return prev.map((j) => (j.id === entry.id || j.date === entry.date ? entry : j));
-        }
-        return [entry, ...prev];
+        const existing = prev.find(j => isActiveRecord(j) && (j.id === entry.id || j.date === entry.date));
+        if (existing) return prev.map(j => j.id === existing.id ? { ...entry, id: existing.id } : j);
+        const id = prev.some(j => j.id === entry.id) ? `journal-${crypto.randomUUID()}` : entry.id;
+        return [{ ...entry, id }, ...prev];
       });
       pushToast({ message: entry.isDraft ? 'تم حفظ المسودة في اليوميات' : 'تم حفظ تدوينة اليوميات', tone: 'success' });
     },

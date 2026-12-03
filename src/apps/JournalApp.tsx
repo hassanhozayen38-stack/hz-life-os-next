@@ -1,3 +1,4 @@
+import { TrashRecordButton } from '../components/TrashRecordButton';
 import { googlePhotosLink, localImage } from '../vault/image';
 import { collectPhotosSelection, googlePhotosPickerAvailable, readJournalPhoto, startPhotosPicker, uploadJournalPhoto, type GoogleAccount, type PhotosSession } from '../vault/google';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -8,6 +9,11 @@ import type { JournalEntry, JournalPhoto } from '../types/lifeos';
 import { isHabitCompletedOnDate, shiftIsoDate, TODAY_ISO } from '../utils/lifeOsLogic';
 
 const MOODS: JournalEntry['mood'][] = ['رائع', 'هادئ', 'مركز', 'مرهق', 'متوتر'];
+
+const emptyDraft = (date: string): JournalEntry => ({
+  id: `j-${date}`, date, title: `تدوينة ${date}`, content: '', isDraft: true, mood: 'هادئ',
+  energy: 4, gratitude: [], photos: [], reviewType: 'daily',
+});
 
 export function JournalApp() {
   const { account, journalEntries, saveJournalEntry, tasks, habits, books } = useLifeOS();
@@ -25,20 +31,7 @@ export function JournalApp() {
 
   const existing = journalEntries.find((j) => j.date === selectedDate);
 
-  const [draft, setDraft] = useState<JournalEntry>(
-    existing ?? {
-      id: `j-${selectedDate}`,
-      date: selectedDate,
-      title: '',
-      content: '',
-      isDraft: true,
-      mood: 'هادئ',
-      energy: 4,
-      gratitude: [],
-      photos: [],
-      reviewType: 'daily',
-    }
-  );
+  const [draft, setDraft] = useState<JournalEntry>(existing ?? emptyDraft(selectedDate));
   const [newGratitude, setNewGratitude] = useState('');
 
   const selectDate = (dateIso: string) => {
@@ -46,20 +39,7 @@ export function JournalApp() {
     setPreviewPhoto(undefined);
     setSelectedDate(dateIso);
     const found = journalEntries.find((j) => j.date === dateIso);
-    setDraft(
-      found ?? {
-        id: `j-${dateIso}`,
-        date: dateIso,
-        title: `تدوينة ${dateIso}`,
-        content: '',
-        isDraft: true,
-        mood: 'هادئ',
-        energy: 4,
-        gratitude: [],
-        photos: [],
-        reviewType: 'daily',
-      }
-    );
+    setDraft(found ?? emptyDraft(dateIso));
   };
 
   const recentDates = useMemo(() => Array.from({ length: 14 }, (_, i) => shiftIsoDate(TODAY_ISO, -i)), []);
@@ -134,6 +114,7 @@ export function JournalApp() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {existing && <TrashRecordButton kind="journalEntries" id={existing.id} label={existing.title || "التدوينة"} after={() => { setDraft(emptyDraft(selectedDate)); setPreviewPhoto(undefined); }} />}
           <button
             type="button"
             onClick={() => saveJournalEntry({ ...draft, isDraft: true })} disabled={photoBusy || Boolean(photosSession)}
@@ -346,8 +327,10 @@ export function JournalApp() {
             </div>
             <div className="space-y-1">
               {draft.gratitude.map((g, idx) => (
-                <div key={idx} className="px-3 py-1.5 rounded-lg bg-subtle">
-                  • {g}
+                <div key={idx} className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-subtle">
+                  <span>{g}</span>
+                  <button type="button" aria-label={`إزالة نقطة الامتنان ${g}`} className="p-1 text-rose-500"
+                    onClick={() => setDraft(previous => ({ ...previous, gratitude: previous.gratitude.filter((_, index) => index !== idx) }))}><X className="size-3.5" /></button>
                 </div>
               ))}
             </div>
@@ -425,8 +408,10 @@ export function JournalApp() {
                       : ph.source === 'google_photos' && googlePhotosLink(ph.url ?? '') ? <a href={googlePhotosLink(ph.url ?? '')} target="_blank" rel="noreferrer"
                         className="h-28 w-full bg-subtle flex flex-col items-center justify-center gap-2 text-xs"><ImageIcon className="size-5" /> فتح في Google Photos</a>
                       : <img src={ph.url} alt={ph.label} referrerPolicy="no-referrer" className="h-28 w-full object-cover" />}
-                    <div className="p-2 text-[11px] text-slate-500 truncate">
-                      {ph.label} ({ph.source === 'google_photos' ? 'Google Photos' : 'محلية'})
+                    <div className="flex items-center justify-between gap-2 p-2 text-[11px] text-slate-500">
+                      <span className="truncate">{ph.label} ({ph.source === 'google_photos' ? 'Google Photos' : 'محلية'})</span>
+                      <button type="button" aria-label={`إزالة ${ph.label} من التدوينة`} className="text-rose-500 p-1"
+                        onClick={() => setDraft(previous => ({ ...previous, photos: previous.photos.filter((_, index) => index !== idx) }))}><X className="size-3.5" /></button>
                     </div>
                   </div>
                 ))}

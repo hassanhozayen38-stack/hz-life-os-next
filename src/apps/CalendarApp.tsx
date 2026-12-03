@@ -1,3 +1,4 @@
+import { TrashRecordButton } from '../components/TrashRecordButton';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   Bell,
@@ -921,6 +922,18 @@ export function CalendarApp() {
             })}
           </div>
         </div>
+      )}
+
+      {calendarEvents.some(event => event.date === selectedDate && event.source === 'event' && !event.readOnly) && (
+        <section className="rounded-2xl border border-slate-500/25 bg-surface p-4 space-y-2">
+          <h2 className="font-bold text-sm">مواعيد التطبيق · {selectedDate}</h2>
+          {calendarEvents.filter(event => event.date === selectedDate && event.source === 'event' && !event.readOnly).map(event => (
+            <div key={event.id} className="flex items-center justify-between gap-2 rounded-xl bg-raised px-3 text-sm">
+              <div dir="auto">{event.title} <span className="text-xs text-slate-500">{event.startTime}</span></div>
+              <TrashRecordButton kind="calendarEvents" id={event.id} label={event.title} />
+            </div>
+          ))}
+        </section>
       )}
 
       {/* Quick Task on Date Modal */}

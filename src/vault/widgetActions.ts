@@ -3,7 +3,7 @@ import { activeTransactions, saveTransactionRecord, transferRecords } from './fi
 import type { FocusTimerState } from '../store/LifeOSContext';
 import type { FlashcardItem, FocusSessionRecord, HabitItem, PersonItem, TaskItem, TransactionItem, WalletItem, ExpensePriority } from '../types/lifeos';
 import { applyWalletTransaction, calculateNextSrsReview, getDefaultExpensePriority, isHabitCompletedOnDate, nextOccurrence, parseTransactionAmount, shiftIsoDate, todayIso } from '../utils/lifeOsLogic';
-import type { MarkdownVault } from './vault';
+import { isActiveRecord, type MarkdownVault } from './vault';
 
 export const EMPTY_FOCUS: FocusTimerState = {
   mode: 'focus', secondsLeft: 1500, running: false, round: 1, focusMinutes: 25, shortBreakMinutes: 5,
@@ -92,7 +92,7 @@ export function applyWidgetAction(vault: MarkdownVault, action: WidgetAction) {
           ? { ...habit, logs: { ...habit.logs, [date]: habit.type === 'quantity' ? habit.target ?? 1 : true } } : habit), []);
       break;
     case 'relationships':
-      vault.update<PersonItem>('people', previous => previous.map(person => person.id === item && person.lastContactDate < date
+      vault.update<PersonItem>('people', previous => previous.map(person => person.id === item && isActiveRecord(person) && person.lastContactDate < date
         ? { ...person, lastContactDate: date, nextFollowUpDate: shiftIsoDate(date, person.followUpDays ?? 7),
             logs: [{ id: 'cl-' + action.uid, date, note: 'متابعة من الويدجت', channel: 'تواصل مباشر' }, ...person.logs] }
         : person), []);
@@ -100,7 +100,7 @@ export function applyWidgetAction(vault: MarkdownVault, action: WidgetAction) {
     case 'knowledge': {
       const reviewedAt = new Date(action.at).toISOString();
       vault.update<FlashcardItem>('flashcards', previous => previous.map(card =>
-        card.id === item && card.dueDate <= date && !card.reviewHistory?.some(entry => entry.date === reviewedAt)
+        card.id === item && isActiveRecord(card) && card.dueDate <= date && !card.reviewHistory?.some(entry => entry.date === reviewedAt)
           ? { ...calculateNextSrsReview(card, 'good', date), reviewHistory: [...(card.reviewHistory ?? []), { date: reviewedAt, rating: 'good' }] }
           : card), []);
       break;
@@ -148,9 +148,10 @@ export function applyWidgetAction(vault: MarkdownVault, action: WidgetAction) {
     }
     case 'finances': {
       const { data } = action;
-      const wallet = vault.read<WalletItem>('wallets', []).find(entry => entry.id === item);
+      const wallets = vault.active<WalletItem>('wallets');
+      const wallet = wallets.find(entry => entry.id === item);
       if (!data || !wallet || !['income', 'expense', 'transfer'].includes(data.type)) return;
-      if (data.type === 'transfer' && (data.toWalletId === item || !vault.read<WalletItem>('wallets', []).some(row => row.id === data.toWalletId))) return;
+      if (data.type === 'transfer' && (data.toWalletId === item || !wallets.some(row => row.id === data.toWalletId))) return;
       const amount = parseTransactionAmount(data.amount);
       if (!Number.isFinite(amount) || amount <= 0) return;
       const id = 'tx-' + action.uid;

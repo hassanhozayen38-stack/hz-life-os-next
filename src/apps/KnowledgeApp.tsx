@@ -1,3 +1,4 @@
+import { TrashRecordButton } from '../components/TrashRecordButton';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpRight,
@@ -308,9 +309,14 @@ export function KnowledgeApp() {
                   {selectedNote.bookId && <button className="text-sky-500" onClick={() => navigateToApp('library', { focusItemId: selectedNote.bookPage ?
                     selectedNote.bookId + ':' + selectedNote.bookPage : selectedNote.bookId })}>فتح {selectedNote.bookPage ? 'صفحة الكتاب' : 'الكتاب'}</button>}
                 </div>
-                {!!selectedNote.attachments.length && <div className="grid grid-cols-2 gap-2">{selectedNote.attachments.map((attachment, index) =>
-                  attachmentUrl(attachment) ? <img key={index} src={attachmentUrl(attachment)} alt="مرفق الملاحظة" className="rounded-lg max-h-48" /> : null
-                )}</div>}
+                {!!selectedNote.attachments.length && <div className="grid grid-cols-2 gap-2">{selectedNote.attachments.map((attachment, index) => (
+                  <div key={index} className="space-y-1 rounded-xl bg-raised p-2">
+                    {attachmentUrl(attachment) && <img src={attachmentUrl(attachment)} alt="مرفق الملاحظة" className="rounded-lg max-h-48" />}
+                    <button type="button" className="text-xs text-rose-500" onClick={() => updateNote(selectedNote.id, {
+                      attachments: selectedNote.attachments.filter((_, itemIndex) => itemIndex !== index),
+                    })}>إزالة المرفق</button>
+                  </div>
+                ))}</div>}
                 {/* Editor / Preview */}
                 <div className={`grid gap-4 ${editorMode === 'split' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'}`}>
                   {(editorMode === 'edit' || editorMode === 'split') && (
@@ -463,6 +469,17 @@ export function KnowledgeApp() {
                 حفظ البطاقة
               </button>
             </form>
+            <details className="rounded-2xl border border-slate-500/25 bg-surface p-4 text-xs">
+              <summary className="cursor-pointer font-bold">إدارة بطاقات المراجعة</summary>
+              <div className="mt-2 max-h-64 overflow-y-auto space-y-1">
+                {flashcards.filter(card => selectedDeck === 'الكل' || card.deck === selectedDeck).map(card => (
+                  <div key={card.id} className="flex items-center justify-between gap-2 rounded-xl px-2 bg-raised">
+                    <span className="min-w-0 wrap-anywhere" dir="auto">{card.front}</span>
+                    <TrashRecordButton kind="flashcards" id={card.id} label={card.front} />
+                  </div>
+                ))}
+              </div>
+            </details>
           </aside>
 
           {/* Active Flashcard Review Stage */}
@@ -613,6 +630,7 @@ export function KnowledgeApp() {
                     onClick={() => { setCaptureId(cap.id); setCaptureTarget('note'); setCaptureAnswer(''); }}
                     className="px-3 py-2 rounded-lg bg-sky-600 text-white font-semibold text-xs shrink-0"
                   >فتح وتحويل</button>
+                  <TrashRecordButton kind="inboxCaptures" id={cap.id} label="الملاحظة السريعة" />
                 </div>
               ))}
             </div>

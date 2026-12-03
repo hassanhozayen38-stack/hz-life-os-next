@@ -10,20 +10,59 @@ const money = {
   Savings: ['savingsGoals', 'title target current dueDate color'],
   Debts: ['debts', 'direction person title totalAmount paidAmount nextDueDate installmentAmount walletId paidCount'],
 };
+const groups = {
+  tasks: { Tasks: ['tasks', 'title status priority durationMinutes startDate startTime dueDate endTime recurrence createdAt completedAt', 'description', { tags: [], subtasks: 'title done', attachments: false }] },
+  calendar: { Calendar: ['calendarEvents', 'title date allDay startTime endTime source location calendarName color'] },
+  habits: { Habits: ['habits', 'title iconName color type target unit schedule reminderTime createdAt', '', { logs: 'dates' }] },
+  para: { PARA: ['paraItems', 'title kind previousKind coverMode color iconName status nextAction dueDate updatedAt', 'subtitle', { milestones: 'title done' }] },
+  focus: { Focus: ['focusSessions', 'mode durationMinutes completedAt date'] },
+  library: {
+    Library: ['books', 'title author isbn edition format status coverColor totalPages currentPage furthestPage rereadCount rating lastReadAt', 'personalNotes',
+      { categories: [], bookmarks: [], chapters: 'title page content', highlights: 'page chapter quote note createdAt' }],
+    'Reading Notes': ['readingNotes', 'bookId page chapter quote createdAt', 'note'],
+  },
+  knowledge: {
+    Knowledge: ['notes', 'title category source pinned favorite updatedAt', 'content', { tags: [], attachments: false, revisions: 'timestamp summary' }],
+    Review: ['flashcards', 'deck front dueDate cardType pronunciation example sourceTitle easeFactor intervalDays repetitions', 'back'],
+    Inbox: ['inboxCaptures', 'createdAt source', 'text'],
+  },
+  finances: { ...money, Settings: ['preferences', ''] },
+  relationships: { Relationships: ['people', 'name relation color lastContactDate nextFollowUpDate followUpDays birthday phoneOrEmail', '', { logs: 'date note channel' }] },
+  journal: { Journal: ['journalEntries', 'title date isDraft mood energy reviewType', 'content', { photos: false, gratitude: [] }] },
+};
+const defaultApps = ['finances'];
+const directories = new Map(Object.entries(groups).flatMap(([app, folders]) => Object.entries(folders).map(([folder, schema]) => [folder, { app, schema }])));
+export function sharedDirectories(apps) { return apps.flatMap(app => Object.keys(groups[app])); }
+function selectedApps(value) {
+  if (!Array.isArray(value) || !value.length || value.length > Object.keys(groups).length || value.some(app => typeof app !== 'string' || !Object.hasOwn(groups, app))) {
+    throw problem(400, 'اختَر تطبيقًا واحدًا على الأقل من التطبيقات المتاحة.');
+  }
+  return Object.keys(groups).filter(app => value.includes(app));
+}
 const days = 30 * 86400;
 const viewerAge = 8 * 3600;
 const passwordSettings = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const tokenPattern = /^[a-zA-Z0-9_-]{43}$/;
 const recordId = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,119}$/;
 
-export function financePath(path) {
-  if (path === 'Settings/finance.md') return true;
-  const match = /^([A-Za-z]+)\/([A-Za-z0-9][A-Za-z0-9_.-]{0,119})\.md$/.exec(path);
-  return Boolean(match && Object.hasOwn(money, match[1]));
+function sharedPath(path) {
+  const match = /^([A-Za-z ]+)\/([A-Za-z0-9][A-Za-z0-9_.-]{0,119})\.md$/.exec(path);
+  if (!match || match[1] === 'Settings' && path !== 'Settings/finance.md') return;
+  return directories.get(match[1]);
 }
 
-export function shareableFinanceFile(path, source) {
-  if (!financePath(path) || typeof source !== 'string' || source.length > 131072) return;
+export function workspacePath(path, apps) { return apps.includes(sharedPath(path)?.app); }
+export function financePath(path) { return workspacePath(path, defaultApps); }
+export function shareableFinanceFile(path, source) { return shareableWorkspaceFile(path, source, defaultApps); }
+
+const scalar = value => typeof value === 'string' || typeof value === 'boolean' || typeof value === 'number' && Number.isFinite(value);
+function pickScalars(value, fields) {
+  return Object.fromEntries(fields.split(' ').filter(key => key && scalar(value?.[key])).map(key => [key, value[key]]));
+}
+
+export function shareableWorkspaceFile(path, source, apps) {
+  const target = sharedPath(path);
+  if (!target || !apps.includes(target.app) || typeof source !== 'string' || source.length > 131072) return;
   const normalized = source.replace(/^\uFEFF/u, '').replace(/\r\n/g, '\n');
   const header = /^---\n([\s\S]*?)\n---(?:\n|$)/u.exec(normalized);
   if (!header) return;
@@ -31,7 +70,9 @@ export function shareableFinanceFile(path, source) {
     const doc = parseDocument(header[1], { strict: true, uniqueKeys: true });
     if (doc.errors.length) return;
     const fields = doc.toJS({ maxAliasCount: 0 });
-    if (!fields || fields.hz_schema !== 1 || !recordId.test(fields.hz_id ?? '') || fields.deletedAt) return;
+    const [kind, allowed, bodyField = '', lists = {}] = target.schema;
+    if (!fields || fields.hz_schema !== 1 || fields.hz_type !== kind || typeof fields.hz_id !== 'string' ||
+        !recordId.test(fields.hz_id) || ['constructor', 'prototype'].includes(fields.hz_id) || fields.deletedAt) return;
     let data = {};
     let note = '';
     if (path === 'Settings/finance.md') {
@@ -39,14 +80,18 @@ export function shareableFinanceFile(path, source) {
       data.value = Object.fromEntries(Object.entries(fields.value ?? {}).filter(([key, value]) =>
         !['__proto__', 'prototype', 'constructor'].includes(key) && ['essential', 'normal', 'leisure'].includes(value)));
     } else {
-      const [kind, allowed] = money[path.split('/')[0]];
-      if (fields.hz_type !== kind) return;
-      data = Object.fromEntries(allowed.split(' ').flatMap(key => {
+      data = pickScalars(fields, allowed);
+      for (const [key, shape] of Object.entries(lists)) {
         const value = fields[key];
-        if (typeof value === 'string' || typeof value === 'boolean' || typeof value === 'number' && Number.isFinite(value)) return [[key, value]];
-        return [];
-      }));
-      if (kind === 'transactions') note = normalized.slice(header[0].length).replace(/^\n/u, '');
+        if (shape === 'dates') {
+          data[key] = Object.fromEntries(Object.entries(value ?? {}).filter(([date, entry]) => /^\d{4}-\d{2}-\d{2}$/.test(date) && scalar(entry)));
+        } else {
+          const list = Array.isArray(value) ? value : [];
+          data[key] = !shape ? [] : Array.isArray(shape) ? list.filter(scalar) : list.flatMap(entry =>
+            entry && typeof entry === 'object' && !Array.isArray(entry) ? [pickScalars(entry, shape)] : []);
+        }
+      }
+      if (bodyField || kind === 'transactions') note = normalized.slice(header[0].length).replace(/^\n/u, '');
     }
     return { path, text: '---\n' + stringify({ hz_schema: 1, hz_id: fields.hz_id, hz_type: fields.hz_type, ...data }, { lineWidth: 0 }) + '---\n\n' + note };
   } catch { return; }
@@ -75,7 +120,8 @@ export function createFinanceSharing({ db, origin, root, sign, seal, unseal, own
 
   const active = (id, doc) => doc && doc.expires > Date.now() && doc.id === id;
   const metadata = id => links.doc(id);
-  const view = doc => ({ url: origin + '/share/' + doc.id, expires: doc.expires });
+  const scope = doc => doc.apps ?? defaultApps;
+  const view = doc => ({ url: origin + '/share/' + doc.id, expires: doc.expires, apps: scope(doc) });
 
   return async function route(request, response, url, jsonBody) {
     const path = url.pathname;
@@ -89,13 +135,24 @@ export function createFinanceSharing({ db, origin, root, sign, seal, unseal, own
       if (body.action === 'status') {
         const { id } = (await pointer.get()).data() ?? {};
         const doc = id && (await metadata(id).get()).data();
-        return send(response, 200, { share: active(id, doc) ? view(doc) : null });
+        return send(response, 200, { share: active(id, doc) && doc.owner === account.id ? view(doc) : null });
+      }
+      if (body.action === 'update') {
+        const apps = selectedApps(body.apps);
+        const result = await db.runTransaction(async tx => {
+          const { id } = (await tx.get(pointer)).data() ?? {};
+          const doc = id && (await tx.get(metadata(id))).data();
+          if (!active(id, doc) || doc.owner !== account.id || body.url !== view(doc).url) throw unknownShare();
+          tx.update(metadata(id), { apps });
+          return view({ ...doc, apps });
+        });
+        return send(response, 200, { share: result });
       }
       if (body.action !== 'create' && body.action !== 'revoke') throw problem(400, 'الإجراء غير معروف.');
       const next = body.action === 'create' ? {
         id: randomBytes(32).toString('base64url'), owner: account.id, session: account.session,
         expires: Math.min(Date.now() + days * 1000, account.expires), ...(await financePassword(body.password)),
-        attempts: 0, windowUntil: 0,
+        apps: body.apps === undefined ? defaultApps : selectedApps(body.apps), attempts: 0, windowUntil: 0,
       } : null;
       await db.runTransaction(async tx => {
         const previous = (await tx.get(pointer)).data()?.id;
@@ -143,9 +200,14 @@ export function createFinanceSharing({ db, origin, root, sign, seal, unseal, own
       if (!tokenPattern.test(id) || ticket?.id !== id || ticket.purpose !== 'finance-view' || !(ticket.until > Date.now())) {
         throw problem(401, 'أدخل كلمة سر المشاركة.');
       }
-      const doc = (await metadata(id).get()).data();
+      const ref = metadata(id);
+      const doc = (await ref.get()).data();
       if (!active(id, doc)) throw unknownShare();
-      return send(response, 200, { files: await readFiles(doc.owner, doc.session) });
+      const files = await readFiles(doc.owner, doc.session, scope(doc));
+      const current = (await ref.get()).data();
+      if (!active(id, current)) throw unknownShare();
+      const apps = scope(current);
+      return send(response, 200, { apps, files: files.filter(file => workspacePath(file.path, apps)) });
     }
     return send(response, 405, { error: 'الطريقة غير متاحة' });
   };

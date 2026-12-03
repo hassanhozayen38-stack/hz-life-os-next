@@ -27,11 +27,11 @@ import { TODAY_ISO } from '../utils/lifeOsLogic';
 import { decodeRecord, encodeRecord, indexFiles, sameFile, type VaultFile } from '../vault/markdown';
 import { nativeRequest, platform } from '../vault/platform';
 import { downloadText } from '../vault/download';
-import { trashedRecord } from '../vault/vault';
+import { trashedRecord, trashRecordTitles, type TrashCollection } from '../vault/vault';
+import { FinanceShareDialog } from './FinanceShare';
 import { appsScriptWorkspaceUrl, googleTarget, readJournalPhoto, uploadJournalPhoto, webRpc } from '../vault/google';
 import { parseWorkspaceBackup, replaceWorkspacePhotos, workspacePhotoReferences, type BackupPhoto } from '../vault/workspaceBackup';
 
-const trashTitles = { tasks: 'مهمة', notes: 'ملاحظة', habits: 'عادة', transactions: 'معاملة مالية' };
 const collectionApps: Record<ReturnType<typeof decodeRecord>['kind'], AppId> = {
   tasks: 'tasks', calendarEvents: 'calendar', paraItems: 'para', habits: 'habits', focusSessions: 'focus',
   readingNotes: 'library', books: 'library', attachments: 'library', inboxCaptures: 'knowledge', notes: 'knowledge',
@@ -65,12 +65,14 @@ export function SyncSettingsApp() {
     habits,
     restoreHabit,
     restoreTransaction,
+    deleteTransaction,
     books,
     flashcards,
     pushToast,
   } = useLifeOS();
 
   const [tab, setTab] = useState<'sync' | 'vault' | 'preferences' | 'widgets' | 'trash'>('sync');
+  const [sharing, setSharing] = useState(() => Boolean(window.hzGoogle?.cloud && new URLSearchParams(location.search).has('share')));
 
   const [selectedPath, setSelectedPath] = useState('');
   const [editor, setEditor] = useState('');
@@ -90,11 +92,11 @@ export function SyncSettingsApp() {
     ...snapshot.trash.map(file => ({ file, title: file.path })),
     ...snapshot.files.flatMap(file => {
       const record = trashedRecord(file);
-      return record ? [{ file, record, title: `${trashTitles[record.kind]}: ${record.title}` }] : [];
+      return record ? [{ file, record, title: `${trashRecordTitles[record.kind]}: ${record.title}` }] : [];
     }),
   ], [snapshot.files, snapshot.trash]);
   const totalTrash = trashItems.length;
-  const restoreRecord = { tasks: restoreTask, notes: restoreNote, habits: restoreHabit, transactions: restoreTransaction };
+  const restoreRecord: Partial<Record<TrashCollection, (id: string) => void>> = { tasks: restoreTask, notes: restoreNote, habits: restoreHabit, transactions: restoreTransaction };
 
   async function act(action: () => void | Promise<void>, success?: string) {
     try {
@@ -228,12 +230,16 @@ export function SyncSettingsApp() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">المزامنة والإعدادات</h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-          Google Drive للمزامنة · ملفات Markdown القابلة للتعديل مثل Obsidian · المظهر والخصوصية · نماذج Android Widgets
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">المزامنة والإعدادات</h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Google Drive للمزامنة · ملفات Markdown القابلة للتعديل مثل Obsidian · المظهر والخصوصية · نماذج Android Widgets
+          </p>
+        </div>
+        <button type="button" className="rounded-xl border border-slate-500/25 bg-surface px-3 py-2 text-sm font-semibold" onClick={() => setSharing(true)}>رابط مشاهدة التطبيقات</button>
       </div>
+      {sharing && <FinanceShareDialog close={() => setSharing(false)} />}
 
       {/* Tabs */}
       <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-surface border border-slate-200 dark:border-slate-800 w-fit">
@@ -466,7 +472,7 @@ export function SyncSettingsApp() {
               </div>
             )}
             <div className="space-y-1.5 max-h-[26rem] overflow-auto">
-              {snapshot.files.map(file => (
+              {snapshot.files.filter(file => !trashedRecord(file)).map(file => (
                 <button key={file.path} type="button" dir="ltr" onClick={() => selectFile(file)}
                   className={`w-full p-3 rounded-xl border text-left font-mono text-xs flex items-center justify-between ${selectedPath === file.path ? 'border-sky-500 bg-sky-500/10' : 'border-slate-200 dark:border-slate-800'}`}>
                   <span className="truncate">{file.path}</span><VaultFileIcon file={file} />
@@ -490,7 +496,13 @@ export function SyncSettingsApp() {
                   <button className="px-3 py-2 rounded-lg border border-slate-700 text-xs"
                     onClick={() => void act(() => downloadText(selectedFile.path.split('/').at(-1)!, selectedFile.text, isAttachmentPath(selectedFile.path) ? 'image/jpeg' : 'text/markdown'))}>تنزيل الملف</button>
                   <button className="px-3 py-2 rounded-lg border border-slate-700 text-xs"
-                    onClick={() => void act(() => { vault.deleteFile(selectedFile.path); setSelectedPath(''); }, 'تم نقل الملف إلى السلة')}>إلى السلة</button>
+                    onClick={() => void act(() => {
+                      const { kind, record } = decodeRecord(selectedFile);
+                      if (kind === 'transactions') deleteTransaction(record.id);
+                      else if (Object.hasOwn(trashRecordTitles, kind)) vault.trashRecord(kind as TrashCollection, record.id);
+                      else vault.deleteFile(selectedFile.path);
+                      setSelectedPath('');
+                    }, 'تم نقل الملف إلى السلة')}>إلى السلة</button>
                 </div>
               </>
             ) : <p className="text-xs text-slate-400">اختر ملفًا لتحريره أو أنشئ سجلًا من أي وحدة.</p>}
@@ -760,7 +772,11 @@ export function SyncSettingsApp() {
                   <span className="min-w-0 flex items-center gap-2"><VaultFileIcon file={file} /><span dir={record ? 'auto' : 'ltr'} className="wrap-anywhere">{title}</span></span>
                   <div className="flex flex-wrap items-center gap-2">
                     <button type="button" className="px-2 py-1.5 rounded-lg text-sky-700 dark:text-sky-300 hover:bg-sky-500/10 flex items-center gap-1"
-                      onClick={() => record ? restoreRecord[record.kind](record.id) : void act(() => vault.restore(file), 'تمت الاستعادة')}>
+                      onClick={() => {
+                        const restore = record && restoreRecord[record.kind];
+                        if (restore && record) restore(record.id);
+                        else void act(() => { if (record) vault.restoreRecord(record.kind, record.id); else vault.restore(file); }, 'تمت الاستعادة');
+                      }}>
                       <RotateCcw className="size-3.5" /> استعادة
                     </button>
                     {!record && (

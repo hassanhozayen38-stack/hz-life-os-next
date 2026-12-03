@@ -1,3 +1,4 @@
+import { TrashRecordButton } from '../components/TrashRecordButton';
 import React, { useMemo, useState } from 'react';
 import {
   Ban,
@@ -296,6 +297,7 @@ export function HabitsApp() {
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
+                    <TrashRecordButton kind="habits" id={h.id} label={h.title} />
 
                     {h.type === 'quantity' && (
                       <button

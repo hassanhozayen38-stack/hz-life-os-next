@@ -1,5 +1,6 @@
-import { useCallback, useSyncExternalStore, type SetStateAction } from 'react';
+import { useCallback, useMemo, useSyncExternalStore, type SetStateAction } from 'react';
 import { decodeRecord, encodeRecord, indexFiles, sameFile, type Collection, type RecordData, type VaultFile } from './markdown';
+import type { BookHighlight, BookItem } from '../types/lifeos';
 
 export interface Conflict {
   key: string;
@@ -19,10 +20,20 @@ export interface VaultTarget {
   write(changes: Array<{ key: string; before?: VaultFile; after?: VaultFile }>): Promise<void>;
 }
 
+export const trashRecordTitles = {
+  tasks: 'مهمة', calendarEvents: 'حدث', paraItems: 'عنصر PARA', habits: 'عادة', focusSessions: 'جلسة تركيز',
+  readingNotes: 'ملاحظة قراءة', books: 'كتاب', inboxCaptures: 'ملاحظة سريعة', notes: 'ملاحظة', flashcards: 'بطاقة مراجعة',
+  wallets: 'محفظة', transactions: 'معاملة مالية', budgets: 'ميزانية', savingsGoals: 'هدف ادخار', debts: 'دين أو قسط',
+  people: 'جهة تواصل', journalEntries: 'تدوينة', notifications: 'إشعار',
+} as const;
+export type TrashCollection = keyof typeof trashRecordTitles;
+const isTrashCollection = (kind: string): kind is TrashCollection => Object.hasOwn(trashRecordTitles, kind);
+export const isActiveRecord = (record: object) => !(record as { deletedAt?: string }).deletedAt;
+
 export function trashedRecord(file: VaultFile) {
   const { kind, record } = decodeRecord(file);
-  if ((kind === 'tasks' || kind === 'notes' || kind === 'habits' || kind === 'transactions') && record.deletedAt) {
-    return { kind, id: record.id, title: String(record.title ?? record.category ?? record.id) };
+  if (isTrashCollection(kind) && !isActiveRecord(record)) {
+    return { kind, id: record.id, title: String(record.title ?? record.name ?? record.category ?? record.front ?? record.quote ?? record.text ?? record.date ?? record.id).slice(0, 160) };
   }
 }
 
@@ -122,6 +133,8 @@ export class MarkdownVault {
     return this.cache.get(kind) as T[];
   }
 
+  active<T extends object>(kind: TrashCollection): T[] { return this.read<T>(kind, []).filter(isActiveRecord); }
+
   seed(initial: Partial<Record<Collection, unknown[]>>) {
     if (this.persistent || this.snapshot.files.length) return;
     const files = Object.entries(initial).flatMap(([kind, values]) =>
@@ -201,6 +214,41 @@ export class MarkdownVault {
       files: this.snapshot.files.filter(item => item !== file),
       trash: [...this.snapshot.trash, file],
     });
+  }
+
+  trashRecord(kind: TrashCollection, id: string) {
+    if (!this.read<RecordData>(kind, []).some(item => item.id === id && isActiveRecord(item))) return false;
+    const deletedAt = new Date().toISOString();
+    this.update<RecordData>(kind, rows => rows.map(item => item.id === id ? { ...item, deletedAt } : item), []);
+    return true;
+  }
+
+  restoreRecord(kind: TrashCollection, id: string) {
+    const rows = this.read<RecordData>(kind, []);
+    const record = rows.find(item => item.id === id && !isActiveRecord(item));
+    if (!record) return false;
+    if (kind === 'journalEntries' && rows.some(item => isActiveRecord(item) && item.date === record.date)) {
+      throw new Error('فيه تدوينة نشطة في نفس اليوم. انقلها للسلة قبل استعادة التدوينة دي.');
+    }
+    this.update<RecordData>(kind, previous => previous.map(item => item.id === id ? { ...item, deletedAt: undefined } : item), []);
+    return true;
+  }
+
+  trashReadingNote(bookId: string, id: string) {
+    const book = this.read<BookItem>('books', []).find(item => item.id === bookId);
+    const legacy = book?.highlights.find(note => note.id === id);
+    const stored = this.read<BookHighlight>('readingNotes', []).find(note => note.id === id);
+    const saved = stored?.bookId === bookId ? stored : undefined;
+    const note = saved ?? legacy;
+    if (!note || (!legacy && !isActiveRecord(note))) return;
+    const deleted = { ...note, bookId, id: stored && !saved ? `reading-${crypto.randomUUID()}` : id, deletedAt: new Date().toISOString() };
+    this.batch(editor => {
+      if (legacy) editor.update<BookItem>('books', rows => rows.map(item => item.id === bookId ? {
+        ...item, highlights: item.highlights.filter(note => note.id !== id),
+      } : item), []);
+      editor.update<BookHighlight>('readingNotes', rows => [deleted, ...rows.filter(item => item.id !== deleted.id)], []);
+    });
+    return deleted.id;
   }
 
   restore(file: VaultFile) {
@@ -341,6 +389,11 @@ export function useRecords<T>(vault: MarkdownVault, kind: Collection, initial: T
   const records = useSyncExternalStore(vault.subscribe, read);
   const setRecords = useCallback((action: SetStateAction<T[]>) => vault.update(kind, action, initial), [vault, kind, initial]);
   return [records, setRecords] as const;
+}
+
+export function useActiveRecords<T extends object>(vault: MarkdownVault, kind: TrashCollection) {
+  const [records, update] = useRecords<T>(vault, kind);
+  return [useMemo(() => records.filter(isActiveRecord), [records]), update] as const;
 }
 
 // Local preferences and the running timer use the same serialization with a stable record ID.

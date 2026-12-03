@@ -2,8 +2,9 @@ import { createServer } from 'node:http';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
-import { createFinanceSharing, financePath, shareableFinanceFile } from './finance-share.mjs';
+import { createFinanceSharing, sharedDirectories, workspacePath, shareableWorkspaceFile } from './finance-share.mjs';
 import { Firestore } from '@google-cloud/firestore';
+import { stringify } from 'yaml';
 
 const {
   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, PUBLIC_ORIGIN, TICKET_ENCRYPTION_KEY,
@@ -102,40 +103,40 @@ async function currentWebToken(session) {
   return current;
 }
 
-const financeCache = new Map();
-async function financeFiles(account, sessionKey) {
+const sharedCache = new Map();
+async function sharedFiles(account, sessionKey, apps) {
   const session = await storedWebSession(sessionKey);
-  if (!session || session.account.id !== account) throw Object.assign(new Error('انتهت صلاحية مشاركة الماليات.'), { statusCode: 410 });
-  const key = sign(account);
-  const existing = financeCache.get(key);
+  if (!session || session.account.id !== account) throw Object.assign(new Error('انتهت صلاحية رابط المشاهدة.'), { statusCode: 410 });
+  const key = sign(JSON.stringify([account, sessionKey, apps]));
+  const existing = sharedCache.get(key);
   if (existing && existing.freshUntil > Date.now()) return existing.files;
-  const files = fetchFinanceRecords(account, session, existing?.media).catch(error => {
-    if (financeCache.get(key)?.files === files) financeCache.delete(key);
+  const media = existing?.media ?? new Map();
+  const files = fetchSharedRecords(account, session, apps, media).catch(error => {
+    if (sharedCache.get(key)?.files === files) sharedCache.delete(key);
     throw error;
   });
-  const media = existing?.media ?? new Map();
-  if (financeCache.size >= 16 && !financeCache.has(key)) financeCache.delete(financeCache.keys().next().value);
-  financeCache.set(key, { files, media, freshUntil: Date.now() + 35_000 });
+  if (sharedCache.size >= 16 && !sharedCache.has(key)) sharedCache.delete(sharedCache.keys().next().value);
+  sharedCache.set(key, { files, media, freshUntil: Date.now() + 35_000 });
   return files;
 }
 
-async function fetchFinanceRecords(account, session, cached) {
-  const media = cached ?? new Map();
-  const state = financeCache.get(sign(account));
-  if (state && !cached) state.media = media;
+async function fetchSharedRecords(account, session, apps, media) {
   const { folderId } = (await workspaces.doc(sign(account)).get()).data() ?? {};
-  if (!/^[A-Za-z0-9_-]{12,150}$/.test(folderId ?? '')) return [];
+  const hasDriveFolder = /^[A-Za-z0-9_-]{12,150}$/.test(folderId ?? '');
+  if (!hasDriveFolder && !apps.includes('calendar')) return [];
   const { accessToken } = await currentWebToken(session);
+  const calendar = apps.includes('calendar') ? sharedCalendar(accessToken).catch(() => []) : [];
+  if (!hasDriveFolder) return calendar;
   const get = async (suffix, parameters) => {
     const response = await fetch('https://www.googleapis.com/drive/v3/files' + suffix + '?' + new URLSearchParams(parameters), {
       headers: { Authorization: 'Bearer ' + accessToken }, signal: AbortSignal.timeout(15_000),
     });
-    if (!response.ok) throw Object.assign(new Error('تعذر قراءة الماليات المتزامنة من Google Drive.'), { statusCode: 502 });
+    if (!response.ok) throw Object.assign(new Error('تعذّر قراءة البيانات المتزامنة من Google Drive.'), { statusCode: 502 });
     return response;
   };
   const records = [];
   let pageToken;
-  const directories = ['Wallets', 'Transactions', 'Budgets', 'Savings', 'Debts', 'Settings'];
+  const directories = sharedDirectories(apps);
   do {
     const response = await get('', {
       q: `'${folderId}' in parents and trashed = false and (${directories.map(name => `appProperties has { key='hzDirectory' and value='${name}' }`).join(' or ')})`,
@@ -144,7 +145,7 @@ async function fetchFinanceRecords(account, session, cached) {
     const page = await response.json();
     for (const item of page.files ?? []) {
       const path = item.appProperties?.hzDirectory + '/' + item.name;
-      if (financePath(path) && Number(item.size) <= 131072) records.push({ ...item, path });
+      if (workspacePath(path, apps) && Number(item.size) <= 131072) records.push({ ...item, path });
     }
     pageToken = page.nextPageToken;
   } while (pageToken);
@@ -157,13 +158,45 @@ async function fetchFinanceRecords(account, session, cached) {
       const existing = media.get(item.id);
       if (existing?.version === item.version && existing?.path === item.path) return existing.file;
       const data = await get('/' + encodeURIComponent(item.id), { alt: 'media' });
-      const file = shareableFinanceFile(item.path, await data.text());
+      const file = shareableWorkspaceFile(item.path, await data.text(), apps);
       media.set(item.id, { version: item.version, path: item.path, file });
       return file;
     }));
     result.push(...batch.filter(Boolean));
   }
-  return result;
+  return [...result, ...await calendar];
+}
+
+async function sharedCalendar(accessToken) {
+  const now = new Date();
+  const timeMin = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 3, 1)).toISOString();
+  const timeMax = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 13, 1)).toISOString();
+  const files = new Map();
+  let pageToken;
+  do {
+    const query = new URLSearchParams({ timeMin, timeMax, singleEvents: 'true', maxResults: '250',
+      fields: 'nextPageToken,items(id,summary,start,end,location,status)', ...(pageToken ? { pageToken } : {}) });
+    const response = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?' + query, {
+      headers: { Authorization: 'Bearer ' + accessToken }, signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw new Error('تعذّر قراءة تقويم Google');
+    const page = await response.json();
+    for (const entry of page.items ?? []) {
+      const start = entry.start?.dateTime ?? entry.start?.date;
+      const end = entry.end?.dateTime ?? entry.end?.date;
+      if (entry.status === 'cancelled' || typeof entry.id !== 'string' || typeof start !== 'string' || typeof end !== 'string') continue;
+      const id = 'shared-google-' + sign(entry.id);
+      const allDay = Boolean(entry.start.date);
+      const fields = {
+        hz_schema: 1, hz_id: id, hz_type: 'calendarEvents', title: entry.summary || 'موعد Google Calendar',
+        source: 'google_calendar', date: start.slice(0, 10), location: entry.location, calendarName: 'Google Calendar', allDay,
+        startTime: allDay ? undefined : start.slice(11, 16), endTime: allDay ? undefined : end.slice(11, 16), endDate: end.slice(0, 10),
+      };
+      files.set(id, { path: `Calendar/${id}.md`, text: '---\n' + stringify(fields, { lineWidth: 0 }) + '---\n\n' });
+    }
+    pageToken = page.nextPageToken;
+  } while (pageToken);
+  return [...files.values()];
 }
 
 async function startLogin(mode) {
@@ -241,7 +274,7 @@ const page = (response, message) => {
 };
 
 const financeRoute = root && createFinanceSharing({
-  db, origin: PUBLIC_ORIGIN, root, sign, seal, unseal, readFile, readFiles: financeFiles, send,
+  db, origin: PUBLIC_ORIGIN, root, sign, seal, unseal, readFile, readFiles: sharedFiles, send,
   owner: async request => {
     const session = await webSession(request);
     return session && { id: session.account.id, session: session.session, expires: session.expires };

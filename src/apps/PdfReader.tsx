@@ -1,3 +1,4 @@
+import { TrashRecordButton } from '../components/TrashRecordButton';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { ArrowRight, Bookmark, Camera, ChevronLeft, ChevronRight, Maximize, Minimize, Search, X, ZoomIn, ZoomOut, Volume2, VolumeX } from 'lucide-react';
 import { getDocument, PDFWorker, PDFDataRangeTransport, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -528,6 +529,9 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
               <button className={button} onClick={() => edit(item)}>تعديل</button>
               <button className={button} onClick={() => convertHighlightToNote(book.id, item.id)}>إرسال إلى المعرفة</button>
               <button className={button} onClick={() => convertHighlightToCard(book.id, item.id)}>بطاقة مراجعة</button>
+              <TrashRecordButton kind="readingNotes" bookId={book.id} id={item.id} label="ملاحظة القراءة" after={() => {
+                if (editId === item.id) { setEditId(undefined); setQuote(''); setNote(''); }
+              }} />
             </div>
           </article>)}
         </section>}

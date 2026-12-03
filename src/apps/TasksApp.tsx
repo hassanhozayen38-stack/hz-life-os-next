@@ -1484,19 +1484,23 @@ function TaskDetailEditor({
         </div>
         <div className="space-y-1.5">
           {task.subtasks.map((st) => (
-            <label key={st.id} className="flex items-center gap-2 text-xs cursor-pointer">
-              <input
-                type="checkbox"
-                checked={st.done}
-                onChange={() =>
-                  onUpdate({
-                    subtasks: task.subtasks.map((x) => (x.id === st.id ? { ...x, done: !x.done } : x)),
-                  })
-                }
-                className="accent-sky-600"
-              />
-              <span className={st.done ? 'line-through text-slate-400' : ''}>{st.title}</span>
-            </label>
+            <div key={st.id} className="flex items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={st.done}
+                  onChange={() =>
+                    onUpdate({
+                      subtasks: task.subtasks.map((x) => (x.id === st.id ? { ...x, done: !x.done } : x)),
+                    })
+                  }
+                  className="accent-sky-600"
+                />
+                <span className={st.done ? 'line-through text-slate-400' : ''}>{st.title}</span>
+              </label>
+              <button type="button" aria-label={`حذف المهمة الفرعية ${st.title}`} className="p-1 rounded text-rose-500 hover:bg-rose-500/10"
+                onClick={() => onUpdate({ subtasks: task.subtasks.filter(item => item.id !== st.id) })}><Trash2 className="size-3.5" /></button>
+            </div>
           ))}
         </div>
         <div className="flex items-center gap-1.5">
@@ -1540,9 +1544,13 @@ function TaskDetailEditor({
           />
         </div>
         {task.attachments.length > 0 && (
-          <div className="flex items-center gap-1 text-slate-500">
+          <div className="flex flex-wrap items-center gap-1 text-slate-500">
             <Paperclip className="w-3.5 h-3.5" />
-            <span>{task.attachments.join(' · ')}</span>
+            {task.attachments.map((attachment, index) => <span key={index} className="flex min-w-0 gap-1 rounded-lg bg-raised px-2 py-1">
+              <span className="wrap-anywhere" dir="auto">{attachment}</span>
+              <button type="button" aria-label="إزالة مرفق المهمة" className="text-rose-500" onClick={() =>
+                onUpdate({ attachments: task.attachments.filter((_, itemIndex) => itemIndex !== index) })}><Trash2 className="size-3.5" /></button>
+            </span>)}
           </div>
         )}
       </div>

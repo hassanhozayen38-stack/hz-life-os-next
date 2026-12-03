@@ -1,3 +1,4 @@
+import { TrashRecordButton } from '../components/TrashRecordButton';
 import { FinanceShareDialog } from './FinanceShare';
 import type { TransferFee } from '../vault/financeRecords';
 import React, { useMemo, useState } from 'react';
@@ -412,7 +413,7 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
                   <div>
                     <div className="flex items-center justify-between gap-2 text-sm font-semibold">
                       <span className="min-w-0 wrap-anywhere">{w.name}</span>
-                      {!readOnly && <button type="button" aria-label={`تعديل محفظة ${w.name}`} onClick={() => setSetup({ type: 'wallet', editing: w })} className="rounded-md bg-black/20 px-2 py-1 text-xs font-medium hover:bg-black/35">تعديل</button>}
+                      {!readOnly && <span className="flex items-center"><button type="button" aria-label={`تعديل محفظة ${w.name}`} onClick={() => setSetup({ type: 'wallet', editing: w })} className="rounded-md bg-black/20 px-2 py-1 text-xs font-medium hover:bg-black/35">تعديل</button><TrashRecordButton kind="wallets" id={w.id} label={w.name} /></span>}
                     </div>
                     <div className="mt-1 text-[11px] text-white/85">{walletKinds[w.kind]}{walletInstitution(w.kind, w.institutionId) ? ' · ' + walletInstitution(w.kind, w.institutionId)?.name : ''}</div>
                     <div className="text-xl font-bold font-mono-num mt-0.5">
@@ -1101,6 +1102,7 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
                       <FinanceCategoryBadge {...vis} size="xs" />
                       <span>{b.category}{!readOnly && <button type="button" onClick={() => setSetup({ type: 'budget', editing: b })} className="mr-2 text-xs text-sky-500">تعديل</button>}</span>
                       <ExpensePriorityEmoji priority={defPrio} size="xs" />
+                      {!readOnly && <TrashRecordButton kind="budgets" id={b.id} label={`ميزانية ${b.category}`} />}
                     </span>
                     <span className="font-mono-num text-slate-500">
                       {formatCurrency(b.spent, hidden)} / {formatCurrency(b.limit, hidden)} ({pct}%)
@@ -1125,7 +1127,7 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
                 <div key={g.id} className="p-3.5 rounded-xl bg-subtle space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold">{g.title}{!readOnly && <button type="button" onClick={() => setSetup({ type: 'goal', editing: g })} className="mr-2 text-xs text-sky-500">تعديل</button>}</span>
-                    <span className="font-mono-num text-sky-500 font-bold">{pct}%</span>
+                    <span className="font-mono-num text-sky-500 font-bold">{pct}%{!readOnly && <TrashRecordButton kind="savingsGoals" id={g.id} label={g.title} />}</span>
                   </div>
                   <div className="h-2 rounded-full bg-strong overflow-hidden">
                     <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: g.color }} />
@@ -1171,7 +1173,9 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
                   <span className="font-mono-num text-slate-500">القسط القادم: {d.nextDueDate}</span>
                 </div>
                 <div>
-                  <h3 className="text-base font-bold">{d.person}</h3>
+                  <div className="flex items-center justify-between"><h3 className="text-base font-bold">{d.person}</h3>
+                    {!readOnly && <TrashRecordButton kind="debts" id={d.id} label={d.title} />}
+                  </div>
                   <p className="text-xs text-slate-500">{d.title}{!readOnly && <button className="mr-2 text-xs text-sky-500" type="button" onClick={() => setSetup({ type: 'debt', editing: d })}>تعديل</button>}</p>
                 </div>
                 <div className="h-2 rounded-full bg-muted dark:bg-strong overflow-hidden">

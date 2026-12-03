@@ -1,3 +1,4 @@
+import { TrashRecordButton } from '../components/TrashRecordButton';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -311,6 +312,7 @@ export function LibraryApp() {
                           >
                             تحديث
                           </button>
+                          <TrashRecordButton kind="books" id={book.id} label={book.title} />
                         </div>
                       </div>
                     </article>
@@ -700,6 +702,7 @@ function BookReaderView({
                     <Sparkles className="w-3 h-3" />
                     <span>{hl.convertedToCardId ? '✓ أُنشئت بطاقة مراجعة' : 'تحويل لبطاقة مراجعة'}</span>
                   </button>
+                  <TrashRecordButton kind="readingNotes" bookId={book.id} id={hl.id} label="ملاحظة القراءة" />
                 </div>
               </div>
             ))}

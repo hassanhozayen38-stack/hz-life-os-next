@@ -1,3 +1,4 @@
+import { TrashRecordButton } from '../components/TrashRecordButton';
 import { downloadText } from '../vault/download';
 import { csvCell } from '../vault/csv';
 import React, { useMemo, useState } from 'react';
@@ -400,6 +401,7 @@ export function FocusApp() {
                     <span className="font-mono-num font-bold text-sky-600 dark:text-sky-400 shrink-0">
                       {s.durationMinutes} د
                     </span>
+                    <TrashRecordButton kind="focusSessions" id={s.id} label="جلسة التركيز" />
                   </div>
                 );
               })}

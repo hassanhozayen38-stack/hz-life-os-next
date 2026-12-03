@@ -1,3 +1,4 @@
+import { TrashRecordButton } from '../components/TrashRecordButton';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Archive,
@@ -61,10 +62,10 @@ export function ParaApp() {
     }
   }, [focusedItemId, paraItems, clearFocusedItem]);
 
-  const unclassifiedTasks = useMemo(
-    () => tasks.filter((t) => !t.deletedAt && !t.projectId && !t.areaId),
-    [tasks]
-  );
+  const unclassifiedTasks = useMemo(() => {
+    const available = new Set(paraItems.map(item => item.id));
+    return tasks.filter(task => !task.deletedAt && !available.has(task.projectId ?? '') && !available.has(task.areaId ?? ''));
+  }, [tasks, paraItems]);
 
   const selectedItem = paraItems.find((p) => p.id === selectedId) ?? null;
   const coverPickerItem = paraItems.find((p) => p.id === coverPickerItemId) ?? null;
@@ -355,6 +356,7 @@ export function ParaApp() {
                         <span>أرشفة</span>
                       </button>
                     )}
+                    <TrashRecordButton kind="paraItems" id={item.id} label={item.title} />
                   </div>
                 </div>
               </article>
@@ -463,6 +465,7 @@ function ParaDetailView({
               أرشفة مع حفظ الروابط
             </button>
           )}
+          <TrashRecordButton kind="paraItems" id={item.id} label={item.title} after={onBack} />
         </div>
       </div>
 
@@ -529,21 +532,25 @@ function ParaDetailView({
             <h3 className="text-sm font-bold">المراحل (Milestones)</h3>
             <div className="space-y-2">
               {(item.milestones ?? []).map((ms) => (
-                <label key={ms.id} className="flex items-center gap-2.5 text-sm cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={ms.done}
-                    onChange={() =>
-                      onUpdate({
-                        milestones: (item.milestones ?? []).map((m) =>
-                          m.id === ms.id ? { ...m, done: !m.done } : m
-                        ),
-                      })
-                    }
-                    className="accent-sky-600"
-                  />
-                  <span className={ms.done ? 'line-through text-slate-400' : ''}>{ms.title}</span>
-                </label>
+                <div key={ms.id} className="flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-2.5 text-sm cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={ms.done}
+                      onChange={() =>
+                        onUpdate({
+                          milestones: (item.milestones ?? []).map((m) =>
+                            m.id === ms.id ? { ...m, done: !m.done } : m
+                          ),
+                        })
+                      }
+                      className="accent-sky-600"
+                    />
+                    <span className={ms.done ? 'line-through text-slate-400' : ''}>{ms.title}</span>
+                  </label>
+                  <button type="button" aria-label={`حذف المرحلة ${ms.title}`} className="p-1 rounded text-rose-500 hover:bg-rose-500/10"
+                    onClick={() => onUpdate({ milestones: (item.milestones ?? []).filter(stage => stage.id !== ms.id) })}><X className="size-4" /></button>
+                </div>
               ))}
             </div>
           </div>
