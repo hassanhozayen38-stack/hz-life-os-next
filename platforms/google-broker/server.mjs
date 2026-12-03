@@ -214,6 +214,9 @@ async function startLogin(mode) {
 }
 
 const staticTypes = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain' };
+const pwaHead = '<link rel="icon" type="image/png" href="/assets/hz-icon-192.png">' +
+  '<link rel="apple-touch-icon" href="/assets/hz-icon-192.png"><link rel="manifest" href="/manifest.webmanifest">' +
+  '<meta name="theme-color" content="#0f172a"><script src="/assets/hz-install.js"></script>';
 
 async function serveWeb(request, response, url) {
   if (url.pathname === '/web/start') {
@@ -230,13 +233,18 @@ async function serveWeb(request, response, url) {
       const html = appearance
         ? welcome.replace('<main class="hz-welcome" dir="rtl"', `<main class="hz-welcome" dir="rtl" data-theme="${appearance[1]}" data-welcome-accent="${appearance[2]}"`)
         : welcome;
-      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; frame-ancestors 'none'" });
-      return response.end(html);
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; font-src data:; base-uri 'none'; frame-ancestors 'none'" });
+      return response.end(html.replace('<head>', '<head>' + pwaHead));
     }
     const bootstrap = JSON.stringify({ deploymentUrl: PUBLIC_ORIGIN, cloud: true, account: session.account, photosPicker: true }).replace(/</g, '\\u003c');
     const html = await readFile(resolve(root, 'index.html'), 'utf8');
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    return response.end(html.replace('</head>', () => '<script>window.hzGoogle=' + bootstrap + ';</script></head>'));
+    return response.end(html.replace('<head>', '<head>' + pwaHead).replace('</head>', () => '<script>window.hzGoogle=' + bootstrap + ';</script></head>'));
+  }
+  if (url.pathname === '/manifest.webmanifest') {
+    const manifest = await readFile(resolve(root, 'manifest.webmanifest'));
+    response.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8' });
+    return response.end(manifest);
   }
   if (url.pathname === '/hz-notifications.js') {
     const worker = await readFile(resolve(root, 'hz-notifications.js'));

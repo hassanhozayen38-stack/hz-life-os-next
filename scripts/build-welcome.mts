@@ -23,4 +23,9 @@ const screen = renderToStaticMarkup(createElement(WelcomeScreen, {
   logo: 'data:image/png;base64,' + logo.toString('base64'),
   children: createElement('a', { className: 'hz-welcome__primary', href: '/web/start' }, 'الدخول بحساب Google'),
 }));
-await writeFile('dist/welcome.html', '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HZ Life OS</title><style>body{margin:0}' + fonts + css + accents + '</style></head><body>' + screen + '</body></html>');
+const install = '<div class="hz-welcome-install"><button type="button" data-hz-welcome-install hidden aria-controls="hz-welcome-install-guide" aria-expanded="false">تثبيت التطبيق</button>' +
+  '<p id="hz-welcome-install-guide" hidden>من قائمة المتصفح اختَر تثبيت التطبيق. على iPhone استخدم مشاركة ثم إضافة إلى الشاشة الرئيسية.</p></div>';
+const installCss = '.hz-welcome-install{position:absolute;inset-block-start:18px;inset-inline-end:18px;z-index:2;color:#f1f5f9}' +
+  '.hz-welcome-install button,.hz-welcome-install p{border:1px solid #475569;border-radius:12px;padding:8px 12px;background:#172238;color:#f1f5f9;font:14px "IBM Plex Sans Arabic",sans-serif}' +
+  '.hz-welcome-install button{cursor:pointer}.hz-welcome-install p{max-width:260px;margin:8px 0 0}';
+await writeFile('dist/welcome.html', '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HZ Life OS</title><style>body{margin:0}' + fonts + css + accents + installCss + '</style></head><body>' + install + screen + '</body></html>');

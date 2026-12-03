@@ -20,7 +20,7 @@ import java.time.LocalDate;
 import java.util.HashSet;
 
 public abstract class Widgets extends AppWidgetProvider {
-    private static final String PERFORM = "hz.widget.PERFORM";
+    static final String PERFORM = "hz.widget.PERFORM";
     private final String key;
     protected Widgets(String key) { this.key = key; }
 
@@ -112,16 +112,8 @@ public abstract class Widgets extends AppWidgetProvider {
         try {
             String item = intent.getStringExtra("item");
             if (key.equals("focus")) {
-                String kind = uri.getQueryParameter("control");
-                long deadline = summary(context, key).optLong("endsAt");
-                if ("focus".equals(kind)) {
-                    if (deadline > System.currentTimeMillis()) return;
-                    item = "start";
-                } else if (("focus-pause".equals(kind) || "focus-skip".equals(kind)) && deadline > System.currentTimeMillis()) {
-                    WidgetQueue.enqueue(context, scope, kind, Long.toString(deadline), null);
-                    refresh(context);
-                    return;
-                } else return;
+                FocusWidget.handle(context, scope, uri.getQueryParameter("control"), uri.getQueryParameter("token"), 0);
+                return;
             } else if (list(key) && !key.equals("calendar")) {
                 JSONArray available = rows(context, key);
                 boolean found = false;
@@ -187,15 +179,17 @@ public abstract class Widgets extends AppWidgetProvider {
         try { label = context.getPackageManager().getReceiverInfo(new ComponentName(context, getClass()), 0).loadLabel(context.getPackageManager()).toString(); }
         catch (Exception ignored) { label = "HZ Life OS"; }
         boolean light = light(context);
+        var focus = key.equals("focus") ? FocusWidget.state(context, summary) : null;
 
         for (int id : ids) {
             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.hz_widget);
             int featureColor = 0xff38bdf8;
             try { featureColor = Color.parseColor(summary.optString("accent", "#38BDF8")); } catch (IllegalArgumentException ignored) {}
+            if (focus != null) featureColor = focus.accent();
             int accent = light ? WidgetGlass.mix(featureColor, 0xff102644, .58f) : WidgetGlass.mix(featureColor, 0xffffffff, .50f);
             int symbol = context.getResources().getIdentifier("widget_" + key, "drawable", context.getPackageName());
             if (symbol != 0) views.setImageViewResource(R.id.widget_icon, symbol);
-            try { views.setInt(R.id.widget_icon, "setColorFilter", Color.parseColor(summary.optString("accent", "#38BDF8"))); } catch (IllegalArgumentException ignored) {}
+            views.setInt(R.id.widget_icon, "setColorFilter", featureColor);
             Bundle size = manager.getAppWidgetOptions(id);
             int width = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
             int height = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT);
@@ -239,22 +233,26 @@ public abstract class Widgets extends AppWidgetProvider {
             var open = screen(context, id, scope, key, panel ? "view" : item, panel);
             views.setOnClickPendingIntent(R.id.widget_header, open);
             views.setOnClickPendingIntent(R.id.widget_detail, open);
-            long remaining = summary.optLong("endsAt") - System.currentTimeMillis();
-            boolean running = key.equals("focus") && remaining > 0;
-            boolean starting = key.equals("focus") && !running && focusPending(context);
+            long now = System.currentTimeMillis();
+            boolean running = focus != null && focus.deadline() > now;
             views.setViewVisibility(R.id.widget_clock, running ? View.VISIBLE : View.GONE);
+            int clockColor = light ? WidgetGlass.mix(featureColor, 0xff102644, .72f) : WidgetGlass.mix(featureColor, 0xffffffff, .52f);
             if (running) {
-                views.setTextColor(R.id.widget_clock, light ? 0xff1e3a5f : 0xffbae6fd);
-                views.setChronometer(R.id.widget_clock, SystemClock.elapsedRealtime() + remaining, null, true);
+                views.setTextColor(R.id.widget_clock, clockColor);
+                views.setChronometer(R.id.widget_clock, SystemClock.elapsedRealtime() + focus.deadline() - now, null, true);
+            } else if (focus != null) {
+                views.setTextViewText(R.id.widget_detail, focus.remainingText(now));
+                views.setTextColor(R.id.widget_detail, clockColor);
             }
-            boolean action = panel || key.equals("focus");
+            boolean action = panel || focus != null;
             views.setViewVisibility(R.id.widget_actions, action ? View.VISIBLE : View.GONE);
-            views.setViewVisibility(R.id.widget_detail, collection || running || key.equals("focus") || key.equals("finances") && balance == null ? View.GONE : View.VISIBLE);
+            views.setViewVisibility(R.id.widget_detail, collection || running || key.equals("finances") && balance == null ? View.GONE : View.VISIBLE);
             if (action) {
                 views.setTextColor(R.id.widget_action, accent);
-                views.setTextViewText(R.id.widget_action, key.equals("focus") ? (running ? "إيقاف مؤقت" : starting ? "بيبدأ…" : "ابدأ المؤقت")
+                views.setTextViewText(R.id.widget_action, focus != null ? (running ? "إيقاف مؤقت" : focus.notification() ? "استئناف" : "ابدأ المؤقت")
                     : key.equals("finances") ? (narrow ? "الرصيد" : "إظهار الرصيد") : items.length() > 0 ? "ابدأ المراجعة" : "عرض المراجعة");
-                views.setOnClickPendingIntent(R.id.widget_action, key.equals("focus") && running ? action(context, scope, Focus.class, key, id, false, "focus-pause") : key.equals("focus") ? command(context, scope, id, false) : open);
+                views.setOnClickPendingIntent(R.id.widget_action, focus == null ? open :
+                    FocusWidget.command(context, scope, focus, id, running ? "focus-pause" : "focus-start"));
             }
             if (key.equals("finances")) {
                 views.setViewVisibility(R.id.widget_second_action, View.VISIBLE);
@@ -263,22 +261,15 @@ public abstract class Widgets extends AppWidgetProvider {
                 views.setContentDescription(R.id.widget_second_action, "إضافة معاملة");
                 views.setOnClickPendingIntent(R.id.widget_second_action, screen(context, id, scope, key, "add", true));
             }
-            if (key.equals("focus")) {
-                views.setViewVisibility(R.id.widget_second_action, running ? View.VISIBLE : View.GONE);
+            if (focus != null) {
+                views.setViewVisibility(R.id.widget_second_action, focus.notification() ? View.VISIBLE : View.GONE);
                 views.setTextColor(R.id.widget_second_action, accent);
                 views.setTextViewText(R.id.widget_second_action, "تخطّي");
-                views.setOnClickPendingIntent(R.id.widget_second_action, action(context, scope, Focus.class, key, id, false, "focus-skip"));
+                views.setOnClickPendingIntent(R.id.widget_second_action, FocusWidget.command(context, scope, focus, id, "focus-skip"));
             }
             manager.updateAppWidget(id, views);
             if (collection && !inlineCollection) manager.notifyAppWidgetViewDataChanged(id, R.id.widget_rows);
         }
     }
 
-    private static boolean focusPending(Context context) {
-        try {
-            JSONArray queue = WidgetQueue.pending(context, WidgetQueue.scope(context));
-            for (int i = 0; i < queue.length(); i++) if ("focus".equals(queue.getJSONObject(i).optString("kind"))) return true;
-        } catch (Exception ignored) {}
-        return false;
-    }
 }

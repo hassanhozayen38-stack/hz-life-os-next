@@ -23,14 +23,19 @@ final class WidgetQueue {
     }
 
     static synchronized boolean enqueue(Context context, String scope, String kind, String item, JSONObject data) throws Exception {
+        return enqueue(context, scope, kind, item, data, UUID.randomUUID().toString(), System.currentTimeMillis());
+    }
+
+    static synchronized boolean enqueue(Context context, String scope, String kind, String item, JSONObject data, String uid, long at) throws Exception {
         if (!scope(context).equals(scope)) return false;
         JSONArray events = pending(context, scope);
         for (int i = 0; i < events.length(); i++) {
             JSONObject event = events.getJSONObject(i);
             if (!kind.equals("finances") && kind.equals(event.optString("kind")) && item.equals(event.optString("item"))) return true;
         }
-        events.put(new JSONObject().put("uid", UUID.randomUUID().toString()).put("kind", kind).put("item", item)
-            .put("at", System.currentTimeMillis()).put("data", data));
+        var event = new JSONObject().put("uid", uid).put("kind", kind).put("item", item).put("at", at);
+        event.put(data != null && data.optBoolean("focusControl") ? "focus" : "data", data);
+        events.put(event);
         persist(context, scope, events);
         SyncJob.requestWidgets(context);
         return true;

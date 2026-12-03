@@ -93,6 +93,8 @@ export interface FocusTimerState {
   selectedProjectId?: string;
   pinnedFullscreen: boolean;
   endsAt?: number;
+  controlToken?: string;
+  notificationActive?: boolean;
   backgroundSound?: 'off' | 'brown' | 'white';
   webhookUrl?: string;
   webhookEnabled?: boolean;
@@ -450,7 +452,17 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     googleSyncFlow: false,
   });
 
-  const [focusTimer, setFocusTimer] = useVaultValue(vault, 'focusTimer', EMPTY_FOCUS);
+  const [focusTimer, saveFocusTimer] = useVaultValue(vault, 'focusTimer', EMPTY_FOCUS);
+  const setFocusTimer = useCallback<React.Dispatch<React.SetStateAction<FocusTimerState>>>(action => {
+    saveFocusTimer(previous => {
+      const value = typeof action === 'function' ? action(previous) : action;
+      const next = value.notificationActive === undefined && (value.running || previous.running)
+        ? { ...value, notificationActive: true } : value;
+      const keys = ['mode', 'secondsLeft', 'running', 'endsAt', 'round', 'focusMinutes', 'shortBreakMinutes',
+        'longBreakMinutes', 'roundsBeforeLongBreak', 'autoStartNext', 'notificationActive'] as const;
+      return keys.some(key => previous[key] !== next[key]) ? { ...next, controlToken: crypto.randomUUID() } : next;
+    });
+  }, [saveFocusTimer]);
   useEffect(() => {
     if (focusTimer.running && focusTimer.mode === 'focus' && focusTimer.backgroundSound && focusTimer.backgroundSound !== 'off') {
       return startBackgroundSound(focusTimer.backgroundSound);
@@ -615,7 +627,7 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     }
     setFocusTimer({
       ...focusTimer, mode: nextMode, secondsLeft, round: focusTimer.round + (wasFocus ? 0 : 1),
-      pinnedFullscreen: false, running: focusTimer.autoStartNext,
+      pinnedFullscreen: false, running: focusTimer.autoStartNext, notificationActive: true,
       endsAt: focusTimer.autoStartNext ? Date.now() + secondsLeft * 1000 : undefined,
     });
     playLifeOsSound('pomodoro', soundRef.current);
@@ -925,8 +937,8 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   // Focus Timer controls
   const startPauseFocus = useCallback(() => {
     setFocusTimer(prev => prev.running
-      ? { ...prev, running: false, endsAt: undefined, secondsLeft: Math.max(0, Math.ceil(((prev.endsAt ?? Date.now()) - Date.now()) / 1000)) }
-      : { ...prev, running: true, endsAt: Date.now() + prev.secondsLeft * 1000 });
+      ? { ...prev, running: false, endsAt: undefined, notificationActive: true, secondsLeft: Math.max(0, Math.ceil(((prev.endsAt ?? Date.now()) - Date.now()) / 1000)) }
+      : { ...prev, running: true, notificationActive: true, endsAt: Date.now() + prev.secondsLeft * 1000 });
     markJourney('pomodoroControl');
     playLifeOsSound('click', soundRef.current);
   }, [markJourney]);
@@ -939,7 +951,7 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
           : prev.mode === 'short_break'
             ? prev.shortBreakMinutes
             : prev.longBreakMinutes;
-      return { ...prev, running: false, endsAt: undefined, secondsLeft: mins * 60 };
+      return { ...prev, running: false, endsAt: undefined, secondsLeft: mins * 60, notificationActive: false };
     });
     markJourney('pomodoroControl');
   }, [markJourney]);
@@ -953,7 +965,7 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
           ...prev,
           mode: nextMode,
           secondsLeft: (nextIsLong ? prev.longBreakMinutes : prev.shortBreakMinutes) * 60,
-          running: false, endsAt: undefined, pinnedFullscreen: false,
+          running: false, endsAt: undefined, pinnedFullscreen: false, notificationActive: prev.running || prev.notificationActive,
         };
       }
       return {
@@ -961,7 +973,7 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
         mode: 'focus',
         round: prev.round + 1,
         secondsLeft: prev.focusMinutes * 60,
-        running: false, endsAt: undefined, pinnedFullscreen: false,
+        running: false, endsAt: undefined, pinnedFullscreen: false, notificationActive: prev.running || prev.notificationActive,
       };
     });
     markJourney('pomodoroControl');
@@ -983,7 +995,8 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
         };
         setFocusSessions((s) => [record, ...s]);
       }
-      return { ...prev, running: false, endsAt: undefined, pinnedFullscreen: false, secondsLeft: prev.focusMinutes * 60, mode: 'focus' };
+      return { ...prev, running: false, endsAt: undefined, pinnedFullscreen: false, secondsLeft: prev.focusMinutes * 60, mode: 'focus',
+        notificationActive: prev.running || prev.notificationActive };
     });
     playLifeOsSound('pomodoro', soundRef.current);
     pushToast({ message: 'تم حفظ جلسة التركيز في السجل', tone: 'success' });

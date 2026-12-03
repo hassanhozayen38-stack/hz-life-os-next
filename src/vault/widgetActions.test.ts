@@ -83,3 +83,23 @@ test('widget pauses only the active deadline and can skip a resumed phase', () =
   assert.equal(getWidgetTimer(vault).mode, 'short_break');
   assert.equal(getWidgetTimer(vault).secondsLeft, 300);
 });
+
+test('native countdown reconciles quick controls in order, discards stale taps, and clears the notice only on reset', () => {
+  const vault = new MarkdownVault('native-focus-controls', false);
+  const at = Date.now();
+  const run = (kind: 'focus-start' | 'focus-pause' | 'focus-skip' | 'focus-reset', item: string, uid: string,
+    focus: { mode: 'focus' | 'short_break'; secondsLeft: number; endsAt: number; notification: boolean }) =>
+    applyWidgetAction(vault, { kind, item, uid, at, focus: { ...focus, round: 1, previousDeadline: 0 } });
+  run('focus-start', '', 'start', { mode: 'focus', secondsLeft: 1500, endsAt: at + 1500000, notification: true });
+  run('focus-pause', 'start', 'pause', { mode: 'focus', secondsLeft: 1496, endsAt: 0, notification: true });
+  run('focus-skip', 'start', 'stale', { mode: 'short_break', secondsLeft: 300, endsAt: 0, notification: true });
+  assert.equal(getWidgetTimer(vault).controlToken, 'pause');
+  assert.equal(getWidgetTimer(vault).secondsLeft, 1496);
+  assert.equal(getWidgetTimer(vault).notificationActive, true);
+  run('focus-skip', 'pause', 'skip', { mode: 'short_break', secondsLeft: 300, endsAt: 0, notification: true });
+  assert.equal(getWidgetTimer(vault).mode, 'short_break');
+  assert.equal(getWidgetTimer(vault).notificationActive, true);
+  run('focus-reset', 'skip', 'reset', { mode: 'short_break', secondsLeft: 300, endsAt: 0, notification: false });
+  assert.equal(getWidgetTimer(vault).controlToken, 'reset');
+  assert.equal(getWidgetTimer(vault).notificationActive, false);
+});

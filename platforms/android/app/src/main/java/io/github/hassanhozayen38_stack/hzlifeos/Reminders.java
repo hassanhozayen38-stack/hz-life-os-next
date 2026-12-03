@@ -30,29 +30,6 @@ public final class Reminders extends BroadcastReceiver {
         notifications.createNotificationChannel(channel);
     }
 
-    private static final String FOCUS_CHANNEL = "hz-focus-session";
-
-    static void focus(Context context, String scope, long deadline) {
-        var manager = context.getSystemService(NotificationManager.class);
-        if (deadline <= System.currentTimeMillis() || !manager.areNotificationsEnabled()) {
-            manager.cancel("hz-focus-active", 0);
-            return;
-        }
-        var channel = new NotificationChannel(FOCUS_CHANNEL, "جلسة التركيز", NotificationManager.IMPORTANCE_LOW);
-        channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
-        manager.createNotificationChannel(channel);
-        var open = new Intent(context, MainActivity.class).setAction("hz.focus.open").putExtra("app", "focus").putExtra("scope", scope);
-        var notification = new Notification.Builder(context, FOCUS_CHANNEL).setSmallIcon(R.drawable.hz_logo)
-            .setContentTitle("جلسة تركيز HZ Life OS").setContentText("المؤقت شغّال")
-            .setWhen(deadline).setUsesChronometer(true).setChronometerCountDown(true).setOnlyAlertOnce(true)
-            .setOngoing(true).setTimeoutAfter(Math.max(1, deadline - System.currentTimeMillis())).setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setContentIntent(PendingIntent.getActivity(context, 0, open, FLAGS))
-            .addAction(new Notification.Action.Builder(null, "إيقاف مؤقت", Widgets.action(context, scope, Widgets.Focus.class, "focus", 0, false, "focus-pause")).build())
-            .addAction(new Notification.Action.Builder(null, "تخطّي", Widgets.action(context, scope, Widgets.Focus.class, "focus", 0, false, "focus-skip")).build())
-            .build();
-        manager.notify("hz-focus-active", 0, notification);
-    }
-
     static void test(Context context) {
         var manager = context.getSystemService(NotificationManager.class);
         if (!manager.areNotificationsEnabled()) throw new IllegalStateException("اسمح بالإشعارات من إعدادات الجهاز");
@@ -115,8 +92,14 @@ public final class Reminders extends BroadcastReceiver {
             String active = prefs.getString("active", "local");
             Map<String, JSONObject> items = entries(new JSONArray(prefs.getString("alarms", "[]")));
             String action = command.getAction();
+            if (FocusWidget.ALARM.equals(action)) {
+                if (active.equals(command.getStringExtra("scope"))) FocusWidget.handle(context, active, "focus-end",
+                    command.getStringExtra("token"), command.getLongExtra("deadline", 0));
+                return;
+            }
             if (!FIRE.equals(action) && !SNOOZE.equals(action)) {
                 for (JSONObject reminder : items.values()) schedule(context, reminder, active, reminder.optLong("at"));
+                FocusWidget.refresh(context);
                 SyncJob.requestWidgets(context);
                 Widgets.refresh(context);
                 return;
@@ -131,8 +114,8 @@ public final class Reminders extends BroadcastReceiver {
                 return;
             }
             if ("focus".equals(item.optString("app"))) {
-                focus(context, active, 0);
-                WidgetQueue.enqueue(context, active, "focus-end", Long.toString(item.getLong("at")), null);
+                FocusWidget.handle(context, active, "focus-end", FocusWidget.state(context, Widgets.summary(context, "focus")).token(), item.getLong("at"));
+                return;
             }
             if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
             channel(context);

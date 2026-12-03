@@ -3,6 +3,7 @@ import { useLifeOS } from '../store/LifeOSContext';
 import { TODAY_ISO } from '../utils/lifeOsLogic';
 import type { BudgetItem, DebtItem, SavingsGoalItem, WalletItem } from '../types/lifeos';
 import { WalletMark } from '../components/WalletMark';
+import { TrashRecordButton } from '../components/TrashRecordButton';
 import { walletColor, walletDefaultColor, walletInstitutions, walletKinds } from '../data/wallets';
 
 export type FinanceForm =
@@ -106,8 +107,11 @@ export function FinanceSetup({ form, close }: { form: FinanceForm; close: () => 
       {(form.type === 'goal' || form.type === 'debt') && <label className="block text-xs">التاريخ<input name="date" type="date" required className={field}
         defaultValue={(form.type === 'goal' ? form.editing?.dueDate : form.editing?.nextDueDate) ?? TODAY_ISO} /></label>}
       {error && <p role="alert" className="text-xs text-rose-500">{error}</p>}
-      <div className="flex gap-2"><button type="submit" className="rounded-lg bg-sky-600 text-white px-4 py-2 text-xs">حفظ</button>
-        <button type="button" onClick={close} className="text-xs px-2">إلغاء</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex gap-2"><button type="submit" className="rounded-lg bg-sky-600 text-white px-4 py-2 text-xs">حفظ</button>
+          <button type="button" onClick={close} className="text-xs px-2">إلغاء</button></div>
+        {existingWallet && <TrashRecordButton kind="wallets" id={existingWallet.id} label={existingWallet.name} text="نقل للسلة" after={close} />}
+      </div>
     </form>
   </div>;
 }

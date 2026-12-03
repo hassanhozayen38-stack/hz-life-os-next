@@ -15,6 +15,11 @@ export interface WidgetSummary {
   detail: string;
   accent: string;
   endsAt?: number;
+  focus?: {
+    token?: string; mode: string; secondsLeft: number; endsAt?: number; round: number;
+    focusMinutes: number; shortBreakMinutes: number; longBreakMinutes: number; roundsBeforeLongBreak: number;
+    autoStartNext: boolean; notification: boolean;
+  };
   item?: string;
   rows?: { id: string; title: string; detail?: string; done?: boolean; answer?: string; color?: string }[];
   date?: string;

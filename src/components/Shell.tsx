@@ -22,6 +22,7 @@ import { useLifeOS } from '../store/LifeOSContext';
 import type { AppId } from '../types/lifeos';
 import { TODAY_ISO, validateTaskTitle } from '../utils/lifeOsLogic';
 import { DynamicIcon, HzLogoMark } from './BrandMark';
+import { InstallAppButton } from './InstallAppButton';
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const {
@@ -75,7 +76,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               aria-label="العودة إلى الرئيسية HZ Life OS"
             >
               <HzLogoMark className="w-8 h-8 shrink-0" />
-              <span className="font-display font-bold text-sm sm:text-base tracking-tight">HZ Life OS</span>
+              <span className={`font-display font-bold text-sm sm:text-base tracking-tight${window.hzGoogle?.cloud && activeApp !== 'home' ? ' max-[400px]:hidden' : ''}`}>HZ Life OS</span>
             </button>
 
             {activeApp !== 'home' && (
@@ -90,6 +91,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
           {/* Zone 2: Focused Utility Actions (Search, Privacy, Theme, Notifications, Quick Add) */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <InstallAppButton />
 
             {/* Running Focus Mini-Indicator (functional button to jump to Focus or pause) */}
             {focusTimer.running && activeApp !== 'focus' && (

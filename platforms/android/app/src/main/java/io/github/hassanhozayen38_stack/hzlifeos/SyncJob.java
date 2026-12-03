@@ -8,6 +8,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -65,15 +66,19 @@ public final class SyncJob extends JobService {
         String theme = data.getString("theme");
         if (workspaceChanged) WidgetBalance.clear();
         boolean changed = workspaceChanged || !widgets.equals(prefs.getString("widgets", "")) || !theme.equals(prefs.getString("theme", ""));
-        Reminders.update(context, scope, data.getJSONArray("reminders"));
-        prefs.edit().putString("widgets", widgets).putString("theme", theme).apply();
-        long deadline = 0;
-        var widgetItems = data.getJSONArray("widgets");
-        for (int index = 0; index < widgetItems.length(); index++) {
-            var item = widgetItems.getJSONObject(index);
-            if ("focus".equals(item.optString("id"))) deadline = item.optLong("endsAt");
+        var previousFocus = Widgets.summary(context, "focus").toString();
+        boolean themeChanged = !theme.equals(prefs.getString("theme", ""));
+        var reminders = new JSONArray();
+        var items = data.getJSONArray("reminders");
+        for (int index = 0; index < items.length(); index++) {
+            var item = items.getJSONObject(index);
+            if (!"focus".equals(item.optString("app"))) reminders.put(item);
         }
-        Reminders.focus(context, scope, deadline);
+        Reminders.update(context, scope, reminders);
+        prefs.edit().putString("widgets", widgets).putString("theme", theme).apply();
+        if (workspaceChanged || themeChanged || !previousFocus.equals(Widgets.summary(context, "focus").toString())) {
+            FocusWidget.refresh(context);
+        }
         return changed || WidgetBalance.display(context, scope) != null;
     }
 

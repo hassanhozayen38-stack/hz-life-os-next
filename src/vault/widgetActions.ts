@@ -12,9 +12,10 @@ export const EMPTY_FOCUS: FocusTimerState = {
 
 export interface WidgetAction {
   uid: string;
-  kind: 'tasks' | 'habits' | 'relationships' | 'focus' | 'focus-pause' | 'focus-skip' | 'focus-end' | 'knowledge' | 'finances';
+  kind: 'tasks' | 'habits' | 'relationships' | 'focus' | 'focus-start' | 'focus-pause' | 'focus-skip' | 'focus-reset' | 'focus-end' | 'knowledge' | 'finances';
   item: string;
   at: number;
+  focus?: { mode: FocusTimerState['mode']; secondsLeft: number; endsAt: number; round: number; notification: boolean; previousDeadline: number };
   data?: { type: 'income' | 'expense' | 'transfer'; toWalletId?: string; feeAmount?: string; feeCategory?: string; amount: string; category: string; subCategory?: string; priority?: ExpensePriority; note: string };
 }
 
@@ -106,44 +107,48 @@ export function applyWidgetAction(vault: MarkdownVault, action: WidgetAction) {
       break;
     }
     case 'focus':
+    case 'focus-start':
     case 'focus-pause':
     case 'focus-skip':
+    case 'focus-reset':
     case 'focus-end': {
       const timer = getWidgetTimer(vault);
-      if (action.kind === 'focus' && !timer.running) {
-        const secondsLeft = timer.secondsLeft > 0 ? timer.secondsLeft : timer.focusMinutes * 60;
-        vault.update('focusTimer', [{ id: 'current', value: { ...timer, secondsLeft, running: true, endsAt: action.at + secondsLeft * 1000 } }], []);
-      }
       const deadline = timer.endsAt;
-      if (deadline && String(deadline) === item && action.at < deadline) {
-        if (action.kind === 'focus-pause') vault.update('focusTimer', [{ id: 'current', value: {
-          ...timer, running: false, pinnedFullscreen: false, endsAt: undefined, secondsLeft: Math.max(1, Math.ceil((deadline - action.at) / 1000)),
-        } }], []);
-        if (action.kind === 'focus-skip') vault.update('focusTimer', [{ id: 'current', value: nextFocusPhase(timer) }], []);
-      }
-      if (action.kind === 'focus-end' && timer.running && deadline && deadline <= Date.now() && String(deadline) === item) {
-        vault.batch(editor => {
-          const finished = new Date(deadline);
-          const wasFocus = timer.mode === 'focus';
-          if (wasFocus) {
-            const id = 'fs-' + deadline;
-            const exists = vault.read<FocusSessionRecord>('focusSessions', []).some(session => session.id === id);
-            if (!exists) {
-              editor.update<FocusSessionRecord>('focusSessions', previous => [{
-                id, mode: 'focus', durationMinutes: timer.focusMinutes, taskId: timer.selectedTaskId, projectId: timer.selectedProjectId,
-                completedAt: finished.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), date: todayIso(finished),
-              }, ...previous], []);
-              editor.update<TaskItem>('tasks', previous => previous.map(task => task.id === timer.selectedTaskId
-                ? { ...task, completedPomodoros: (task.completedPomodoros ?? 0) + 1 } : task), []);
-            }
+      let next: FocusTimerState;
+      if (action.focus) {
+        if ((timer.controlToken ?? '') !== item) break;
+        const { mode, secondsLeft, endsAt, round, notification, previousDeadline } = action.focus;
+        if (action.kind === 'focus-end' && (previousDeadline !== deadline || previousDeadline > action.at)) break;
+        next = { ...timer, mode, secondsLeft, running: endsAt > 0, endsAt: endsAt || undefined, round,
+          pinnedFullscreen: false, notificationActive: notification, controlToken: action.uid };
+      } else if (action.kind === 'focus' && !timer.running) {
+        const secondsLeft = timer.secondsLeft > 0 ? timer.secondsLeft : timer.focusMinutes * 60;
+        next = { ...timer, secondsLeft, running: true, endsAt: action.at + secondsLeft * 1000, notificationActive: true };
+      } else if (deadline && String(deadline) === item && action.at < deadline && action.kind === 'focus-pause') {
+        next = { ...timer, running: false, pinnedFullscreen: false, endsAt: undefined,
+          secondsLeft: Math.max(1, Math.ceil((deadline - action.at) / 1000)), notificationActive: true };
+      } else if (deadline && String(deadline) === item && action.at < deadline && action.kind === 'focus-skip') {
+        next = { ...nextFocusPhase(timer), notificationActive: true };
+      } else if (action.kind === 'focus-end' && timer.running && deadline && deadline <= Date.now() && String(deadline) === item) {
+        next = { ...nextFocusPhase(timer), notificationActive: true };
+        if (timer.autoStartNext) next = { ...next, running: true, endsAt: Date.now() + next.secondsLeft * 1000 };
+      } else break;
+
+      vault.batch(editor => {
+        if (action.kind === 'focus-end' && deadline && timer.mode === 'focus') {
+          const id = 'fs-' + deadline;
+          if (!vault.read<FocusSessionRecord>('focusSessions', []).some(session => session.id === id)) {
+            const finished = new Date(deadline);
+            editor.update<FocusSessionRecord>('focusSessions', previous => [{
+              id, mode: 'focus', durationMinutes: timer.focusMinutes, taskId: timer.selectedTaskId, projectId: timer.selectedProjectId,
+              completedAt: finished.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), date: todayIso(finished),
+            }, ...previous], []);
+            editor.update<TaskItem>('tasks', previous => previous.map(task => task.id === timer.selectedTaskId
+              ? { ...task, completedPomodoros: (task.completedPomodoros ?? 0) + 1 } : task), []);
           }
-          const mode = wasFocus ? timer.round % timer.roundsBeforeLongBreak === 0 ? 'long_break' : 'short_break' : 'focus';
-          const secondsLeft = 60 * (mode === 'focus' ? timer.focusMinutes : mode === 'long_break' ? timer.longBreakMinutes : timer.shortBreakMinutes);
-          editor.update('focusTimer', [{ id: 'current', value: { ...timer, mode, secondsLeft, pinnedFullscreen: false,
-            round: timer.round + (wasFocus ? 0 : 1), running: timer.autoStartNext,
-            endsAt: timer.autoStartNext ? Date.now() + secondsLeft * 1000 : undefined } }], []);
-        });
-      }
+        }
+        editor.update('focusTimer', [{ id: 'current', value: next }], []);
+      });
       break;
     }
     case 'finances': {

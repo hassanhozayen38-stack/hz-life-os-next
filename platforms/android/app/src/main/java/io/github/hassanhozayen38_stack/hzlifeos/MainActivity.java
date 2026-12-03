@@ -150,7 +150,7 @@ public final class MainActivity extends Activity {
                         SyncJob.workspaceChanging(this);
                         WidgetBalance.clear();
                         Reminders.update(this, "local", new JSONArray());
-                        Reminders.focus(this, "local", 0);
+                        FocusWidget.clear(this);
                         getSharedPreferences("hz_system", 0).edit().remove("widgets").apply();
                         runOnUiThread(() -> Widgets.refresh(this)); break;
                     case "system.update":

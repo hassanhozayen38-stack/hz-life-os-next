@@ -413,7 +413,7 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
                   <div>
                     <div className="flex items-center justify-between gap-2 text-sm font-semibold">
                       <span className="min-w-0 wrap-anywhere">{w.name}</span>
-                      {!readOnly && <span className="flex items-center"><button type="button" aria-label={`تعديل محفظة ${w.name}`} onClick={() => setSetup({ type: 'wallet', editing: w })} className="rounded-md bg-black/20 px-2 py-1 text-xs font-medium hover:bg-black/35">تعديل</button><TrashRecordButton kind="wallets" id={w.id} label={w.name} /></span>}
+                      {!readOnly && <button type="button" aria-label={`تعديل محفظة ${w.name}`} onClick={() => setSetup({ type: 'wallet', editing: w })} className="rounded-md bg-black/20 px-2 py-1 text-xs font-medium hover:bg-black/35">تعديل</button>}
                     </div>
                     <div className="mt-1 text-[11px] text-white/85">{walletKinds[w.kind]}{walletInstitution(w.kind, w.institutionId) ? ' · ' + walletInstitution(w.kind, w.institutionId)?.name : ''}</div>
                     <div className="text-xl font-bold font-mono-num mt-0.5">

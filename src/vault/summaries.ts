@@ -69,6 +69,7 @@ export function buildWidgetSummaries(input: {
   debts: DebtItem[]; journalEntries: JournalEntry[]; focusTimer: FocusTimerState; account?: GoogleAccount;
 }): WidgetSummary[] {
   const date = TODAY_ISO;
+  const timer = input.focusTimer;
   const tasks = input.tasks.filter(task => !task.deletedAt && (task.dueDate === date || task.startDate === date) && task.status !== 'done')
     .sort((a, b) => (a.startTime ?? '').localeCompare(b.startTime ?? ''));
   const habits = input.habits.filter(habit => !habit.deletedAt);
@@ -86,7 +87,11 @@ export function buildWidgetSummaries(input: {
     habits: { detail: 'مفيش عادات نشطة', rows: habits.map(habit => ({ id: habit.id, title: habit.title, color: habit.color, done: isHabitCompletedOnDate(habit, date),
       detail: habit.type === 'quantity' ? `${typeof habit.logs[date] === 'number' ? habit.logs[date] : 0} / ${habit.target ?? 1} ${habit.unit ?? ''}` : undefined })) },
     para: { detail: `${input.paraItems.filter(item => item.kind === 'project' && !item.deletedAt).length} مشروعات` },
-    focus: { detail: input.focusTimer.running ? 'جلسة جارية' : 'ابدأ المؤقت', endsAt: input.focusTimer.running ? input.focusTimer.endsAt : undefined },
+    focus: { detail: timer.running ? 'جلسة جارية' : 'ابدأ المؤقت', endsAt: timer.running ? timer.endsAt : undefined,
+      focus: { token: timer.controlToken, mode: timer.mode, secondsLeft: timer.secondsLeft, endsAt: timer.running ? timer.endsAt : undefined,
+        round: timer.round, focusMinutes: timer.focusMinutes, shortBreakMinutes: timer.shortBreakMinutes, longBreakMinutes: timer.longBreakMinutes,
+        roundsBeforeLongBreak: timer.roundsBeforeLongBreak, autoStartNext: timer.autoStartNext, notification: timer.running || Boolean(timer.notificationActive) },
+    },
     library: { detail: lastBook ? lastBook.title + ' · ص ' + lastBook.currentPage : 'افتح المكتبة', item: lastBook?.id },
     knowledge: { detail: cards.length ? `${cards.length} بطاقات للمراجعة اليوم` : '✓ خلّصت مراجعات اليوم',
       rows: cards.map(card => ({ id: card.id, title: card.front, answer: card.back })) },
