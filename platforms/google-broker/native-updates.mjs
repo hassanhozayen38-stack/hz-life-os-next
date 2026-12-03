@@ -37,7 +37,7 @@ export async function signedArtifact({ bucket, object, generation, email, sign, 
     'X-Goog-Date': timestamp, 'X-Goog-Expires': '600', 'X-Goog-SignedHeaders': 'host', generation,
   }).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([name, value]) => `${escape(name)}=${escape(value)}`).join('&');
   const canonical = `GET\n${path}\n${query}\nhost:${storage}\n\nhost\nUNSIGNED-PAYLOAD`;
-  const signature = await sign(`GOOG4-RSA-SHA256\n${timestamp}\n${scope}\n${hashed(canonical)}`, email);
+  const signature = await sign(`GOOG4-RSA-SHA256\n${timestamp}\n${scope}\n${hashed(canonical)}`);
   return `https://${storage}${path}?${query}&X-Goog-Signature=${Buffer.from(signature, 'base64').toString('hex')}`;
 }
 
@@ -86,7 +86,7 @@ export function createNativeUpdates({ bucket, auth }) {
     try {
       const { client_email: email } = await auth.getCredentials();
       const url = await signedArtifact({ bucket, object: object(platform, platforms[platform][0]),
-        generation, email, sign: (value, account) => auth.sign(value, account) });
+        generation, email, sign: value => auth.sign(value) });
       return { update: { ...update, url, bucket } };
     } catch {
       throw problem(503, 'تعذّر تجهيز رابط تنزيل التحديث.');
