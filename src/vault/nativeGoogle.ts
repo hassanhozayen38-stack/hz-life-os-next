@@ -71,6 +71,21 @@ async function tokenFor(account: string) {
   return access.token;
 }
 
+export type UpdatePlatform = 'android' | 'linux' | 'windows';
+export interface NativeRelease {
+  version: string;
+  name: string;
+  sha256: string;
+  size: number;
+  url?: string;
+}
+
+export async function nativeUpdate(account: string, platform: UpdatePlatform, version: string, target?: string) {
+  return brokerRequest<{ update: NativeRelease | null }>(target ? '/native/updates/download' : '/native/updates/check', {
+    platform, version, target, accessToken: await tokenFor(account),
+  });
+}
+
 async function driveRequest(account: string, path: string, query?: Record<string, string>, options?: RequestInit) {
   const url = new URL('https://www.googleapis.com' + path);
   for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value);

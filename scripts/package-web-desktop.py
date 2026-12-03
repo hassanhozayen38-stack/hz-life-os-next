@@ -19,7 +19,7 @@ def add_tree(archive, source, prefix=""):
 
 broker = root / "platforms/google-broker"
 with ZipFile(output / f"HZ-Life-OS-cloud-run-{version}.zip", "w", ZIP_DEFLATED) as archive:
-    for part in ["Dockerfile", "server.mjs", "finance-share.mjs", "package.json", "package-lock.json"]:
+    for part in ["Dockerfile", "server.mjs", "finance-share.mjs", "native-updates.mjs", "package.json", "package-lock.json"]:
         archive.write(broker / part, part)
     add_tree(archive, dist, "web/")
 
@@ -37,7 +37,14 @@ if args.electron:
                 name = "HZ Life OS.exe" if item.filename == "electron.exe" else item.filename
                 archive.writestr(prefix + name, runtime.read(item))
         desktop = prefix + "resources/app/"
-        for name in ["main.cjs", "preload.cjs", "package.json"]:
+        for name in ["main.cjs", "preload.cjs", "native-update.cjs", "windows-update-runner.cjs", "package.json"]:
             archive.write(root / "platforms/linux" / name, desktop + name)
         archive.write(root / "platforms/android/app/src/main/res/drawable/hz_logo.png", desktop + "hz-logo.png")
         add_tree(archive, dist, desktop + "web/")
+        manifest = desktop + "distribution-files.json"
+        files = [name.removeprefix(prefix) for name in [*archive.namelist(), manifest]]
+        archive.writestr(manifest, json.dumps(files, separators=(",", ":")))
+
+with ZipFile(output / f"HZ-Life-OS-linux-updater-{version}.zip", "w", ZIP_DEFLATED) as archive:
+    for name in ["install-update-helper.sh", "update-host.py"]:
+        archive.write(root / "platforms/linux" / name, name)

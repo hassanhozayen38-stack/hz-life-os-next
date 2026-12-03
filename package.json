@@ -1,7 +1,7 @@
 {
   "name": "hz-life-os",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/**/*.test.ts && node --test platforms/google-broker/finance-share.test.mjs",
+    "test": "tsx --test src/**/*.test.ts && node --test platforms/google-broker/*.test.mjs platforms/linux/*.test.cjs",
     "build:gas": "npm run build && node scripts/build-apps-script.mjs"
   },
   "dependencies": {

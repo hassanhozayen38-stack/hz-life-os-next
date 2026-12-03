@@ -1,3 +1,4 @@
+import { NativeUpdateControl } from './components/NativeUpdateControl';
 import { NotificationGuide } from './components/NotificationGuide';
 import { useEffect, useState } from 'react';
 import { appsScriptWorkspaceUrl, connectGoogle, googleConfigured, googleWorkspaceScope, readNativeAccount, webAccount, webRpc, type GoogleAccount } from './vault/google';
@@ -23,7 +24,7 @@ import logo from '../platforms/android/app/src/main/res/drawable/hz_logo.png?inl
 import { ACCENTS, resolveAccent } from './data/accents';
 import { DEMO_DATA, LifeOSProvider, useLifeOS } from './store/LifeOSContext';
 
-function AppRouter() {
+function AppRouter({ account }: { account?: string }) {
   const { activeApp } = useLifeOS();
 
   const renderApp = () => {
@@ -57,7 +58,7 @@ function AppRouter() {
     }
   };
 
-  return <Shell>{renderApp()}<NotificationGuide /></Shell>;
+  return <Shell><NativeUpdateControl account={account} settings={activeApp === 'settings'} />{renderApp()}<NotificationGuide /></Shell>;
 }
 
 function SharedWorkspaceLink({ account }: { account: GoogleAccount }) {
@@ -176,7 +177,7 @@ function OwnerApp() {
   if (!ready || workspace?.scope !== scope) return <p className="p-6">جارٍ فتح المساحة المحلية…</p>;
   return (
     <LifeOSProvider key={scope} account={account} connectAccount={async () => { await connectAccount(); }} vault={workspace.vault} demo={demo}>
-      <AppRouter />
+      <AppRouter account={account?.id} />
     </LifeOSProvider>
   );
 }

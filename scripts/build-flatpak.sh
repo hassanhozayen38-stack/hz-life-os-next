@@ -13,7 +13,7 @@ flatpak build-init "$stage" "$app_id" org.freedesktop.Platform org.freedesktop.P
 mkdir -p "$stage/files/lib/hz-life-os/resources/app/web" "$stage/files/bin" "$stage/files/share/applications" \
   "$stage/files/share/icons/hicolor/scalable/apps"
 cp -a "$electron_runtime/." "$stage/files/lib/hz-life-os/"
-cp platforms/linux/{main.cjs,preload.cjs,package.json} "$stage/files/lib/hz-life-os/resources/app/"
+cp platforms/linux/{main.cjs,preload.cjs,native-update.cjs,package.json} "$stage/files/lib/hz-life-os/resources/app/"
 cp -a dist/. "$stage/files/lib/hz-life-os/resources/app/web/"
 cp platforms/android/app/src/main/res/drawable/hz_logo.png "$stage/files/lib/hz-life-os/resources/app/hz-logo.png"
 cp assets/hz-logo.svg "$stage/files/share/icons/hicolor/scalable/apps/$app_id.svg"
@@ -24,7 +24,7 @@ exec /app/lib/hz-life-os/electron --no-sandbox "$@"
 RUN
 chmod +x "$stage/files/bin/hz-life-os"
 flatpak build-finish --command=hz-life-os --share=ipc --share=network --socket=wayland --socket=fallback-x11 \
-  --socket=pulseaudio --device=dri --talk-name=org.kde.StatusNotifierWatcher --talk-name=org.freedesktop.Notifications \
+  --filesystem=xdg-run/hz-life-os-updater --socket=pulseaudio --device=dri --talk-name=org.kde.StatusNotifierWatcher --talk-name=org.freedesktop.Notifications \
   --talk-name=org.freedesktop.secrets --talk-name=org.kde.kwalletd6 "$stage"
 mkdir -p artifacts
 flatpak build-export --no-update-summary build/flatpak-repo "$stage"

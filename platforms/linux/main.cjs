@@ -3,6 +3,7 @@ const { createHash, randomUUID } = require('node:crypto');
 const fs = require('node:fs/promises');
 const { resolve, join, dirname, basename, sep } = require('node:path');
 const { pathToFileURL } = require('node:url');
+const nativeUpdate = require('./native-update.cjs');
 
 const appId = 'io.github.hassanhozayen38_stack.HZLifeOS';
 const origin = 'hzlife://app';
@@ -212,6 +213,12 @@ async function handle(operation, payload) {
       if (url.origin !== 'https://accounts.google.com') throw new Error('رابط Google غير صالح');
       return shell.openExternal(url.href);
     }
+    case 'updates.info': return { version: app.getVersion() };
+    case 'updates.install': {
+      const result = await nativeUpdate.install(payload, app.getVersion());
+      setTimeout(() => app.quit(), 650);
+      return result;
+    }
     case 'notifications.status': return { enabled: Notification.isSupported() };
     case 'notifications.test':
       if (!Notification.isSupported()) throw new Error('إشعارات النظام غير متاحة');
@@ -254,11 +261,13 @@ else {
       if (!event.senderFrame || event.senderFrame.parent || !event.senderFrame.url.startsWith(origin + '/')) {
         throw new Error('رفض طلب خارج واجهة التطبيق');
       }
+      if (operation === 'updates.install') return handle(operation, payload);
       const next = serial.then(() => handle(operation, payload));
       serial = next.catch(() => {});
       return next;
     });
     makeTray();
     createWindow();
+    win.webContents.once('did-finish-load', () => void nativeUpdate.acknowledgeWindowsUpdate().catch(() => {}));
   });
 }

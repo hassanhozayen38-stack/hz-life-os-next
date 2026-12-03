@@ -159,6 +159,12 @@ public final class MainActivity extends Activity {
                         break;
                     case "sync.schedule": SyncJob.schedule(this, data.optBoolean("enabled")); break;
                     case "sync.finished": runOnUiThread(() -> SyncJob.finishedUi(data.optBoolean("retry"))); break;
+                    case "updates.info": result = NativeUpdate.info(this); break;
+                    case "updates.status": result = NativeUpdate.status(this); break;
+                    case "updates.install":
+                        NativeUpdate.install(this, data);
+                        result = NativeUpdate.status(this);
+                        break;
                     case "notifications.status": result = NotificationSetup.status(this); break;
                     case "notifications.open": runOnUiThread(() -> NotificationSetup.open(this, data.optString("step"))); break;
                     case "notifications.test": Reminders.test(this); break;

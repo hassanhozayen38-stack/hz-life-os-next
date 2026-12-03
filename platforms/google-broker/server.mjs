@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { createFinanceSharing, sharedDirectories, workspacePath, shareableWorkspaceFile } from './finance-share.mjs';
 import { Firestore } from '@google-cloud/firestore';
+import { GoogleAuth } from 'google-auth-library';
+import { createNativeUpdates } from './native-updates.mjs';
 import { stringify } from 'yaml';
 
 const {
@@ -18,6 +20,10 @@ const origins = new Set(ALLOWED_ORIGINS.split(',').filter(Boolean));
 const allowedEmails = new Set(ALLOWED_GOOGLE_EMAILS.split(',').map(email => email.trim().toLowerCase()).filter(Boolean));
 if (!allowedEmails.size) throw new Error('Configure at least one permitted Google account');
 const db = new Firestore();
+const nativeUpdates = createNativeUpdates({
+  bucket: process.env.NATIVE_UPDATES_BUCKET,
+  auth: new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] }),
+});
 const tickets = db.collection('hzOAuthTickets');
 const sessions = db.collection('hzWebSessions');
 const workspaces = db.collection('hzDriveWorkspaces');
@@ -367,6 +373,10 @@ createServer(async (request, response) => {
       const data = await tokenRequest({ grant_type: 'refresh_token', refresh_token: body.refreshToken });
       await googleIdentity(data.access_token);
       return send(response, 200, { accessToken: data.access_token, expiresIn: data.expires_in });
+    }
+    if (url.pathname === '/native/updates/check' || url.pathname === '/native/updates/download') {
+      await googleIdentity(body.accessToken);
+      return send(response, 200, await nativeUpdates(body, url.pathname.endsWith('/download')));
     }
     if (url.pathname === '/picker') {
       await googleIdentity(body.accessToken);
