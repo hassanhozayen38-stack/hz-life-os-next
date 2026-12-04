@@ -1,3 +1,4 @@
+import { contactRelations } from '../utils/contacts';
 import { birthdayOnOrAfter } from '../utils/birthdays';
 import { debtBalance, isDebtDate } from './debtPlans';
 import { reminderDateTimes } from '../utils/taskReminders';
@@ -111,7 +112,7 @@ export function buildWidgetSummaries(input: {
     knowledge: { detail: cards.length ? `${cards.length} بطاقات للمراجعة اليوم` : '✓ خلّصت مراجعات اليوم',
       rows: cards.map(card => ({ id: card.id, title: card.front, answer: card.back })) },
     finances: { detail: 'الرصيد مقفول' },
-    relationships: { detail: 'مفيش متابعات اليوم', rows: people.map(person => ({ id: person.id, title: person.name, color: person.color, detail: person.relation, group: person.phoneOrEmail?.includes('@') ? 'رسائل' : person.phoneOrEmail ? 'مكالمات' : 'متابعات' })) },
+    relationships: { detail: 'مفيش متابعات اليوم', rows: people.map(person => ({ id: person.id, title: person.name, color: person.color, detail: contactRelations(person).join("، ") || undefined, group: person.phoneOrEmail?.includes('@') ? 'رسائل' : person.phoneOrEmail ? 'مكالمات' : 'متابعات' })) },
     journal: { detail: todayJournal?.isDraft ? 'كمّل مسودة اليوم' : todayJournal ? 'افتح تدوينة اليوم' : 'اكتب تدوينة اليوم',
       item: date, week: dates.map(day => input.journalEntries.some(entry => entry.date === day && !entry.isDraft)),
       prompt: journalWidgetPrompt(date) },

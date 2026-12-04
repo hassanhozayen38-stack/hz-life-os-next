@@ -1,5 +1,5 @@
 import { useGoogleBirthdays, type BirthdaySyncStatus } from '../vault/googleBirthdays';
-import { debtPaymentError, debtProfilesFrom, saveDebtPlan, type DebtProfilePreference } from '../vault/debtPlans';
+import { debtPaymentError, debtProfilesFrom, saveDebtContact, saveDebtPlan, type DebtContactInput, type DebtProfilePreference, type DebtTerms } from '../vault/debtPlans';
 import { sendWebNotification } from '../components/NotificationGuide';
 import { accruedTransactions, activeTransactions, saveTransactionRecord, transferRecords, type TransferFee } from '../vault/financeRecords';
 import { EMPTY_FOCUS, financeWidgetData, taskSuccessor, walletBalances } from '../vault/widgetActions';
@@ -201,8 +201,8 @@ interface LifeOSContextValue {
   saveWallet: (value: Omit<WalletItem, 'id'>, id?: string) => void;
   saveBudget: (value: Omit<BudgetItem, 'id'>, id?: string) => void;
   saveSavingsGoal: (value: Omit<SavingsGoalItem, 'id'>, id?: string) => void;
-  saveDebt: (value: Omit<DebtItem, 'id'>, id?: string, profile?: DebtProfile) => string;
-  saveDebtProfile: (profile: DebtProfile) => void;
+  saveDebt: (value: DebtTerms, contact: DebtContactInput, id?: string) => DebtItem;
+  saveDebtProfile: (contact: DebtContactInput) => void;
   toggleWalletInclude: (walletId: string) => void;
   transactions: TransactionItem[];
   addTransaction: (tx: Omit<TransactionItem, 'id'>, fee?: TransferFee) => string | undefined;
@@ -1284,11 +1284,9 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   };
   const saveBudget = (value: Omit<BudgetItem, 'id'>, id?: string) => saveFinanceRecord(setBudgets, 'bud', value, id);
   const saveSavingsGoal = (value: Omit<SavingsGoalItem, 'id'>, id?: string) => saveFinanceRecord(setSavingsGoals, 'goal', value, id);
-  const saveDebt = (value: Omit<DebtItem, 'id'>, id = 'debt-' + crypto.randomUUID(), profile?: DebtProfile) => {
-    saveDebtPlan(vault, { ...value, id }, profile);
-    return id;
-  };
-  const saveDebtProfile = (profile: DebtProfile) => saveDebtPlan(vault, undefined, profile);
+  const saveDebt = (value: DebtTerms, contact: DebtContactInput, id = 'debt-' + crypto.randomUUID()) =>
+    saveDebtContact(vault, contact, { ...value, id })!;
+  const saveDebtProfile = (contact: DebtContactInput) => { saveDebtContact(vault, contact); };
 
   const addTransaction = useCallback(
     (tx: Omit<TransactionItem, 'id'>, fee?: TransferFee) => {
@@ -1397,13 +1395,7 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     const previous = vault.active<PersonItem>('people').find(person => person.id === personId);
     if (!previous) return;
     const person = { ...previous, ...patch, id: personId };
-    vault.batch(editor => {
-      editor.update<PersonItem>('people', rows => rows.map(row => row.id === personId ? person : row), []);
-      if (person.name !== previous.name) {
-        const profiles = new Set(debtProfilesFrom(vault.read('preferences', [])).filter(profile => profile.personId === personId).map(profile => profile.id));
-        if (profiles.size) editor.update<DebtItem>('debts', rows => rows.map(row => row.profileId && profiles.has(row.profileId) ? { ...row, person: person.name } : row), []);
-      }
-    });
+    saveDebtPlan(vault, undefined, undefined, person);
   }, [vault]);
 
   const addPerson = useCallback(

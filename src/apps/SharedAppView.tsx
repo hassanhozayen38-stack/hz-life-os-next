@@ -1,3 +1,4 @@
+import { contactRelations } from '../utils/contacts';
 import { useState, useSyncExternalStore } from 'react';
 import type { AppMeta } from '../data/appRegistry';
 import type { BookHighlight, BookItem, CalendarEventItem, FlashcardItem, FocusSessionRecord, HabitItem, InboxCaptureItem, JournalEntry, KnowledgeNote, ParaItem, PersonItem, TaskItem } from '../types/lifeos';
@@ -48,7 +49,7 @@ function sharedSections(app: AppMeta['id'], vault: MarkdownVault): Section[] {
       { label: 'صندوق الوارد', cards: vault.read<InboxCaptureItem>('inboxCaptures', []).map(capture => ({ id: capture.id, title: capture.text, detail: capture.createdAt })) },
     ];
     case 'relationships': return [{ label: 'جهات التواصل', cards: vault.read<PersonItem>('people', []).map(person => ({
-      id: person.id, title: person.name, detail: joined(person.relation, person.nextFollowUpDate), text: person.phoneOrEmail,
+      id: person.id, title: person.name, detail: joined(contactRelations(person).join("، "), person.nextFollowUpDate), text: person.phoneOrEmail,
       items: person.logs.map(log => joined(log.date, log.channel, log.note)),
     })) }];
     case 'journal': return [{ label: 'التدوينات', cards: vault.read<JournalEntry>('journalEntries', []).map(entry => ({

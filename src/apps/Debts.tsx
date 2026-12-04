@@ -1,22 +1,23 @@
 import { useState, type ReactNode } from 'react';
 import { ChevronLeft, ContactRound, Plus, Wallet, X } from 'lucide-react';
 import { DateField, TimeField } from '../components/DateTimePicker';
+import { ContactFields, useContactForm } from '../components/ContactFields';
 import { ThemedSelect } from '../components/Picker';
 import { TrashRecordButton } from '../components/TrashRecordButton';
 import { openNotificationGuide, taskNotificationHint } from '../components/NotificationGuide';
 import { useLifeOS } from '../store/LifeOSContext';
-import type { DebtItem, DebtProfile, PersonItem } from '../types/lifeos';
+import type { DebtItem, DebtProfile } from '../types/lifeos';
 import { formatCurrency, parseTransactionAmount, todayIso } from '../utils/lifeOsLogic';
 import { wholeNumber } from '../utils/taskReminders';
-import { debtBalance, debtProfilePrefix, isDebtDate, maxDebtInstallments, moneyCents, monthlyDebtDates,
-  splitDebtCents, validateDebtSchedule } from '../vault/debtPlans';
+import { contactDraft, finishContact } from '../utils/contacts';
+import { debtBalance, isDebtDate, maxDebtInstallments, moneyCents, monthlyDebtDates,
+  splitDebtCents, validateDebtSchedule, type DebtTerms } from '../vault/debtPlans';
 
 export const financeField = 'block w-full mt-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-inset px-3 py-2';
 const primary = 'rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40';
 const secondary = 'rounded-xl bg-raised px-3 py-2 text-sm';
 const directions = { owed_to_me: 'فلوس ليا', i_owe: 'فلوس عليّا' } as const;
 type PlanMode = 'single' | 'even' | 'manual';
-type ProfileDraft = Omit<DebtProfile, 'id'>;
 type DraftRow = { dueDate?: string; amount?: string };
 
 export function DebtBoard({ readOnly, hidden, add, pay, focused }: {
@@ -85,53 +86,69 @@ export function DebtBoard({ readOnly, hidden, add, pay, focused }: {
   </section>;
 }
 
-function ProfileFields({ profile, change, people }: {
-  profile: ProfileDraft; change: (profile: ProfileDraft) => void; people: PersonItem[];
+function useDebtContact(profile?: DebtProfile, fallbackName?: string) {
+  const { people } = useLifeOS();
+  const [profileId, setProfileId] = useState(profile?.id ?? '');
+  const [personId, setPersonId] = useState(profile?.personId ?? '');
+  const person = people.find(item => item.id === personId);
+  const form = useContactForm(person, profile ?? { name: fallbackName });
+  function choosePerson(id: string) {
+    const next = people.find(item => item.id === id);
+    setPersonId(id);
+    form.setDraft(contactDraft(next));
+  }
+  function chooseProfile(next?: DebtProfile) {
+    setProfileId(next?.id ?? '');
+    setPersonId(next?.personId ?? '');
+    form.setDraft(contactDraft(people.find(item => item.id === next?.personId), next));
+  }
+  function finish() {
+    const details = finishContact(form.draft, person);
+    return typeof details === 'string' ? details : { profileId: profileId || undefined, personId: person?.id, details };
+  }
+  return { form, person, people, profileId, choosePerson, chooseProfile, finish };
+}
+
+function FinanceContactFields({ contact, choose, error }: {
+  contact: ReturnType<typeof useDebtContact>;
+  choose: boolean;
+  error: (message: string) => void;
 }) {
-  const available = people.some(person => person.id === profile.personId);
-  return <div className="grid gap-2 sm:grid-cols-2">
-    <label className="text-sm sm:col-span-2">ربط بالعلاقات
-      <ThemedSelect aria-label="ربط بالعلاقات" className={financeField} value={available ? profile.personId : ''}
-        onValueChange={id => {
-          const person = people.find(item => item.id === id);
-          change(person ? { personId: person.id, name: person.name,
-            phone: person.phone ?? (person.phoneOrEmail?.includes('@') ? '' : person.phoneOrEmail) ?? profile.phone }
-            : { ...profile, personId: undefined });
-        }}>
-        <option value="">بدون ربط</option>
-        {people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
+  return <div className="space-y-3">
+    {choose && contact.people.length > 0 && <label className="block text-sm">جهة من العلاقات
+      <ThemedSelect aria-label="ربط بالعلاقات" className={financeField} value={contact.person?.id ?? ''}
+        disabled={contact.form.photoBusy} onValueChange={contact.choosePerson}>
+        <option value="">إضافة شخص جديد في العلاقات</option>
+        {contact.people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
       </ThemedSelect>
-    </label>
-    <label className="text-sm">اسم الشخص<input disabled={available} required maxLength={120} className={financeField} value={profile.name}
-      onChange={event => change({ ...profile, name: event.target.value })} /></label>
-    <label className="text-sm">رقم الهاتف<input disabled={available} type="tel" maxLength={40} className={financeField} value={profile.phone ?? ''}
-      onChange={event => change({ ...profile, phone: event.target.value })} /></label>
-    {available && <p className="text-xs text-slate-500 sm:col-span-2">الاسم والرقم من ملف الشخص في العلاقات.</p>}
+    </label>}
+    <ContactFields form={contact.form} existing={contact.person} error={error} />
   </div>;
 }
 
 function DebtProfileEditor({ editing, close }: { editing?: DebtProfile; close: () => void }) {
-  const { people, saveDebtProfile } = useLifeOS();
-  const [profile, setProfile] = useState<ProfileDraft>(editing ?? { name: '' });
+  const { saveDebtProfile } = useLifeOS();
+  const contact = useDebtContact(editing);
+  const [error, setError] = useState('');
   return <DebtDialog title={editing ? 'تعديل ملف الشخص' : 'إضافة ملف شخص'} close={close}
-    submit={() => {
-      if (!profile.name.trim()) return;
-      saveDebtProfile({ ...profile, id: editing?.id ?? debtProfilePrefix + crypto.randomUUID(),
-        name: profile.name.trim(), phone: profile.phone?.trim() || undefined });
+    busy={contact.form.photoBusy} submit={() => {
+      const identity = contact.finish();
+      if (typeof identity === 'string') return setError(identity);
+      saveDebtProfile(identity);
       close();
     }}>
-    <ProfileFields profile={profile} change={setProfile} people={people} />
+    <FinanceContactFields contact={contact} choose={!editing || !contact.person} error={setError} />
+    {error && <p role="alert" className="text-sm text-rose-500">{error}</p>}
   </DebtDialog>;
 }
 
 export function DebtEditor({ editing, direction: startingDirection, close, onSaved }: {
   editing?: DebtItem; direction?: DebtItem['direction']; close: () => void; onSaved?: (id: string, plan: DebtItem) => void;
 }) {
-  const { wallets, people, debtProfiles, transactions, saveDebt, pushToast } = useLifeOS();
+  const { wallets, debtProfiles, transactions, saveDebt, pushToast } = useLifeOS();
   const existingProfile = debtProfiles.find(profile => profile.id === editing?.profileId);
   const initial = editing ? debtBalance(editing, transactions) : undefined;
-  const [profileId, setProfileId] = useState(existingProfile?.id ?? '');
-  const [profile, setProfile] = useState<ProfileDraft>(existingProfile ?? { name: editing?.person ?? '' });
+  const contact = useDebtContact(existingProfile, editing?.person);
   const [direction, setDirection] = useState(editing?.direction ?? startingDirection ?? 'owed_to_me');
   const [title, setTitle] = useState(editing?.title ?? '');
   const [amount, setAmount] = useState(editing ? String(editing.totalAmount) : '');
@@ -165,29 +182,29 @@ export function DebtEditor({ editing, direction: startingDirection, close, onSav
   });
 
   function save() {
-    if (!title.trim() || !profile.name.trim()) return setError('اكتب اسم الشخص ووصف الدين.');
+    const identity = contact.finish();
+    if (typeof identity === 'string') return setError(identity);
+    if (!title.trim()) return setError('اكتب وصف الدين.');
     if (!Number.isFinite(parsedAmount) || principal <= 0 || !Number.isFinite(parsedPaid) || previousPaid < 0 ||
         previousPaid + paidFromLedger > principal) return setError('راجع إجمالي الدين والمبلغ المدفوع بالفعل.');
     if (remaining && (!count || count > remaining || !isDebtDate(first))) return setError('اختَر عدد أقساط وتاريخ بداية صالحين.');
     if (remaining && remind && !reminderTime) return setError('اختَر ساعة التذكير.');
     const invalid = validateDebtSchedule(remaining, plan);
     if (invalid) return setError(invalid);
-    const person: DebtProfile = { ...profile, id: profileId || debtProfilePrefix + crypto.randomUUID(),
-      name: profile.name.trim(), phone: profile.phone?.trim() || undefined };
-    const value: Omit<DebtItem, 'id'> = { direction, person: person.name, title: title.trim(), profileId: person.id,
+    const value: DebtTerms = { direction, title: title.trim(),
       totalAmount: principal / 100, paidAmount: previousPaid / 100, currency, nextDueDate: plan[0]?.dueDate || first,
       installmentAmount: plan.length > 1 ? plan[0].amountCents / 100 : undefined, walletId: walletId || undefined,
       paymentPlan: plan, planPaymentIds: initial?.payments.map(tx => tx.id) ?? [],
       reminderTime: remind && Boolean(remaining) ? reminderTime : undefined };
-    const id = saveDebt(value, editing?.id, person);
+    const saved = saveDebt(value, identity, editing?.id);
     if (remind && remaining) void taskNotificationHint().then(message => {
       if (message) pushToast({ message, tone: 'info', undoLabel: 'إعداد الإشعارات', onUndo: openNotificationGuide });
     });
-    onSaved?.(id, { ...value, id });
+    onSaved?.(saved.id, saved);
     close();
   }
 
-  return <DebtDialog title={editing ? 'تعديل خطة السداد' : 'إضافة خطة سداد'} close={close} submit={save}
+  return <DebtDialog title={editing ? 'تعديل خطة السداد' : 'إضافة خطة سداد'} close={close} submit={save} busy={contact.form.photoBusy}
     trash={editing && <TrashRecordButton kind="debts" id={editing.id} label={editing.title} text="نقل للسلة" after={close} />}>
     <div className="grid gap-2 sm:grid-cols-2">
       <label className="text-sm">اتجاه الدين
@@ -197,16 +214,14 @@ export function DebtEditor({ editing, direction: startingDirection, close, onSav
         </ThemedSelect>
       </label>
       {debtProfiles.length > 0 && <label className="text-sm">الملف المالي
-        <ThemedSelect aria-label="الملف المالي" className={financeField} value={profileId} onValueChange={id => {
-          setProfileId(id);
-          setProfile(debtProfiles.find(item => item.id === id) ?? { name: '' });
-        }}>
+        <ThemedSelect aria-label="الملف المالي" className={financeField} value={contact.profileId} disabled={contact.form.photoBusy}
+          onValueChange={id => contact.chooseProfile(debtProfiles.find(item => item.id === id))}>
           <option value="">ملف شخص جديد</option>
           {debtProfiles.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
         </ThemedSelect>
       </label>}
     </div>
-    <ProfileFields profile={profile} change={setProfile} people={people} />
+    <FinanceContactFields contact={contact} choose error={setError} />
     <div className="grid gap-2 sm:grid-cols-2">
       <label className="text-sm sm:col-span-2">وصف الدين<input required maxLength={140} className={financeField} value={title} onChange={event => setTitle(event.target.value)} /></label>
       <label className="text-sm">إجمالي الدين<input inputMode="decimal" required className={financeField} value={amount} onChange={event => setAmount(event.target.value)} /></label>
@@ -257,12 +272,12 @@ export function DebtEditor({ editing, direction: startingDirection, close, onSav
   </DebtDialog>;
 }
 
-function DebtDialog({ title, close, submit, children, trash }: {
-  title: string; close: () => void; submit: () => void; children: ReactNode; trash?: ReactNode;
+function DebtDialog({ title, close, submit, children, trash, busy }: {
+  title: string; close: () => void; submit: () => void; children: ReactNode; trash?: ReactNode; busy?: boolean;
 }) {
   return <div className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/65 p-3" onClick={event => { event.stopPropagation(); close(); }}>
     <form role="dialog" aria-modal="true" aria-label={title} onClick={event => event.stopPropagation()}
-      onSubmit={event => { event.preventDefault(); event.stopPropagation(); submit(); }}
+      onSubmit={event => { event.preventDefault(); event.stopPropagation(); if (!busy) submit(); }}
       className="w-full max-w-xl max-h-[90dvh] overflow-auto space-y-4 rounded-2xl border border-slate-300/60 dark:border-slate-700 bg-surface p-4 shadow-xl">
       <header className="flex items-center justify-between gap-2">
         <h2 className="font-bold">{title}</h2>
@@ -271,7 +286,7 @@ function DebtDialog({ title, close, submit, children, trash }: {
       {children}
       <footer className="flex flex-wrap justify-between gap-2 pt-2">
         <div className="flex gap-2">
-          <button type="submit" className={primary}>حفظ</button>
+          <button type="submit" className={primary} disabled={busy}>حفظ</button>
           <button type="button" className={secondary} onClick={close}>إلغاء</button>
         </div>
         {trash}

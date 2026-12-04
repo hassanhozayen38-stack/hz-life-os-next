@@ -319,10 +319,13 @@ export interface PersonContactLog {
   channel: string;
 }
 
+export type ContactRelation = 'صديق' | 'قريب' | 'زميل عمل' | 'عميل' | 'عائلة' | 'صديق مقرب' | 'عمل' | 'مرشد';
+
 export interface PersonItem {
   id: string;
   name: string;
-  relation: 'عائلة' | 'صديق مقرب' | 'عمل' | 'مرشد' | 'غير مصنّف';
+  relation: ContactRelation | 'غير مصنّف';
+  relations?: ContactRelation[];
   color: string;
   lastContactDate: string;
   nextFollowUpDate: string;

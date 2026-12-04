@@ -1,3 +1,4 @@
+import { contactRelations } from '../utils/contacts';
 import React, { useMemo, useState } from 'react';
 import {
   ArrowUpLeft,
@@ -1218,7 +1219,7 @@ export function HomeDashboard() {
                   >
                     <div>
                       <div className="font-semibold text-slate-900 dark:text-white">متابعة: {p.name}</div>
-                      <div className="text-slate-500">{p.relation}</div>
+                      <div className="text-slate-500">{contactRelations(p).join("، ")}</div>
                     </div>
                     <button
                       type="button"

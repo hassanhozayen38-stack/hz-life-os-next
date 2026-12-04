@@ -27,7 +27,7 @@ const groups = {
     Inbox: ['inboxCaptures', 'createdAt source', 'text'],
   },
   finances: { ...money, Settings: ['preferences', ''] },
-  relationships: { Relationships: ['people', 'name relation color lastContactDate nextFollowUpDate followUpDays birthday phoneOrEmail', '', { logs: 'date note channel' }] },
+  relationships: { Relationships: ['people', 'name relation color lastContactDate nextFollowUpDate followUpDays birthday phoneOrEmail', '', { logs: 'date note channel', relations: [] }] },
   journal: { Journal: ['journalEntries', 'title date isDraft mood energy reviewType', 'content', { photos: false, gratitude: [] }] },
 };
 const defaultApps = ['finances'];
@@ -83,7 +83,7 @@ export function shareableWorkspaceFile(path, source, apps) {
       data = pickScalars(fields, allowed);
       for (const [key, shape] of Object.entries(lists)) {
         const value = fields[key];
-        if (value === undefined && kind === 'debts') continue;
+        if (value === undefined && (kind === 'debts' || kind === 'people' && key === 'relations')) continue;
         if (shape === 'dates') {
           data[key] = Object.fromEntries(Object.entries(value ?? {}).filter(([date, entry]) => /^\d{4}-\d{2}-\d{2}$/.test(date) && scalar(entry)));
         } else {
