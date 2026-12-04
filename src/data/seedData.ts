@@ -140,7 +140,7 @@ export const GOOGLE_BOOKS_MOCK_RESULTS = [
 
 export interface HabitCatalogEntry {
   title: string;
-  category: 'عادات أمنعها' | 'الصحة واللياقة' | 'التعلّم والمعرفة' | 'الإنتاجية والهدوء';
+  category: 'عادات أمنعها' | 'الصحة واللياقة' | 'التعلّم والمعرفة' | 'الإنتاجية والهدوء' | 'العبادات';
   iconName: string;
   color: string;
   type: 'binary' | 'quantity' | 'avoid';
@@ -158,6 +158,21 @@ export const HABIT_CATALOG: HabitCatalogEntry[] = [
   { title: 'منع الوجبات السريعة والمقليات', category: 'عادات أمنعها', iconName: 'Ban', color: '#EA580C', type: 'avoid', schedule: 'يوميًا · امتناع تلقائي', desc: 'الالتزام بأكل منزلي وصحي طوال اليوم' },
   { title: 'منع القهوة والكافيين بعد العصر', category: 'عادات أمنعها', iconName: 'CupSoda', color: '#B45309', type: 'avoid', schedule: 'يوميًا · امتناع تلقائي', desc: 'لحماية جودة النوم العميق ليلًا' },
   { title: 'تجنّب السهر بعد منتصف الليل', category: 'عادات أمنعها', iconName: 'ShieldBan', color: '#4F46E5', type: 'avoid', schedule: 'يوميًا · امتناع تلقائي', desc: 'إغلاق الأجهزة والنوم قبل 12:00 ص' },
+
+  // العبادات
+  { title: 'صلاة الفجر', category: 'العبادات', iconName: 'Sunrise', color: '#075985', type: 'binary', schedule: 'يوميًا' },
+  { title: 'صلاة الظهر', category: 'العبادات', iconName: 'Sun', color: '#92400E', type: 'binary', schedule: 'يوميًا' },
+  { title: 'صلاة العصر', category: 'العبادات', iconName: 'SunDim', color: '#9A3412', type: 'binary', schedule: 'يوميًا' },
+  { title: 'صلاة المغرب', category: 'العبادات', iconName: 'Sunset', color: '#9D174D', type: 'binary', schedule: 'يوميًا' },
+  { title: 'صلاة العشاء', category: 'العبادات', iconName: 'MoonStar', color: '#3730A3', type: 'binary', schedule: 'يوميًا' },
+  { title: 'قيام الليل', category: 'العبادات', iconName: 'PrayerMat', color: '#4338CA', type: 'binary', schedule: 'يوميًا', desc: 'صلاة القيام' },
+  { title: 'ورد تلاوة القرآن', category: 'العبادات', iconName: 'BookOpenText', color: '#047857', type: 'quantity', target: 2, unit: 'صفحة', schedule: 'يوميًا' },
+  { title: 'حفظ القرآن', category: 'العبادات', iconName: 'BookOpenCheck', color: '#166534', type: 'quantity', target: 1, unit: 'آية', schedule: 'يوميًا' },
+  { title: 'مراجعة حفظ القرآن', category: 'العبادات', iconName: 'BookOpenCheck', color: '#155E75', type: 'binary', schedule: 'يوميًا' },
+  { title: 'أذكار الصباح', category: 'العبادات', iconName: 'PrayerBeads', color: '#0E7490', type: 'binary', schedule: 'يوميًا', desc: 'ذكر الصباح' },
+  { title: 'أذكار المساء', category: 'العبادات', iconName: 'PrayerBeads', color: '#6D28D9', type: 'binary', schedule: 'يوميًا', desc: 'ذكر المساء' },
+  { title: 'أذكار بعد الصلاة', category: 'العبادات', iconName: 'PrayerBeads', color: '#115E59', type: 'binary', schedule: 'يوميًا', desc: 'الذكر بعد الصلاة' },
+  { title: 'الاستغفار', category: 'العبادات', iconName: 'PrayerBeads', color: '#065F46', type: 'quantity', target: 10, unit: 'مرة', schedule: 'يوميًا', desc: 'ذكر واستغفار' },
 
   // الصحة واللياقة
   { title: 'شرب المياه', category: 'الصحة واللياقة', iconName: 'Droplets', color: '#0284C7', type: 'quantity', target: 2500, unit: 'مل', schedule: 'يوميًا' },

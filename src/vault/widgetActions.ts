@@ -1,7 +1,8 @@
+import { debtBalance, debtPaymentError, debtTransactionType } from './debtPlans';
 import { FINANCE_CATEGORIES } from '../data/financeCategories';
 import { activeTransactions, saveTransactionRecord, transferRecords } from './financeRecords';
 import type { FocusTimerState } from '../store/LifeOSContext';
-import type { FlashcardItem, FocusSessionRecord, HabitItem, PersonItem, TaskItem, TransactionItem, WalletItem, ExpensePriority } from '../types/lifeos';
+import type { DebtItem, DebtProfile, FlashcardItem, FocusSessionRecord, HabitItem, PersonItem, TaskItem, TransactionItem, WalletItem, ExpensePriority } from '../types/lifeos';
 import { applyWalletTransaction, calculateNextSrsReview, getDefaultExpensePriority, isHabitCompletedOnDate, nextOccurrence, parseTransactionAmount, shiftIsoDate, todayIso } from '../utils/lifeOsLogic';
 import { isActiveRecord, type MarkdownVault } from './vault';
 
@@ -16,7 +17,7 @@ export interface WidgetAction {
   item: string;
   at: number;
   focus?: { mode: FocusTimerState['mode']; secondsLeft: number; endsAt: number; round: number; notification: boolean; previousDeadline: number };
-  data?: { type: 'income' | 'expense' | 'transfer'; toWalletId?: string; feeAmount?: string; feeCategory?: string; amount: string; category: string; subCategory?: string; priority?: ExpensePriority; note: string };
+  data?: { type: 'income' | 'expense' | 'transfer'; toWalletId?: string; feeAmount?: string; feeCategory?: string; amount: string; category: string; subCategory?: string; priority?: ExpensePriority; note: string; debtId?: string; debtSpread?: boolean };
 }
 
 export function taskSuccessor(task: TaskItem): TaskItem | undefined {
@@ -52,7 +53,8 @@ export function nextFocusPhase(timer: FocusTimerState) {
 }
 
 export type FinanceWidgetData = ReturnType<typeof financeWidgetData>;
-export function financeWidgetData(wallets: WalletItem[], overrides: Record<string, ExpensePriority> = {}) {
+export function financeWidgetData(wallets: WalletItem[], overrides: Record<string, ExpensePriority> = {},
+  debts: DebtItem[] = [], transactions: TransactionItem[] = [], profiles: DebtProfile[] = []) {
   const categories = FINANCE_CATEGORIES.flatMap(parent => [parent, ...(parent.children ?? [])].map(category => ({
     id: category.id, name: parent.name, subCategory: category === parent ? undefined : category.name,
     group: parent.group, icon: nativeFinanceIcon(category.iconName), color: category.bgFrom, colorTo: category.bgTo,
@@ -65,6 +67,15 @@ export function financeWidgetData(wallets: WalletItem[], overrides: Record<strin
   return {
     balances: [...totals].map(([currency, cents]) => ({ currency, amount: cents / 100 })),
     categories,
+    debtPlans: debts.flatMap(debt => {
+      const balance = debtBalance(debt, transactions);
+      if (balance.remainingCents <= 0) return [];
+      const next = balance.installments[0];
+      return [{ id: debt.id, title: debt.title, person: profiles.find(profile => profile.id === debt.profileId)?.name ?? debt.person,
+        type: debtTransactionType(debt.direction), currency: debt.currency ?? wallets.find(wallet => wallet.id === debt.walletId)?.currency,
+        nextCents: next?.amountCents ?? balance.remainingCents, remainingCents: balance.remainingCents,
+        canSpread: balance.installments.length > 1 }];
+    }),
     wallets: wallets.map(({ id, name, currency, balance }) => ({ id, name, currency, balance })),
   };
 }
@@ -94,7 +105,7 @@ export function applyWidgetAction(vault: MarkdownVault, action: WidgetAction) {
       break;
     case 'relationships':
       vault.update<PersonItem>('people', previous => previous.map(person => person.id === item && isActiveRecord(person) && person.lastContactDate < date
-        ? { ...person, lastContactDate: date, nextFollowUpDate: shiftIsoDate(date, person.followUpDays ?? 7),
+        ? { ...person, lastContactDate: date, nextFollowUpDate: person.nextFollowUpDate ? shiftIsoDate(date, person.followUpDays ?? 7) : '',
             logs: [{ id: 'cl-' + action.uid, date, note: 'متابعة من الويدجت', channel: 'تواصل مباشر' }, ...person.logs] }
         : person), []);
       break;
@@ -166,6 +177,21 @@ export function applyWidgetAction(vault: MarkdownVault, action: WidgetAction) {
         date, time: new Date(action.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
         createdAt: new Date(action.at).toISOString(), category: data.category.trim() || 'أخرى', subCategory: data.subCategory,
         note: data.note, priority: data.type === 'expense' ? priority : undefined, toWalletId: data.type === 'transfer' ? data.toWalletId : undefined };
+      if (data.debtId && data.type !== 'transfer') {
+        const debt = vault.active<DebtItem>('debts').find(item => item.id === data.debtId);
+        const error = debtPaymentError({ ...entry, debtId: data.debtId }, debt, vault.read('transactions', []), undefined, true);
+        if (error) {
+          entry.note = [entry.note, 'الدفعة اتسجلت من الويدجت. راجع ربطها بخطة الدين من تعديل المعاملة.'].filter(Boolean).join(' · ');
+        } else {
+          entry.debtId = data.debtId;
+          entry.debtSpread = data.debtSpread || undefined;
+          entry.category = data.type === 'income' ? 'استلام ديون و أقساط' : 'دفع ديون و أقساط';
+          entry.subCategory = undefined;
+          entry.priority = data.type === 'expense' ? 'essential' : undefined;
+          entry.counterparty = debt?.person;
+          entry.recurrence = 'none';
+        }
+      }
       const feeAmount = parseTransactionAmount(data.feeAmount ?? '0');
       const fee = data.type === 'transfer' && feeAmount > 0 ? {
         amount: feeAmount, category: data.feeCategory === 'رسوم سحب' ? 'رسوم سحب' as const : 'رسوم تحويل' as const,

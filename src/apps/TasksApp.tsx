@@ -1,3 +1,5 @@
+import { ThemedSelect } from '../components/Picker';
+import { DateField, TimeField } from '../components/DateTimePicker';
 import { openNotificationGuide, taskNotificationHint } from '../components/NotificationGuide';
 import { finishReminders, parseTaskDuration, reminderDraft, TaskDurationField, TaskReminderFields, TaskSubtaskFields } from '../components/TaskPlanningFields';
 import { taskReminders } from '../utils/taskReminders';
@@ -613,7 +615,7 @@ export function TasksApp() {
               <summary className="cursor-pointer font-semibold">موعد وتذكيرات ومهام فرعية</summary>
               <div className="mt-3 space-y-3">
                 <label className="flex items-center gap-2">الاستحقاق
-                  <input type="date" value={quickDate} onChange={event => setQuickDueDate(event.target.value)}
+                  <DateField aria-label="تاريخ استحقاق المهمة الجديدة" value={quickDate} onValueChange={setQuickDueDate}
                     className="min-w-0 rounded-lg border border-slate-500/30 bg-inset px-2 py-1.5" />
                 </label>
                 <TaskReminderFields rows={quickReminders} change={setQuickReminders} />
@@ -798,16 +800,16 @@ export function TasksApp() {
                               <span className="font-mono-num">
                                 {formatArabicDuration(getTaskDurationMinutes(t))}
                               </span>
-                              <select
+                              <ThemedSelect
                                 aria-label={`تغيير حالة ${t.title}`}
                                 value={t.status}
-                                onChange={(e) => updateTask(t.id, { status: e.target.value as TaskStatus })}
+                                onValueChange={selectedValue => updateTask(t.id, { status: selectedValue as TaskStatus })}
                                 className="bg-muted dark:bg-strong rounded px-1.5 py-0.5 text-[11px]"
                               >
                                 <option value="todo">للتنفيذ</option>
                                 <option value="in_progress">قيد التنفيذ</option>
                                 <option value="done">مكتملة</option>
-                              </select>
+                              </ThemedSelect>
                             </div>
                           </div>
                         );
@@ -1318,10 +1320,10 @@ function TaskDetailEditor({
               <FolderKanban className="w-3.5 h-3.5" />
               <span>Project (PARA)</span>
             </span>
-            <select
+            <ThemedSelect aria-label="المشروع"
               value={task.projectId ?? ''}
-              onChange={(e) => {
-                const pid = e.target.value || undefined;
+              onValueChange={selectedValue => {
+                const pid = selectedValue || undefined;
                 const proj = projects.find((p) => p.id === pid);
                 onUpdate({ projectId: pid, areaId: proj?.areaId ?? task.areaId });
               }}
@@ -1333,14 +1335,14 @@ function TaskDetailEditor({
                   {p.title}
                 </option>
               ))}
-            </select>
+            </ThemedSelect>
           </label>
 
           <label className="space-y-1">
             <span className="text-slate-500">Area (PARA)</span>
-            <select
+            <ThemedSelect aria-label="المسؤولية"
               value={task.areaId ?? ''}
-              onChange={(e) => onUpdate({ areaId: e.target.value || undefined })}
+              onValueChange={selectedValue => onUpdate({ areaId: selectedValue || undefined })}
               className="w-full h-9 px-2 rounded-lg bg-surface border border-slate-200 dark:border-slate-700"
             >
               <option value="">غير مصنّفة</option>
@@ -1349,7 +1351,7 @@ function TaskDetailEditor({
                   {a.title}
                 </option>
               ))}
-            </select>
+            </ThemedSelect>
           </label>
         </div>
 
@@ -1379,10 +1381,9 @@ function TaskDetailEditor({
             <Calendar className="w-3.5 h-3.5" />
             <span>تاريخ الاستحقاق</span>
           </span>
-          <input
-            type="date"
+          <DateField aria-label="تاريخ الاستحقاق"
             value={task.dueDate ?? ''}
-            onChange={(e) => onUpdate({ dueDate: e.target.value || undefined })}
+            onValueChange={selectedValue => onUpdate({ dueDate: selectedValue || undefined })}
             className="w-full h-9 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 font-mono-num"
           />
         </label>
@@ -1392,16 +1393,16 @@ function TaskDetailEditor({
             <Repeat className="w-3.5 h-3.5" />
             <span>التكرار</span>
           </span>
-          <select
+          <ThemedSelect aria-label="التكرار"
             value={task.recurrence ?? 'none'}
-            onChange={(e) => onUpdate({ recurrence: e.target.value as TaskItem['recurrence'] })}
+            onValueChange={selectedValue => onUpdate({ recurrence: selectedValue as TaskItem['recurrence'] })}
             className="w-full h-9 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700"
           >
             <option value="none">بدون تكرار</option>
             <option value="daily">يوميًا</option>
             <option value="weekly">أسبوعيًا</option>
             <option value="monthly">شهريًا</option>
-          </select>
+          </ThemedSelect>
         </label>
 
         <label className="space-y-1">
@@ -1409,20 +1410,18 @@ function TaskDetailEditor({
             <Clock className="w-3.5 h-3.5" />
             <span>وقت البداية</span>
           </span>
-          <input
-            type="time"
+          <TimeField aria-label="وقت البداية"
             value={task.startTime ?? ''}
-            onChange={(e) => onUpdate({ startTime: e.target.value || undefined })}
+            onValueChange={selectedValue => onUpdate({ startTime: selectedValue || undefined })}
             className="w-full h-9 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 font-mono-num"
           />
         </label>
 
         <label className="space-y-1">
           <span className="text-slate-500">وقت النهاية (اختياري)</span>
-          <input
-            type="time"
+          <TimeField aria-label="وقت النهاية"
             value={task.endTime ?? ''}
-            onChange={(e) => onUpdate({ endTime: e.target.value || undefined })}
+            onValueChange={selectedValue => onUpdate({ endTime: selectedValue || undefined })}
             className="w-full h-9 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 font-mono-num"
           />
         </label>

@@ -1,3 +1,5 @@
+import { ThemedSelect } from './Picker';
+import { TimeField } from './DateTimePicker';
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { Subtask, TaskReminder } from '../types/lifeos';
@@ -13,14 +15,14 @@ export function TaskDurationField({ value, change }: { value: string; change: (v
   const [custom, setCustom] = useState(() => !presets.includes(Number(value)));
   return <fieldset className="flex min-w-0 flex-wrap items-end gap-2">
     <legend className="mb-1 text-xs font-semibold">مدة المهمة المقدّرة</legend>
-    <select className={field} aria-label="مدة المهمة المقدّرة" value={custom ? 'custom' : value} onChange={event => {
-      const next = event.target.value;
+    <ThemedSelect className={field} aria-label="مدة المهمة المقدّرة" value={custom ? 'custom' : value} onValueChange={selectedValue => {
+      const next = selectedValue;
       setCustom(next === 'custom');
       if (next !== 'custom') change(next);
     }}>
       {presets.map(duration => <option key={duration} value={duration}>{formatArabicDuration(duration)}</option>)}
       <option value="custom">مدة مخصصة</option>
-    </select>
+    </ThemedSelect>
     {custom && <input aria-label="المدة المخصصة بالدقائق" placeholder="المدة بالدقائق" value={value}
       inputMode="numeric" dir="ltr" onChange={event => change(event.target.value)} className={field + ' w-32'} />}
   </fieldset>;
@@ -66,11 +68,11 @@ export function TaskReminderFields({ rows, change }: { rows: ReminderRow[]; chan
     <legend className="mb-1 text-xs font-semibold">تذكيرات المهمة</legend>
     {rows.map((row, index) => <div key={row.key} className="space-y-2 rounded-xl bg-subtle p-2">
       <div className="flex items-center gap-2">
-        <select className={field + ' flex-1'} aria-label={`موعد التذكير ${index + 1}`} value={row.mode} onChange={event => {
-          patch(row.key, { mode: event.target.value as Mode, time: undefined });
+        <ThemedSelect className={field + ' flex-1'} aria-label={`موعد التذكير ${index + 1}`} value={row.mode} onValueChange={selectedValue => {
+          patch(row.key, { mode: selectedValue as Mode, time: undefined });
         }}>
           {Object.entries(choices).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
+        </ThemedSelect>
         <button type="button" aria-label={`إزالة التذكير ${index + 1}`} onClick={() => change(rows.filter(item => item.key !== row.key))}
           className="grid size-10 place-items-center rounded-lg text-rose-500 hover:bg-rose-500/10"><Trash2 className="size-4" /></button>
       </div>
@@ -78,14 +80,14 @@ export function TaskReminderFields({ rows, change }: { rows: ReminderRow[]; chan
         <span className="text-xs">قبل الموعد بـ</span>
         <input className={field + ' w-20'} dir="ltr" inputMode="numeric" aria-label={`عدد وحدات التذكير ${index + 1}`}
           value={row.amount} onChange={event => patch(row.key, { amount: event.target.value })} />
-        <select className={field} aria-label={`وحدة التذكير ${index + 1}`} value={row.unit}
-          onChange={event => patch(row.key, { unit: event.target.value as Unit, time: undefined })}>
+        <ThemedSelect className={field} aria-label={`وحدة التذكير ${index + 1}`} value={row.unit}
+          onValueChange={selectedValue => patch(row.key, { unit: selectedValue as Unit, time: undefined })}>
           <option value="minutes">دقائق</option><option value="hours">ساعات</option><option value="days">أيام</option>
-        </select>
+        </ThemedSelect>
       </div>}
       {(row.mode !== 'custom' || row.unit === 'days') && <label className="flex flex-wrap items-center gap-2 text-xs">
         الوقت (اختياري)
-        <input type="time" className={field} value={row.time ?? ''} onChange={event => patch(row.key, { time: event.target.value || undefined })} />
+        <TimeField aria-label={`وقت التذكير ${index + 1}`} className={field} value={row.time ?? ''} onValueChange={selectedValue => patch(row.key, { time: selectedValue || undefined })} />
       </label>}
     </div>)}
     <button type="button" onClick={() => change([...rows, { key: crypto.randomUUID(), mode: 'same', unit: 'minutes', amount: '30' }])}

@@ -5,10 +5,10 @@ import { parseDocument, stringify } from 'yaml';
 const scrypt = promisify(derive);
 const money = {
   Wallets: ['wallets', 'name kind institutionId balance currency color iconName includeInTotal openingBalance'],
-  Transactions: ['transactions', 'type amount currency category subCategory walletId toWalletId date time priority recurrence counterparty receiptName splitNote createdAt linkedTransferId'],
+  Transactions: ['transactions', 'type amount currency category subCategory walletId toWalletId date time priority recurrence counterparty receiptName splitNote createdAt linkedTransferId debtId debtSpread'],
   Budgets: ['budgets', 'category limit spent color'],
   Savings: ['savingsGoals', 'title target current dueDate color'],
-  Debts: ['debts', 'direction person title totalAmount paidAmount nextDueDate installmentAmount walletId paidCount'],
+  Debts: ['debts', 'direction person title currency totalAmount paidAmount nextDueDate installmentAmount walletId paidCount reminderTime', '', { paymentPlan: 'dueDate amountCents', planPaymentIds: [] }],
 };
 const groups = {
   tasks: { Tasks: ['tasks', 'title status priority durationMinutes startDate startTime dueDate endTime recurrence createdAt completedAt', 'description', { tags: [], subtasks: 'title done', attachments: false }] },
@@ -83,6 +83,7 @@ export function shareableWorkspaceFile(path, source, apps) {
       data = pickScalars(fields, allowed);
       for (const [key, shape] of Object.entries(lists)) {
         const value = fields[key];
+        if (value === undefined && kind === 'debts') continue;
         if (shape === 'dates') {
           data[key] = Object.fromEntries(Object.entries(value ?? {}).filter(([date, entry]) => /^\d{4}-\d{2}-\d{2}$/.test(date) && scalar(entry)));
         } else {

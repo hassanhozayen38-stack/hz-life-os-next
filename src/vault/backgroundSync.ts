@@ -1,3 +1,4 @@
+import { debtProfilesFrom, type DebtProfilePreference } from './debtPlans';
 import type { ExpensePriority, TransactionItem, WalletItem } from '../types/lifeos';
 import { todayIso } from '../utils/lifeOsLogic';
 import { googleCalendar, googleTarget, readNativeAccount, type GoogleAccount } from './google';
@@ -65,10 +66,12 @@ export async function publishAndroidWidgets(vault: MarkdownVault, scope: string,
     books: vault.active('books'), people: vault.active('people'), debts: vault.active('debts'), flashcards: vault.active('flashcards'),
     paraItems: vault.active('paraItems'), notes: vault.active('notes'), journalEntries: vault.active('journalEntries'),
   } satisfies Parameters<typeof buildWidgetSummaries>[0];
+  const transactions = vault.read<TransactionItem>('transactions', []);
   await nativeRequest('system.update', {
-    scope, reminders: buildReminders({ ...info, events: info.calendarEvents, timer }), widgets: buildWidgetSummaries(info),
-    finance: financeWidgetData(walletBalances(vault.active<WalletItem>('wallets'), vault.read<TransactionItem>('transactions', [])),
-      vault.read<{ id: string; value: Record<string, ExpensePriority> }>('preferences', []).find(item => item.id === 'finance')?.value),
+    scope, reminders: buildReminders({ ...info, events: info.calendarEvents, timer, transactions }), widgets: buildWidgetSummaries(info),
+    finance: financeWidgetData(walletBalances(vault.active<WalletItem>('wallets'), transactions),
+      vault.read<{ id: string; value: Record<string, ExpensePriority> }>('preferences', []).find(item => item.id === 'finance')?.value,
+      info.debts, transactions, debtProfilesFrom(vault.read<DebtProfilePreference>('preferences', []), info.people)),
     theme: settings?.theme ?? 'dark', tray: settings?.linuxTrayEnabled ?? true,
   });
 }

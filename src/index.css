@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./components/picker.css" layer(components);
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
@@ -204,6 +205,9 @@ html[data-accent="amber"] {
     --hz-raised: color-mix(in srgb, #202028, var(--hz-accent-tint) 15%);
     --hz-dock: var(--hz-subtle);
   }
+
+  input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--color-sky-600); }
+  .dark input[type="checkbox"], .dark input[type="radio"], .dark input[type="range"] { accent-color: var(--color-sky-400); }
 
   html {
     font-family: var(--font-ar);

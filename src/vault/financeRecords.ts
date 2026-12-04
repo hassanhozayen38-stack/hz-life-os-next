@@ -14,7 +14,7 @@ export function accruedTransactions(records: TransactionItem[], today: string) {
   const existing = new Set(records.map(item => item.id));
   return activeTransactions(records).flatMap(entry => {
     const repeat = entry.recurrence;
-    if (!repeat || repeat === 'none') return [];
+    if (!repeat || repeat === 'none' || entry.debtId) return [];
     const accrued: TransactionItem[] = [];
     let date = nextOccurrence(entry.date, repeat);
     for (let count = 0; date <= today && count < 200; count++, date = nextOccurrence(date, repeat)) {

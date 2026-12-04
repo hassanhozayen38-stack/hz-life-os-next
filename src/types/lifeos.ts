@@ -261,6 +261,8 @@ export interface TransactionItem {
   excludedDates?: string[];
   linkedTransferId?: string;
   deletedWithTransfer?: boolean;
+  debtId?: string;
+  debtSpread?: boolean;
 }
 
 export interface BudgetItem {
@@ -280,6 +282,18 @@ export interface SavingsGoalItem {
   color: string;
 }
 
+export interface DebtInstallment {
+  dueDate: string;
+  amountCents: number;
+}
+
+export interface DebtProfile {
+  id: string;
+  name: string;
+  phone?: string;
+  personId?: string;
+}
+
 export interface DebtItem {
   id: string;
   direction: 'owed_to_me' | 'i_owe';
@@ -291,6 +305,11 @@ export interface DebtItem {
   installmentAmount?: number;
   walletId?: string;
   paidCount?: number;
+  profileId?: string;
+  currency?: string;
+  paymentPlan?: DebtInstallment[];
+  planPaymentIds?: string[];
+  reminderTime?: string;
 }
 
 export interface PersonContactLog {
@@ -303,13 +322,19 @@ export interface PersonContactLog {
 export interface PersonItem {
   id: string;
   name: string;
-  relation: 'عائلة' | 'صديق مقرب' | 'عمل' | 'مرشد';
+  relation: 'عائلة' | 'صديق مقرب' | 'عمل' | 'مرشد' | 'غير مصنّف';
   color: string;
   lastContactDate: string;
   nextFollowUpDate: string;
   followUpDays?: number;
   birthday?: string; // MM-DD
+  birthYear?: number;
+  birthdayZone?: string;
+  birthdayTracked?: boolean;
   phoneOrEmail?: string;
+  phone?: string;
+  email?: string;
+  photo?: string;
   linkedProjectId?: string;
   linkedTaskId?: string;
   logs: PersonContactLog[];

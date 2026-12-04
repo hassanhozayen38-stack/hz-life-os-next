@@ -19,7 +19,7 @@ def add_tree(archive, source, prefix=""):
 
 broker = root / "platforms/google-broker"
 with ZipFile(output / f"HZ-Life-OS-cloud-run-{version}.zip", "w", ZIP_DEFLATED) as archive:
-    for part in ["Dockerfile", "server.mjs", "finance-share.mjs", "native-updates.mjs", "package.json", "package-lock.json"]:
+    for part in ["Dockerfile", "server.mjs", "finance-share.mjs", "native-updates.mjs", "birthdays.mjs", "package.json", "package-lock.json"]:
         archive.write(broker / part, part)
     add_tree(archive, dist, "web/")
 

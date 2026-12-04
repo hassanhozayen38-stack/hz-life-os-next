@@ -21,7 +21,7 @@ async function brokerRequest<T>(path: string, data: unknown): Promise<T> {
     method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'تعذر تفويض Google');
+  if (!response.ok) throw Object.assign(new Error(result.error || 'تعذر تفويض Google'), { status: response.status });
   return result as T;
 }
 
@@ -222,6 +222,9 @@ export async function nativeGoogleRpc(operation: string, account: string, payloa
         !Number(metadata.size) || Number(metadata.size) > 2_100_000) throw new Error('صورة التدوينة غير متاحة');
     const response = await driveRequest(account, path, { alt: 'media' }, options);
     return new Blob([await response.arrayBuffer()], { type: metadata.mimeType });
+  }
+  if (operation === 'calendar.birthday') {
+    return brokerRequest('/calendar/birthday', { accessToken: await tokenFor(account), contact: payload });
   }
   if (operation === 'calendar.list') {
     const { start, end } = payload as { start: string; end: string };

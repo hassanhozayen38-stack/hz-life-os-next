@@ -1,3 +1,5 @@
+import { ThemedSelect } from '../components/Picker';
+import { TimeField } from '../components/DateTimePicker';
 import { TrashRecordButton } from '../components/TrashRecordButton';
 import React, { useMemo, useState } from 'react';
 import {
@@ -44,18 +46,23 @@ const HABIT_COLORS = [
 
 const CATALOG_TABS: Array<'الكل' | HabitCatalogEntry['category']> = [
   'الكل',
+  'العبادات',
   'عادات أمنعها',
   'الصحة واللياقة',
   'التعلّم والمعرفة',
   'الإنتاجية والهدوء',
 ];
 
+function catalogSearchKey(value: string) {
+  return value.toLocaleLowerCase().normalize('NFD').replace(/[\u064b-\u065f\u0670]/g, '').replace(/ـ/g, '');
+}
+
 export function HabitsApp() {
   const { habits, addHabit, updateHabit, toggleHabitDate, paraItems } = useLifeOS();
   const [showCatalog, setShowCatalog] = useState(false);
   const [catalogCat, setCatalogCat] = useState<'الكل' | HabitCatalogEntry['category']>('الكل');
   const [catalogSearch, setCatalogSearch] = useState('');
-  const [habitModal, setHabitModal] = useState<{ mode: 'create' } | { mode: 'edit'; habit: HabitItem } | null>(null);
+  const [habitModal, setHabitModal] = useState<{ mode: 'create'; template?: HabitCatalogEntry } | { mode: 'edit'; habit: HabitItem } | null>(null);
   const [selectedHabitId, setSelectedHabitId] = useState<string>('hab-read');
   const [editingCell, setEditingCell] = useState<{ habitId: string; dateIso: string; value: string } | null>(null);
 
@@ -85,10 +92,10 @@ export function HabitsApp() {
   }, [activeHabits]);
 
   const filteredCatalog = useMemo(() => {
-    const q = catalogSearch.trim().toLowerCase();
+    const q = catalogSearchKey(catalogSearch.trim());
     return HABIT_CATALOG.filter((item) => {
       if (catalogCat !== 'الكل' && item.category !== catalogCat) return false;
-      if (q && !item.title.toLowerCase().includes(q) && !(item.desc?.toLowerCase().includes(q) ?? false)) {
+      if (q && !catalogSearchKey([item.title, item.category, item.desc].join(' ')).includes(q)) {
         return false;
       }
       return true;
@@ -195,6 +202,10 @@ export function HabitsApp() {
                 key={item.title}
                 type="button"
                 onClick={() => {
+                  if (item.category === 'العبادات') {
+                    setHabitModal({ mode: 'create', template: item });
+                    return;
+                  }
                   addHabit({
                     title: item.title,
                     iconName: item.iconName,
@@ -523,12 +534,14 @@ export function HabitsApp() {
       {habitModal && (
         <CustomHabitModal
           initialHabit={habitModal.mode === 'edit' ? habitModal.habit : undefined}
+          template={habitModal.mode === 'create' ? habitModal.template : undefined}
           onClose={() => setHabitModal(null)}
           onSave={(payload) => {
             if (habitModal.mode === 'edit') {
               updateHabit(habitModal.habit.id, payload);
             } else {
               addHabit(payload);
+              if (habitModal.template) setShowCatalog(false);
             }
             setHabitModal(null);
           }}
@@ -583,26 +596,30 @@ export function HabitsApp() {
 
 function CustomHabitModal({
   initialHabit,
+  template,
   onClose,
   onSave,
 }: {
   initialHabit?: HabitItem;
+  template?: HabitCatalogEntry;
   onClose: () => void;
   onSave: (payload: Omit<HabitItem, 'id' | 'logs'>) => void;
 }) {
   const { paraItems } = useLifeOS();
   const [areaId, setAreaId] = useState(initialHabit?.areaId ?? '');
   const [reminderTime, setReminderTime] = useState(initialHabit?.reminderTime ?? '');
-  const [title, setTitle] = useState(initialHabit?.title ?? '');
-  const [type, setType] = useState<HabitType>(initialHabit?.type ?? 'binary');
-  const [color, setColor] = useState(initialHabit?.color ?? '#0EA5E9');
-  const [iconName, setIconName] = useState(initialHabit?.iconName ?? 'Flame');
-  const [target, setTarget] = useState(String(initialHabit?.target ?? 20));
-  const [unit, setUnit] = useState(initialHabit?.unit ?? 'دقيقة');
-  const [schedule, setSchedule] = useState(initialHabit?.schedule ?? 'يوميًا');
+  const defaults = initialHabit ?? template;
+  const [title, setTitle] = useState(defaults?.title ?? '');
+  const [type, setType] = useState<HabitType>(defaults?.type ?? 'binary');
+  const [color, setColor] = useState(defaults?.color ?? '#0EA5E9');
+  const [iconName, setIconName] = useState(defaults?.iconName ?? 'Flame');
+  const [target, setTarget] = useState(String(defaults?.target ?? 20));
+  const [unit, setUnit] = useState(defaults?.unit ?? 'دقيقة');
+  const [schedule, setSchedule] = useState(defaults?.schedule ?? 'يوميًا');
   const [iconSearch, setIconSearch] = useState('');
   const [iconFilter, setIconFilter] = useState<'all' | 'habits' | 'avoid' | 'finance' | 'general'>('all');
   const [error, setError] = useState<string | null>(null);
+  const modalTitle = initialHabit ? 'تخصيص العادة' : template ? 'إضافة ' + template.title : 'إنشاء عادة خاصة جديدة';
 
   const iconList = useMemo(() => {
     const q = iconSearch.trim().toLowerCase();
@@ -661,13 +678,13 @@ function CustomHabitModal({
         onSubmit={handleSubmit}
         role="dialog"
         aria-modal="true"
-        aria-label={initialHabit ? 'تخصيص العادة' : 'إنشاء عادة خاصة جديدة'}
+        aria-label={modalTitle}
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl"
       >
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold">
-            {initialHabit ? 'تشكيل وتخصيص العادة' : 'إنشاء عادة خاصة جديدة'}
+            {modalTitle}
           </h2>
           <button
             type="button"
@@ -785,14 +802,14 @@ function CustomHabitModal({
 
           <label className="space-y-1 text-xs">
             <span className="text-slate-500">Area</span>
-            <select value={areaId} onChange={event => setAreaId(event.target.value)} className="w-full h-9 px-2 rounded-lg dark:bg-inset border border-slate-200 dark:border-slate-700">
+            <ThemedSelect aria-label="المسؤولية المرتبطة" value={areaId} onValueChange={setAreaId} className="w-full h-9 px-2 rounded-lg dark:bg-inset border border-slate-200 dark:border-slate-700">
               <option value="">بدون مسؤولية</option>{paraItems.filter(item => item.kind === 'area' && !item.deletedAt)
                 .map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-            </select>
+            </ThemedSelect>
           </label>
           <label className="space-y-1 text-xs">
             <span className="text-slate-500">وقت التذكير</span>
-            <input type="time" value={reminderTime} onChange={event => setReminderTime(event.target.value)}
+            <TimeField aria-label="وقت تذكير العادة" value={reminderTime} onValueChange={setReminderTime}
               className="w-full h-9 px-2 rounded-lg dark:bg-inset border border-slate-200 dark:border-slate-700" />
           </label>
           <label className="space-y-1 sm:col-span-2">

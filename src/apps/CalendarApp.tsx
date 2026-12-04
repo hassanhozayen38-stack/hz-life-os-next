@@ -1,3 +1,6 @@
+import { debtBalance, isDebtDate } from '../vault/debtPlans';
+import { ThemedSelect } from '../components/Picker';
+import { TimeField } from '../components/DateTimePicker';
 import { RecordEditButton } from '../components/RecordEditButton';
 import React, { useMemo, useRef, useState } from 'react';
 import {
@@ -69,6 +72,7 @@ export function CalendarApp() {
     addCalendarEvent,
     vault,
     debts,
+    transactions,
     focusedItemId,
     clearFocusedItem,
     people,
@@ -166,14 +170,17 @@ export function CalendarApp() {
     }
 
     if (enabledSources.includes('bill')) {
-      for (const debt of debts.filter(debt => debt.paidAmount < debt.totalAmount)) {
-        list.push({ id: 'debt-' + debt.id, title: 'قسط مستحق', date: debt.nextDueDate,
-          allDay: true, source: 'bill', sourceLabel: 'الديون', color: '#14B8A6' });
+      for (const debt of debts) {
+        for (const row of debtBalance(debt, transactions).installments) {
+          if (isDebtDate(row.dueDate)) list.push({ id: 'debt-' + debt.id + '-' + row.dueDate, title: 'قسط مستحق', date: row.dueDate,
+            allDay: true, source: 'bill', sourceLabel: 'الديون', color: '#14B8A6' });
+        }
       }
     }
 
     if (enabledSources.includes('followup')) {
       for (const p of people) {
+        if (!p.nextFollowUpDate) continue;
         list.push({
           id: `fu-${p.id}`,
           title: `متابعة: ${p.name}`,
@@ -218,7 +225,7 @@ export function CalendarApp() {
     }
 
     return list;
-  }, [tasks, calendarEvents, people, flashcards, enabledSources, debts, selectedDate]);
+  }, [tasks, calendarEvents, people, flashcards, enabledSources, debts, transactions, selectedDate]);
 
   const monthDays = useMemo(() => {
     return Array.from({ length: 28 }, (_, i) => shiftIsoDate('2026-11-14', i));
@@ -744,21 +751,19 @@ export function CalendarApp() {
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <label className="space-y-0.5">
                         <span className="text-[11px] text-slate-500">البداية</span>
-                        <input
-                          type="time"
+                        <TimeField aria-label="بداية المهمة"
                           step={900}
                           value={t.startTime ?? '10:00'}
-                          onChange={(e) => adjustTaskTime(t.id, e.target.value, t.endTime ?? '11:00')}
+                          onValueChange={selectedValue => adjustTaskTime(t.id, selectedValue, t.endTime ?? '11:00')}
                           className="w-full h-8 px-2 rounded-lg bg-surface border border-slate-200 dark:border-slate-700 font-mono-num"
                         />
                       </label>
                       <label className="space-y-0.5">
                         <span className="text-[11px] text-slate-500">النهاية</span>
-                        <input
-                          type="time"
+                        <TimeField aria-label="نهاية المهمة"
                           step={900}
                           value={t.endTime ?? '11:00'}
-                          onChange={(e) => adjustTaskTime(t.id, t.startTime ?? '10:00', e.target.value)}
+                          onValueChange={selectedValue => adjustTaskTime(t.id, t.startTime ?? '10:00', selectedValue)}
                           className="w-full h-8 px-2 rounded-lg bg-surface border border-slate-200 dark:border-slate-700 font-mono-num"
                         />
                       </label>
@@ -968,10 +973,10 @@ export function CalendarApp() {
               </button>
             </div>
             <div>
-              <select aria-label="نوع سجل التقويم" value={quickKind} onChange={event => setQuickKind(event.target.value as typeof quickKind)}
+              <ThemedSelect aria-label="نوع سجل التقويم" value={quickKind} onValueChange={selectedValue => setQuickKind(selectedValue as typeof quickKind)}
               className="w-full h-9 px-2 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-inset text-xs">
               <option value="task">مهمة</option><option value="event">موعد</option>
-            </select>
+            </ThemedSelect>
             <input
                 autoFocus
                 value={quickTitle}
@@ -987,21 +992,19 @@ export function CalendarApp() {
             <div className="grid grid-cols-2 gap-3 text-xs">
               <label className="space-y-1">
                 <span className="text-slate-500">وقت البداية</span>
-                <input
-                  type="time"
+                <TimeField aria-label="وقت البداية"
                   step={900}
                   value={quickModal.startTime ?? ''}
-                  onChange={(e) => setQuickModal({ ...quickModal, startTime: e.target.value })}
+                  onValueChange={selectedValue => setQuickModal({ ...quickModal, startTime: selectedValue })}
                   className="w-full h-9 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 font-mono-num"
                 />
               </label>
               <label className="space-y-1">
                 <span className="text-slate-500">وقت النهاية</span>
-                <input
-                  type="time"
+                <TimeField aria-label="وقت النهاية"
                   step={900}
                   value={quickModal.endTime ?? ''}
-                  onChange={(e) => setQuickModal({ ...quickModal, endTime: e.target.value })}
+                  onValueChange={selectedValue => setQuickModal({ ...quickModal, endTime: selectedValue })}
                   className="w-full h-9 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 font-mono-num"
                 />
               </label>

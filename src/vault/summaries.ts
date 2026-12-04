@@ -1,9 +1,11 @@
+import { birthdayOnOrAfter } from '../utils/birthdays';
+import { debtBalance, isDebtDate } from './debtPlans';
 import { reminderDateTimes } from '../utils/taskReminders';
 import { APP_REGISTRY } from '../data/appRegistry';
 import type { FocusTimerState } from '../store/LifeOSContext';
 import type {
   BookItem, CalendarEventItem, DebtItem, FlashcardItem, HabitItem, JournalEntry,
-  KnowledgeNote, ParaItem, PersonItem, TaskItem,
+  KnowledgeNote, ParaItem, PersonItem, TaskItem, TransactionItem,
 } from '../types/lifeos';
 import { TODAY_ISO, todayIso, shiftIsoDate, isHabitCompletedOnDate } from '../utils/lifeOsLogic';
 import type { GoogleAccount } from './google';
@@ -13,13 +15,13 @@ const dateTime = (date: string, time: string) => new Date(`${date}T${time}`).val
 
 export function buildReminders(input: {
   tasks: TaskItem[]; events: CalendarEventItem[]; habits: HabitItem[]; people: PersonItem[];
-  debts: DebtItem[]; books: BookItem[]; flashcards: FlashcardItem[]; timer: FocusTimerState;
+  debts: DebtItem[]; transactions?: TransactionItem[]; books: BookItem[]; flashcards: FlashcardItem[]; timer: FocusTimerState;
 }): Reminder[] {
   const now = Date.now();
   const reminders: Reminder[] = [];
   const add = (app: string, item: string, title: string, date: string, time = '09:00', suffix = '') => {
     const at = dateTime(date, time);
-    if (at > now - 60_000) reminders.push({ id: `${app}:${item}:${date}${suffix}`, app, item, title, at });
+    if (at > now - (app === 'finances' ? 15 * 60_000 : 60_000)) reminders.push({ id: `${app}:${item}:${date}${suffix}`, app, item, title, at });
   };
 
   for (const task of input.tasks) {
@@ -41,13 +43,17 @@ export function buildReminders(input: {
   for (const person of input.people) {
     add('relationships', person.id, 'موعد متابعة', person.nextFollowUpDate);
     if (person.birthday) {
-      const date = TODAY_ISO.slice(0, 4) + '-' + person.birthday;
-      const year = String(Number(date.slice(0, 4)) + 1);
-      add('relationships', person.id, 'عيد ميلاد', date >= TODAY_ISO ? date : year + date.slice(4), '09:00', ':birthday');
+      const date = birthdayOnOrAfter(person.birthday, TODAY_ISO);
+      if (date) add('relationships', person.id, 'عيد ميلاد', date, '09:00', ':birthday');
     }
   }
   for (const debt of input.debts) {
-    if (debt.paidAmount < debt.totalAmount) add('finances', debt.id, 'موعد قسط', debt.nextDueDate);
+    const installments = debtBalance(debt, input.transactions ?? []).installments;
+    const time = debt.paymentPlan ? debt.reminderTime : debt.reminderTime ?? '09:00';
+    if (!time) continue;
+    for (const row of installments) {
+      if (isDebtDate(row.dueDate)) add('finances', debt.id, 'موعد سداد دين أو قسط', row.dueDate, time, ':installment');
+    }
   }
   for (const book of input.books) {
     if (book.readingReminder && book.status === 'reading') {

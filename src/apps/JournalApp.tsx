@@ -1,3 +1,4 @@
+import { ThemedSelect } from '../components/Picker';
 import { journalWidgetPrompt } from '../vault/summaries';
 import { TrashRecordButton } from '../components/TrashRecordButton';
 import { googlePhotosLink, localImage } from '../vault/image';
@@ -306,16 +307,16 @@ export function JournalApp() {
 
             <label className="space-y-1.5">
               <span className="text-slate-500">نوع المراجعة</span>
-              <select
+              <ThemedSelect aria-label="نوع المراجعة"
                 value={draft.reviewType ?? 'daily'}
-                onChange={(e) => setDraft({ ...draft, reviewType: e.target.value as JournalEntry['reviewType'] })}
+                onValueChange={selectedValue => setDraft({ ...draft, reviewType: selectedValue as JournalEntry['reviewType'] })}
                 className="w-full h-9 px-2.5 rounded-lg bg-inset border border-slate-200 dark:border-slate-700"
               >
                 <option value="daily">تدوينة يومية</option>
                 <option value="weekly">مراجعة أسبوعية</option>
                 <option value="monthly">مراجعة شهرية</option>
                 <option value="yearly">مراجعة سنوية</option>
-              </select>
+              </ThemedSelect>
             </label>
           </div>
 

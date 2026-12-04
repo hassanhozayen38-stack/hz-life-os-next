@@ -6,6 +6,7 @@ import { createFinanceSharing, sharedDirectories, workspacePath, shareableWorksp
 import { Firestore } from '@google-cloud/firestore';
 import { GoogleAuth } from 'google-auth-library';
 import { createNativeUpdates } from './native-updates.mjs';
+import { birthdayScope, createBirthdayCalendar } from './birthdays.mjs';
 import { stringify } from 'yaml';
 
 const {
@@ -24,6 +25,7 @@ const nativeUpdates = createNativeUpdates({
   bucket: process.env.NATIVE_UPDATES_BUCKET,
   auth: new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] }),
 });
+const syncBirthday = createBirthdayCalendar({ db });
 const tickets = db.collection('hzOAuthTickets');
 const sessions = db.collection('hzWebSessions');
 const workspaces = db.collection('hzDriveWorkspaces');
@@ -212,7 +214,7 @@ async function startLogin(mode) {
   await tickets.doc(ticket).create({ mode, secret: sign(secret), verifier: seal(verifier), status: 'pending', expiresAt: new Date(Date.now() + 6 * 60_000) });
   const authorizationUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
   authorizationUrl.search = new URLSearchParams({
-    client_id: GOOGLE_CLIENT_ID, redirect_uri: redirectUri, response_type: 'code', scope: scopes.join(' '),
+    client_id: GOOGLE_CLIENT_ID, redirect_uri: redirectUri, response_type: 'code', scope: [...scopes, birthdayScope].join(' '),
     access_type: 'offline', prompt: 'select_account consent', state: ticket,
     code_challenge: digest(verifier).toString('base64url'), code_challenge_method: 'S256',
   });
@@ -373,6 +375,10 @@ createServer(async (request, response) => {
       const data = await tokenRequest({ grant_type: 'refresh_token', refresh_token: body.refreshToken });
       await googleIdentity(data.access_token);
       return send(response, 200, { accessToken: data.access_token, expiresIn: data.expires_in });
+    }
+    if (url.pathname === '/calendar/birthday') {
+      const account = await googleIdentity(body.accessToken);
+      return send(response, 200, await syncBirthday(account, body.accessToken, body.contact));
     }
     if (url.pathname === '/native/updates/check' || url.pathname === '/native/updates/download') {
       await googleIdentity(body.accessToken);

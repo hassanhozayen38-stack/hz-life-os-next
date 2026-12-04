@@ -1,3 +1,4 @@
+import { ThemedSelect } from '../components/Picker';
 import { RecordEditButton } from '../components/RecordEditButton';
 import { downloadText } from '../vault/download';
 import { csvCell } from '../vault/csv';
@@ -179,10 +180,10 @@ export function FocusApp() {
 
       {showSettings && <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-4 space-y-3 text-xs">
         <label className="flex flex-wrap items-center gap-2">صوت الخلفية
-          <select className="rounded-lg border dark:border-slate-800 dark:bg-inset p-2" value={focusTimer.backgroundSound ?? 'off'}
-            onChange={event => setFocusTimer(previous => ({ ...previous, backgroundSound: event.target.value as 'off' | 'brown' | 'white' }))}>
+          <ThemedSelect aria-label="صوت الخلفية" className="rounded-lg border dark:border-slate-800 dark:bg-inset p-2" value={focusTimer.backgroundSound ?? 'off'}
+            onValueChange={selectedValue => setFocusTimer(previous => ({ ...previous, backgroundSound: selectedValue as 'off' | 'brown' | 'white' }))}>
             <option value="off">بدون</option><option value="brown">ضوضاء بنية</option><option value="white">ضوضاء بيضاء</option>
-          </select>
+          </ThemedSelect>
         </label>
         <div className="flex flex-wrap items-center gap-2">
           <input aria-label="اسم قالب التركيز" placeholder="اسم قالب" className="rounded-lg border dark:border-slate-800 dark:bg-inset p-2" value={presetName} onChange={event => setPresetName(event.target.value)} />
@@ -310,10 +311,10 @@ export function FocusApp() {
           <div className="w-full pt-4 border-t border-slate-200/70 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <label className="space-y-1">
               <span className="text-slate-500">المهمة الحالية</span>
-              <select
+              <ThemedSelect aria-label="المهمة الحالية"
                 value={focusTimer.selectedTaskId ?? ''}
-                onChange={(e) => {
-                  const tid = e.target.value || undefined;
+                onValueChange={selectedValue => {
+                  const tid = selectedValue || undefined;
                   const t = tasks.find((x) => x.id === tid);
                   setFocusTimer((prev) => ({
                     ...prev,
@@ -329,14 +330,14 @@ export function FocusApp() {
                     {t.title} ({t.completedPomodoros ?? 0}/{t.estimatedPomodoros ?? 1} جولات)
                   </option>
                 ))}
-              </select>
+              </ThemedSelect>
             </label>
 
             <label className="space-y-1">
               <span className="text-slate-500">المشروع (Project)</span>
-              <select
+              <ThemedSelect aria-label="المشروع"
                 value={focusTimer.selectedProjectId ?? ''}
-                onChange={(e) => setFocusTimer((prev) => ({ ...prev, selectedProjectId: e.target.value || undefined }))}
+                onValueChange={selectedValue => setFocusTimer((prev) => ({ ...prev, selectedProjectId: selectedValue || undefined }))}
                 className="w-full h-10 px-2.5 rounded-xl bg-subtle border border-slate-200 dark:border-slate-700"
               >
                 <option value="">تركيز عام</option>
@@ -345,7 +346,7 @@ export function FocusApp() {
                     {p.title}
                   </option>
                 ))}
-              </select>
+              </ThemedSelect>
             </label>
           </div>
         </section>

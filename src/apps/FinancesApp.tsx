@@ -1,3 +1,8 @@
+import type { DebtItem } from '../types/lifeos';
+import { DebtBoard, DebtEditor, financeField } from './Debts';
+import { debtBalance, debtTransactionType, moneyCents } from '../vault/debtPlans';
+import { ThemedSelect } from '../components/Picker';
+import { DateField, MonthField, TimeField } from '../components/DateTimePicker';
 import { FinanceShareDialog } from './FinanceShare';
 import type { TransferFee } from '../vault/financeRecords';
 import React, { useMemo, useState } from 'react';
@@ -65,7 +70,6 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
     budgets,
     savingsGoals,
     debts,
-    payDebtInstallment,
     settings,
     updateSettings,
     pushToast,
@@ -74,7 +78,7 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
   } = useLifeOS();
 
   const [tab, setTab] = useState<
-    'overview' | 'transactions' | 'priority-report' | 'expense-report' | 'categories' | 'budgets' | 'debts'
+    'overview' | 'transactions' | 'reports' | 'categories' | 'budgets' | 'debts'
   >('overview');
   const [txPriorityFilter, setTxPriorityFilter] = useState<'all' | ExpensePriority>('all');
   const [reportSelectedTier, setReportSelectedTier] = useState<'all' | ExpensePriority>('all');
@@ -87,12 +91,17 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
   const [prefilledCat, setPrefilledCat] = useState<PrefilledCategory | null>(null);
   const [showCsvModal, setShowCsvModal] = useState(false);
   const [setup, setSetup] = useState<FinanceForm>();
+  const [newDebt, setNewDebt] = useState(false);
+  const [paying, setPaying] = useState<DebtItem>();
+  const [focusDebt, setFocusDebt] = useState<string>();
   const [period, setPeriod] = useState<'month' | 'day' | 'all'>('month');
   const [reportDate, setReportDate] = useState(TODAY_ISO);
 
   React.useEffect(() => {
     if (focusedItemId === 'debts' || debts.some(debt => debt.id === focusedItemId)) {
-      setTab('debts'); clearFocusedItem();
+      setTab('debts');
+      setFocusDebt(focusedItemId === 'debts' ? undefined : focusedItemId ?? undefined);
+      clearFocusedItem();
     }
   }, [focusedItemId, debts, clearFocusedItem]);
 
@@ -128,7 +137,7 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
 
   const summary = useMemo(() => computeFinanceSummary(wallets, transactions), [wallets, transactions]);
   const priorityReport = useMemo(
-    () => computeExpensePriorityReport(tab === 'priority-report' ? reportRows : transactions, categoryPriorityOverrides),
+    () => computeExpensePriorityReport(tab === 'reports' ? reportRows : transactions, categoryPriorityOverrides),
     [reportRows, tab, transactions, categoryPriorityOverrides]
   );
   const hidden = settings.privacyHidden;
@@ -240,8 +249,7 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
           {([
             ['overview', 'نظرة عامة والمحافظ'],
             ['transactions', 'المعاملات اليومية'],
-            ['priority-report', 'تقرير الأولوية'],
-            ['expense-report', 'تقرير المصروفات'],
+            ['reports', 'تقارير المصروفات'],
             ['categories', 'الأقسام والتصنيفات'],
             ['budgets', 'الميزانيات وأهداف الادخار'],
             ['debts', 'الديون والأقساط'],
@@ -267,26 +275,22 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
           <button className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs" onClick={() => setSetup({ type: 'budget' })}>إضافة ميزانية</button>
           <button className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs" onClick={() => setSetup({ type: 'goal' })}>إضافة هدف ادخار</button>
         </>}
-        {!readOnly && tab === 'debts' && <button className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs" onClick={() => setSetup({ type: 'debt' })}>إضافة دين</button>}
-        {(tab === 'priority-report' || tab === 'expense-report') && <>
-          <select aria-label="فترة التقرير" className="rounded-lg border dark:border-slate-700 dark:bg-surface px-2 py-2 text-xs" value={period}
-            onChange={event => setPeriod(event.target.value as typeof period)}>
+        {tab === 'reports' && <>
+          <ThemedSelect aria-label="فترة التقرير" className="rounded-lg border dark:border-slate-700 dark:bg-surface px-2 py-2 text-xs" value={period}
+            onValueChange={selectedValue => setPeriod(selectedValue as typeof period)}>
             <option value="month">شهري</option><option value="day">يومي</option><option value="all">كل الفترات</option>
-          </select>
-          {period !== 'all' && <input aria-label="تاريخ التقرير" className="rounded-lg border dark:border-slate-700 dark:bg-surface px-2 text-xs"
-            type={period === 'month' ? 'month' : 'date'} value={period === 'month' ? reportDate.slice(0, 7) : reportDate}
-            onChange={event => {
-              const date = event.target.value;
-              if (date) setReportDate(period === 'month' ? date + '-01' : date);
-            }} />}
-          {tab === 'priority-report' && <button className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs" onClick={exportReport}>تصدير التقرير CSV</button>}
+          </ThemedSelect>
+          {period === 'month' && <MonthField aria-label="شهر التقرير" value={reportDate} className="px-2 text-xs" onValueChange={setReportDate} />}
+          {period === 'day' && <DateField aria-label="تاريخ التقرير" required value={reportDate} className="px-2 text-xs" onValueChange={setReportDate} />}
+          <button type="button" className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs" onClick={exportReport}>تصدير التقرير CSV</button>
         </>}
       </div>
       {sharing && !readOnly && <FinanceShareDialog close={() => setSharing(false)} />}
       {setup && !readOnly && <FinanceSetup form={setup} close={() => setSetup(undefined)} />}
+      {newDebt && !readOnly && <DebtEditor close={() => setNewDebt(false)} />}
 
       {/* KPI Row (Strictly tabular figures & transfers separated) */}
-      {tab !== 'expense-report' && <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {tab !== 'reports' && <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface">
           <div className="text-xs text-slate-500">إجمالي المحافظ المدرجة</div>
           <div className="text-2xl font-bold font-mono-num mt-1">{formatCurrency(summary.totalBalance, hidden)}</div>
@@ -311,7 +315,6 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
         </div>
       </section>}
 
-      {tab === 'expense-report' && <ExpenseCategoryReport transactions={reportRows} hidden={hidden} />}
 
       {tab === 'overview' && (
         <div className="space-y-6">
@@ -324,7 +327,7 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
               </div>
               <button
                 type="button"
-                onClick={() => setTab('priority-report')}
+                onClick={() => setTab('reports')}
                 className="text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1.5 shrink-0"
               >
                 <PieChart className="w-3.5 h-3.5" />
@@ -360,7 +363,7 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
                     type="button"
                     onClick={() => {
                       setReportSelectedTier(tier.priority);
-                      setTab('priority-report');
+                      setTab('reports');
                     }}
                     className="p-3 rounded-xl bg-subtle border border-slate-200/80 dark:border-slate-800 hover:border-sky-500/40 flex items-center justify-between gap-3 text-right transition-colors"
                   >
@@ -668,7 +671,7 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
       )}
 
       {/* Dedicated 3-Tier Expense Priority Report (أساسي / عادي / ترفيهي) */}
-      {tab === 'priority-report' && (
+      {tab === 'reports' && (
         <section className="space-y-5">
           {/* Top Visual Report Banner: Interactive SVG Donut Chart + 3 Emoji KPI Cards */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -877,6 +880,8 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
           </div>
         </section>
       )}
+
+      {tab === 'reports' && <ExpenseCategoryReport transactions={reportRows} hidden={hidden} />}
 
       {/* Masarif-Style Categories Directory with Default Priority Badges & Customization */}
       {tab === 'categories' && (
@@ -1142,71 +1147,26 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
         </div>
       )}
 
-      {/* Debts (Owed to me / I owe) & Installments */}
-      {tab === 'debts' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {debts.map((d) => {
-            const pct = Math.round((d.paidAmount / d.totalAmount) * 100);
-            const remaining = d.totalAmount - d.paidAmount;
-            const debtVis = findFinanceCategoryVisual(
-              d.direction === 'owed_to_me' ? 'استلام ديون و أقساط' : 'دفع ديون و أقساط',
-              undefined,
-              'debt'
-            );
-            return (
-              <div
-                key={d.id}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-3"
-              >
-                <div className="flex items-center justify-between text-xs">
-                  <span
-                    className={`font-semibold flex items-center gap-2 ${
-                      d.direction === 'owed_to_me' ? 'text-emerald-500' : 'text-amber-500'
-                    }`}
-                  >
-                    <FinanceCategoryBadge {...debtVis} size="xs" />
-                    <span>{d.direction === 'owed_to_me' ? 'استلام ديون و أقساط (ليا)' : 'دفع ديون و أقساط (عليّا)'}</span>
-                  </span>
-                  <span className="font-mono-num text-slate-500">القسط القادم: {d.nextDueDate}</span>
-                </div>
-                <div>
-                  <div className="flex items-center justify-between"><h3 className="text-base font-bold">{d.person}</h3>
-                  </div>
-                  <p className="text-xs text-slate-500">{d.title}{!readOnly && <button className="mr-2 text-xs text-sky-500" type="button" onClick={() => setSetup({ type: 'debt', editing: d })}>تعديل</button>}</p>
-                </div>
-                <div className="h-2 rounded-full bg-muted dark:bg-strong overflow-hidden">
-                  <div className="h-full bg-sky-500 rounded-full" style={{ width: `${pct}%` }} />
-                </div>
-                <div className="flex items-center justify-between text-xs font-mono-num">
-                  <span>المتبقي: {formatCurrency(remaining, hidden)}</span>
-                  {!readOnly && <button
-                    type="button"
-                    disabled={remaining <= 0}
-                    onClick={() => payDebtInstallment(d.id)}
-                    className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white font-semibold"
-                  >
-                    تسجيل دفعة ({formatCurrency(d.installmentAmount ?? 500, hidden)})
-                  </button>}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {tab === 'debts' && <DebtBoard readOnly={readOnly} hidden={hidden} focused={focusDebt}
+        add={() => setNewDebt(true)} pay={setPaying} />}
 
       {/* Add Income / Expense / Wallet Transfer Modal with Hierarchical Category Picker + Auto Priority */}
-      {!readOnly && (showAddModal || editing) && (
+      {!readOnly && (showAddModal || editing || paying) && (
         <AddTransactionModal
           existing={editing}
+          paying={paying}
           onRemove={editing ? () => setRemoving(editing) : undefined}
           linkedFee={editing && transactions.find(row => row.linkedTransferId === editing.id)}
           wallets={wallets}
           prefilled={prefilledCat}
           categoryPriorityOverrides={categoryPriorityOverrides}
-          onClose={() => { setEditing(undefined); setShowAddModal(false); }}
+          onClose={() => { setEditing(undefined); setShowAddModal(false); setPaying(undefined); }}
           onSave={(tx, fee) => {
-            if (editing) { updateTransaction(editing.id, tx, fee ?? null); setEditing(undefined); } else addTransaction(tx, fee);
+            const problem = editing ? updateTransaction(editing.id, tx, fee ?? null) : addTransaction(tx, fee);
+            if (problem) return problem;
+            setEditing(undefined);
             setShowAddModal(false);
+            setPaying(undefined);
           }}
         />
       )}
@@ -1323,6 +1283,7 @@ function PriorityDonutChart({
 
 function AddTransactionModal({
   existing,
+  paying,
   linkedFee,
   wallets,
   prefilled,
@@ -1332,14 +1293,20 @@ function AddTransactionModal({
   onRemove,
 }: {
   existing?: TransactionItem;
+  paying?: DebtItem;
   onRemove?: () => void;
   linkedFee?: TransactionItem;
   wallets: ReturnType<typeof useLifeOS>['wallets'];
   prefilled: PrefilledCategory | null;
   categoryPriorityOverrides: Record<string, ExpensePriority>;
   onClose: () => void;
-  onSave: (tx: Parameters<ReturnType<typeof useLifeOS>['addTransaction']>[0], fee?: TransferFee) => void;
+  onSave: (tx: Parameters<ReturnType<typeof useLifeOS>['addTransaction']>[0], fee?: TransferFee) => string | undefined;
 }) {
+  const { debts, debtProfiles, transactions, settings } = useLifeOS();
+  const initialType = existing?.type ?? (paying ? debtTransactionType(paying.direction) : prefilled?.type) ?? 'expense';
+  const firstWallet = paying ? wallets.find(wallet => wallet.id === paying.walletId) ??
+    wallets.find(wallet => !paying.currency || wallet.currency === paying.currency) : undefined;
+  const initialPayment = paying && debtBalance(paying, transactions).installments[0];
   const initialCat = existing?.category ?? prefilled?.category ?? 'الغذاء';
   const initialSub = existing?.subCategory ?? prefilled?.subCategory;
   const initialDefaultPriority = getDefaultExpensePriority(
@@ -1350,13 +1317,13 @@ function AddTransactionModal({
 
   const [feeAmount, setFeeAmount] = useState(linkedFee ? String(linkedFee.amount) : '');
   const [feeCategory, setFeeCategory] = useState<TransferFee['category']>(linkedFee?.category === 'رسوم سحب' ? 'رسوم سحب' : 'رسوم تحويل');
-  const [type, setType] = useState<TransactionType>(existing?.type ?? prefilled?.type ?? 'expense');
-  const [amount, setAmount] = useState(existing ? String(existing.amount) : '');
+  const [type, setType] = useState<TransactionType>(initialType);
+  const [amount, setAmount] = useState(existing ? String(existing.amount) : initialPayment ? String(initialPayment.amountCents / 100) : '');
   const [date, setDate] = useState(existing?.date ?? TODAY_ISO);
   const [time, setTime] = useState(() => existing?.time ?? new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
   const [recurrence, setRecurrence] = useState<NonNullable<TransactionItem['recurrence']>>(existing?.recurrence ?? 'none');
   const [priorityExplicit, setPriorityExplicit] = useState(Boolean(existing?.priority));
-  const [walletId, setWalletId] = useState(existing?.walletId ?? wallets[0]?.id ?? '');
+  const [walletId, setWalletId] = useState(existing?.walletId ?? firstWallet?.id ?? wallets[0]?.id ?? '');
   const [toWalletId, setToWalletId] = useState(existing?.toWalletId ?? wallets[3]?.id ?? wallets[1]?.id ?? '');
   const [category, setCategory] = useState(initialCat);
   const [subCategory, setSubCategory] = useState<string | undefined>(initialSub);
@@ -1371,6 +1338,33 @@ function AddTransactionModal({
   const [counterparty, setCounterparty] = useState(existing?.counterparty ?? '');
   const [splitNote, setSplitNote] = useState(existing?.splitNote ?? '');
   const [error, setError] = useState<string | null>(null);
+
+  const [debtId, setDebtId] = useState(existing?.debtId ?? paying?.id ?? '');
+  const debtKey = (debt: DebtItem) => debt.profileId ?? debt.person;
+  const [debtorId, setDebtorId] = useState(() => {
+    const debt = paying ?? debts.find(row => row.id === existing?.debtId);
+    return debt ? debtKey(debt) : '';
+  });
+  const [spread, setSpread] = useState(existing?.debtSpread ?? !existing);
+  const [newPlanOpen, setNewPlanOpen] = useState(false);
+  const selectedWallet = wallets.find(wallet => wallet.id === walletId);
+  const availablePlans = debts.filter(debt => debtTransactionType(debt.direction) === type &&
+    (!debt.currency || debt.currency === selectedWallet?.currency) &&
+    (debt.id === existing?.debtId || debtBalance(debt, transactions).remainingCents > 0));
+  const peopleWithPlans = [...new Map(availablePlans.map(debt => [debtKey(debt), debtProfiles.find(profile => profile.id === debt.profileId)?.name ?? debt.person]))];
+  const selectedDebt = debts.find(debt => debt.id === debtId);
+  const beforePayment = selectedDebt ? debtBalance(selectedDebt, transactions.filter(tx => tx.id !== existing?.id)) : undefined;
+  const debtCategory = type === 'income' ? 'استلام ديون و أقساط' : 'دفع ديون و أقساط';
+  const showSpread = Boolean(beforePayment && beforePayment.installments.length > 1 &&
+    moneyCents(parseTransactionAmount(amount)) > beforePayment.installments[0].amountCents);
+
+  function choosePlan(id: string) {
+    setDebtId(id);
+    setError(null);
+    const plan = debts.find(debt => debt.id === id);
+    const next = plan && debtBalance(plan, transactions).installments[0];
+    if (next && !amount) setAmount(String(next.amountCents / 100));
+  }
 
   const currentDefaultPriority = useMemo(
     () => getDefaultExpensePriority(category, subCategory, categoryPriorityOverrides),
@@ -1415,6 +1409,7 @@ function AddTransactionModal({
   };
 
   const handleTypeChange = (nextType: TransactionType) => {
+    if (nextType !== type) { setDebtorId(''); setDebtId(''); }
     setType(nextType);
     setError(null);
     if (nextType === 'income') {
@@ -1431,6 +1426,7 @@ function AddTransactionModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!date || !time) { setError('اختَر تاريخ المعاملة ووقتها.'); return; }
     const numAmount = parseTransactionAmount(amount);
     if (!wallets.some(wallet => wallet.id === walletId) || type === 'transfer' && !wallets.some(wallet => wallet.id === toWalletId)) {
       setError('اختَر المحفظة من المحافظ المتاحة.'); return;
@@ -1447,25 +1443,30 @@ function AddTransactionModal({
     }
     const fee = type === 'transfer' && feeAmount.trim() ? parseTransactionAmount(feeAmount) : 0;
     if (!Number.isFinite(fee) || fee < 0) { setError('اكتب الرسوم برقم صحيح حتى خانتين عشريتين.'); return; }
-    onSave({
+    if (debtorId && !debtId) { setError('اختَر خطة السداد أو اختَر معاملة عادية.'); return; }
+    const problem = onSave({
       type,
       amount: numAmount,
       currency: wallets.find(wallet => wallet.id === walletId)?.currency ?? 'ج.م',
-      category: type === 'transfer' ? 'تحويل رصيد' : category,
-      subCategory: type === 'transfer' ? undefined : subCategory || undefined,
+      category: type === 'transfer' ? 'تحويل رصيد' : debtId ? debtCategory : category,
+      subCategory: type === 'transfer' || debtId ? undefined : subCategory || undefined,
+      debtId: type !== 'transfer' ? debtId || undefined : undefined,
+      debtSpread: type !== 'transfer' && debtId && spread && showSpread ? true : undefined,
       walletId,
       toWalletId: type === 'transfer' ? toWalletId : undefined,
       date,
       time,
       note,
-      recurrence: type === 'transfer' ? 'none' : recurrence,
-      priority: type === 'expense' && priorityExplicit ? priority : undefined,
-      counterparty: counterparty || undefined,
+      recurrence: type === 'transfer' || debtId ? 'none' : recurrence,
+      priority: type === 'expense' ? debtId ? 'essential' : priorityExplicit ? priority : undefined : undefined,
+      counterparty: selectedDebt?.person ?? (counterparty || undefined),
       splitNote: splitNote || undefined,
     }, fee > 0 ? { amount: fee, category: feeCategory } : undefined);
+    if (problem) setError(problem);
   };
 
   return (
+    <>
     <div
       className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={onClose}
@@ -1528,9 +1529,9 @@ function AddTransactionModal({
 
           <label className="space-y-1">
             <span className="text-slate-500">{type === 'transfer' ? 'من محفظة' : 'المحفظة'}</span>
-            <select
+            <ThemedSelect aria-label={type === 'transfer' ? 'من محفظة' : 'المحفظة'}
               value={walletId}
-              onChange={(e) => setWalletId(e.target.value)}
+              onValueChange={setWalletId}
               className="w-full h-10 px-2.5 rounded-xl bg-inset border border-slate-200 dark:border-slate-700"
             >
               {wallets.map((w) => (
@@ -1538,16 +1539,38 @@ function AddTransactionModal({
                   {w.name}
                 </option>
               ))}
-            </select>
+            </ThemedSelect>
           </label>
 
+          {type !== 'transfer' && <fieldset className="sm:col-span-2 space-y-2 rounded-xl bg-subtle p-3">
+            <legend className="px-1 font-semibold">ربط بدفعة دين</legend>
+            <div className="flex flex-wrap gap-2">
+              <ThemedSelect aria-label="الشخص في معاملة الدين" className="min-w-36 flex-1" value={debtorId} onValueChange={id => {
+                setDebtorId(id);
+                const plans = availablePlans.filter(debt => debtKey(debt) === id);
+                choosePlan(plans.length === 1 ? plans[0].id : '');
+              }}>
+                <option value="">معاملة عادية</option>
+                {peopleWithPlans.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+              </ThemedSelect>
+              <button type="button" className="rounded-xl bg-raised px-3 py-2" onClick={() => setNewPlanOpen(true)}>إضافة خطة دين</button>
+            </div>
+            {debtorId && <ThemedSelect aria-label="خطة السداد للمعاملة" className={financeField} value={debtId} onValueChange={choosePlan}>
+              <option value="">اختَر خطة السداد</option>
+              {availablePlans.filter(debt => debtKey(debt) === debtorId).map(debt => <option key={debt.id} value={debt.id}>{debt.title}</option>)}
+            </ThemedSelect>}
+            {beforePayment && <p className="text-slate-500">المتبقي قبل الدفعة {formatCurrency(beforePayment.remainingCents / 100, settings.privacyHidden, selectedDebt?.currency)}</p>}
+            {debtId && !selectedDebt && <button type="button" className="text-amber-600 dark:text-amber-400" onClick={() => choosePlan('')}>الخطة الأصلية غير متاحة. فك الربط</button>}
+            {showSpread && <label className="flex items-center gap-2"><input type="checkbox" checked={spread} onChange={event => setSpread(event.target.checked)} />
+              وزّع المبلغ المتبقي بالتساوي على الشهور بعد القسط الحالي</label>}
+          </fieldset>}
           {type === 'transfer' ? (
             <>
             <label className="space-y-1 sm:col-span-2">
               <span className="text-slate-500">إلى محفظة</span>
-              <select
+              <ThemedSelect aria-label="إلى محفظة"
                 value={toWalletId}
-                onChange={(e) => setToWalletId(e.target.value)}
+                onValueChange={setToWalletId}
                 className="w-full h-10 px-2.5 rounded-xl bg-inset border border-slate-200 dark:border-slate-700"
               >
                 {wallets.map((w) => (
@@ -1555,20 +1578,20 @@ function AddTransactionModal({
                     {w.name}
                   </option>
                 ))}
-              </select>
+              </ThemedSelect>
             </label>
             <div className="sm:col-span-2 grid grid-cols-2 gap-2">
               <label className="space-y-1">نوع الرسوم
-                <select className="block w-full p-2 rounded-lg bg-inset" value={feeCategory} onChange={event => setFeeCategory(event.target.value as TransferFee['category'])}>
+                <ThemedSelect aria-label="نوع الرسوم" className="block w-full p-2 rounded-lg bg-inset" value={feeCategory} onValueChange={selectedValue => setFeeCategory(selectedValue as TransferFee['category'])}>
                   <option>رسوم تحويل</option><option>رسوم سحب</option>
-                </select>
+                </ThemedSelect>
               </label>
               <label className="space-y-1">الرسوم (اختياري)
                 <input className="block w-full p-2 rounded-lg bg-inset" value={feeAmount} inputMode="decimal" onChange={event => setFeeAmount(event.target.value)} placeholder="٠٫٠٠" />
               </label>
             </div>
             </>
-          ) : (
+          ) : !debtId && (
             <div className="sm:col-span-2 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">القسم (رئيسي أو فرعي)</span>
@@ -1736,7 +1759,7 @@ function AddTransactionModal({
           )}
 
           {/* Front-and-Center 3-Tier Expense Priority Selector (أساسي أخضر / عادي أصفر / ترفيهي أحمر) */}
-          {type === 'expense' && (
+          {type === 'expense' && !debtId && (
             <div className="sm:col-span-2 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-500 font-semibold">تصنيف أهمية المصروف</span>
@@ -1811,14 +1834,14 @@ function AddTransactionModal({
         {error && <p className="text-xs text-rose-500">{error}</p>}
 
         <div className="grid grid-cols-2 gap-2 text-xs">
-          <label>التاريخ<input required type="date" value={date} onChange={event => setDate(event.target.value)}
+          <label>التاريخ<DateField aria-label="تاريخ المعاملة" required value={date} onValueChange={setDate}
             className="w-full p-2 rounded-lg border dark:border-slate-700 dark:bg-inset" /></label>
-          <label>الوقت<input required type="time" value={time} onChange={event => setTime(event.target.value)}
+          <label>الوقت<TimeField aria-label="وقت المعاملة" required value={time} onValueChange={setTime}
             className="w-full p-2 rounded-lg border dark:border-slate-700 dark:bg-inset" /></label>
-          {type !== 'transfer' && <label className="col-span-2">التكرار<select value={recurrence} onChange={event => setRecurrence(event.target.value as typeof recurrence)}
+          {type !== 'transfer' && !debtId && <label className="col-span-2">التكرار<ThemedSelect aria-label="تكرار المعاملة" value={recurrence} onValueChange={selectedValue => setRecurrence(selectedValue as typeof recurrence)}
             className="w-full p-2 rounded-lg border dark:border-slate-700 dark:bg-inset">
             <option value="none">بدون</option><option value="weekly">أسبوعيًا</option><option value="monthly">شهريًا</option>
-          </select></label>}
+          </ThemedSelect></label>}
         </div>
 
         <div className="flex flex-wrap justify-end gap-2 pt-1">
@@ -1839,6 +1862,14 @@ function AddTransactionModal({
         </div>
       </form>
     </div>
+    {newPlanOpen && <DebtEditor direction={type === 'income' ? 'owed_to_me' : 'i_owe'} close={() => setNewPlanOpen(false)}
+      onSaved={(id, plan) => {
+        setDebtId(id);
+        setDebtorId(debtKey(plan));
+        if (plan.walletId) setWalletId(plan.walletId);
+        if (!amount && plan.paymentPlan?.[0]) setAmount(String(plan.paymentPlan[0].amountCents / 100));
+      }} />}
+    </>
   );
 }
 
@@ -1881,10 +1912,10 @@ function CsvImportModal({ onClose, onImport, wallets, importKeys }: {
         </div>
 
         <div className="flex flex-wrap gap-2 text-xs">
-          <select aria-label="محفظة الاستيراد" value={walletId} onChange={event => { setWalletId(event.target.value); setRows([]); }}
+          <ThemedSelect aria-label="محفظة الاستيراد" value={walletId} onValueChange={selectedValue => { setWalletId(selectedValue); setRows([]); }}
             className="rounded-xl border dark:border-slate-700 dark:bg-inset p-2">
             <option value="">اختر محفظة</option>{wallets.map(wallet => <option key={wallet.id} value={wallet.id}>{wallet.name}</option>)}
-          </select>
+          </ThemedSelect>
           <input aria-label="كشف CSV" type="file" disabled={!walletId} accept=".csv,.tsv,text/csv" onChange={event => {
             const file = event.target.files?.[0];
             if (!file) return;
@@ -1920,13 +1951,11 @@ function CsvImportModal({ onClose, onImport, wallets, importKeys }: {
                   </div>
                 </div>
               </label>
-              <select
+              <ThemedSelect aria-label={`قسم معاملة ${r.date}`}
                 value={r.suggestedCategory}
-                onChange={(e) =>
-                  setRows((prev) =>
-                    prev.map((x) => (x.id === r.id ? { ...x, suggestedCategory: e.target.value } : x))
-                  )
-                }
+                onValueChange={selectedValue => setRows((prev) =>
+                    prev.map((x) => (x.id === r.id ? { ...x, suggestedCategory: selectedValue } : x))
+                  )}
                 className="h-8 px-2 rounded-lg bg-surface border border-slate-200 dark:border-slate-700"
               >
                 {FINANCE_CATEGORIES.filter(category => category.group === r.type).map((p) => (
@@ -1934,7 +1963,7 @@ function CsvImportModal({ onClose, onImport, wallets, importKeys }: {
                     {p.name}
                   </option>
                 ))}
-              </select>
+              </ThemedSelect>
             </div>
           ))}
         </div>

@@ -1,3 +1,5 @@
+import { ThemedSelect } from '../components/Picker';
+import { TimeField } from '../components/DateTimePicker';
 import { RecordEditButton } from '../components/RecordEditButton';
 import { TrashRecordButton } from '../components/TrashRecordButton';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -370,16 +372,16 @@ export function LibraryApp() {
               </label>
               <label className="space-y-1">
                 <span className="text-slate-500">الحالة</span>
-                <select
+                <ThemedSelect aria-label="حالة الكتاب"
                   value={progressBook.status}
-                  onChange={(e) => updateBook(progressBook.id, { status: e.target.value as BookItem['status'] })}
+                  onValueChange={selectedValue => updateBook(progressBook.id, { status: selectedValue as BookItem['status'] })}
                   className="w-full h-9 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700"
                 >
                   <option value="reading">قيد القراءة</option>
                   <option value="want">أريد قراءته</option>
                   <option value="finished">مكتمل</option>
                   <option value="rereading">إعادة قراءة</option>
-                </select>
+                </ThemedSelect>
               </label>
             </div>
 
@@ -792,7 +794,7 @@ function BookLookupModal({ initial, onClose, onSave }: {
           required={label === 'العنوان'} onChange={event => change(event.target.value)} /></label>)}
         <label className="text-xs space-y-1">ترتيب السلسلة<input className={fieldClass} type="number" min={1} value={seriesOrder} onChange={event => setSeriesOrder(Number(event.target.value) || 1)} /></label>
         <label className="text-xs space-y-1">الصفحات<input className={fieldClass} type="number" min={0} value={pages} onChange={event => setPages(Number(event.target.value) || 0)} /></label>
-        <label className="text-xs space-y-1">تذكير القراءة<input className={fieldClass} type="time" value={reminder} onChange={event => setReminder(event.target.value)} /></label>
+        <label className="text-xs space-y-1">تذكير القراءة<TimeField aria-label="وقت تذكير القراءة" className={fieldClass} value={reminder} onValueChange={setReminder} /></label>
       </div>
       <div className="flex flex-wrap gap-2">
         <button className={primaryClass} type="submit">حفظ الكتاب</button>

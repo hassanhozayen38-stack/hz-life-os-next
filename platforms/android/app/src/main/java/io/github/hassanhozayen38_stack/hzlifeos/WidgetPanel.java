@@ -338,6 +338,11 @@ public final class WidgetPanel extends Activity {
 
     private Spinner select(String[] options) {
         var field = menu();
+        populate(field, options);
+        return field;
+    }
+
+    private void populate(Spinner field, String[] options) {
         var adapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, options) {
             @Override public View getView(int position, View view, android.view.ViewGroup parent) {
                 View item = super.getView(position, view, parent);
@@ -346,7 +351,6 @@ public final class WidgetPanel extends Activity {
             }
         };
         field.setAdapter(adapter);
-        return field;
     }
 
     private android.widget.AdapterView.OnItemSelectedListener selection(Runnable update) {
@@ -423,6 +427,19 @@ public final class WidgetPanel extends Activity {
         var feeKind = select(new String[]{"رسوم تحويل · اختياري", "رسوم سحب · اختياري"});
         var fee = field("المصاريف (اختياري)", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 16);
         var amount = field("المبلغ، مثال ١٢٫٥٠", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 16);
+        var debtLabel = text("ربط الدفعة بشخص وخطة سداد", 12, muted());
+        var debtPicker = menu();
+        debtPicker.setContentDescription("الشخص وخطة السداد");
+        var spread = new CheckBox(this);
+        spread.setText("وزّع الباقي بالتساوي بعد الدفعة المقدّمة");
+        spread.setTextColor(ink());
+        spread.setButtonTintList(android.content.res.ColorStateList.valueOf(panelTint));
+        spread.setPaddingRelative(dp(3), dp(4), dp(3), dp(4));
+        body.addView(spread, new LinearLayout.LayoutParams(-1, -2));
+        var debtPlans = dataSnapshot.optJSONArray("debtPlans");
+        final JSONArray plans = debtPlans == null ? new JSONArray() : debtPlans;
+        var visiblePlans = new java.util.ArrayList<JSONObject>();
+        var suggested = new String[]{""};
         var category = menu();
         category.setContentDescription("القسم الرئيسي أو الفرعي");
         var priorities = new LinearLayout(this);
@@ -453,6 +470,39 @@ public final class WidgetPanel extends Activity {
         markPriority.run();
         var catalog = dataSnapshot.optJSONArray("categories");
         final JSONArray categories = catalog == null ? new JSONArray() : catalog;
+        Runnable updateDebtMode = () -> {
+            int index = debtPicker.getSelectedItemPosition();
+            JSONObject plan = index > 0 && index < visiblePlans.size() ? visiblePlans.get(index) : null;
+            category.setVisibility(chosenType[0] != 2 && plan == null ? View.VISIBLE : View.GONE);
+            priorities.setVisibility(chosenType[0] == 0 && plan == null ? View.VISIBLE : View.GONE);
+            spread.setVisibility(plan != null && plan.optBoolean("canSpread") ? View.VISIBLE : View.GONE);
+            if (plan == null) { spread.setChecked(false); return; }
+            String current = WidgetPin.pinDigits(amount.getText()).trim();
+            String preset = BigDecimal.valueOf(plan.optLong("nextCents"), 2).toPlainString();
+            if (current.isEmpty() || current.equals(suggested[0])) amount.setText(preset);
+            suggested[0] = preset;
+            spread.setChecked(plan.optBoolean("canSpread"));
+        };
+        Runnable applyDebtOptions = () -> {
+            var selectedWallet = choices.optJSONObject(wallet.getSelectedItemPosition());
+            String currency = selectedWallet == null ? "" : selectedWallet.optString("currency");
+            String direction = chosenType[0] == 0 ? "expense" : "income";
+            visiblePlans.clear();
+            visiblePlans.add(new JSONObject());
+            if (chosenType[0] != 2) {
+                for (int index = 0; index < plans.length(); index++) {
+                    var plan = plans.optJSONObject(index);
+                    if (plan != null && direction.equals(plan.optString("type")) &&
+                        (plan.optString("currency").isEmpty() || plan.optString("currency").equals(currency))) visiblePlans.add(plan);
+                }
+            }
+            String[] planLabels = visiblePlans.stream().map(plan -> plan.has("id")
+                ? plan.optString("person") + " · " + plan.optString("title") : "معاملة عادية").toArray(String[]::new);
+            populate(debtPicker, planLabels);
+            debtLabel.setVisibility(visiblePlans.size() > 1 ? View.VISIBLE : View.GONE);
+            debtPicker.setVisibility(visiblePlans.size() > 1 ? View.VISIBLE : View.GONE);
+            updateDebtMode.run();
+        };
         Runnable applyTab = () -> {
             boolean spending = chosenType[0] == 0;
             boolean transfer = chosenType[0] == 2;
@@ -479,7 +529,7 @@ public final class WidgetPanel extends Activity {
                 @Override public View getView(int position, View view, android.view.ViewGroup parent) { return categoryRow(getItem(position), false); }
                 @Override public View getDropDownView(int position, View view, android.view.ViewGroup parent) { return categoryRow(getItem(position), true); }
             });
-            priorities.setVisibility(spending ? View.VISIBLE : View.GONE);
+            applyDebtOptions.run();
         };
         String[] types = {"مصروف", "إيداع", "تحويل"};
         for (int index = 0; index < types.length; index++) {
@@ -495,6 +545,8 @@ public final class WidgetPanel extends Activity {
             tab.setOnClickListener(view -> { if (chosenType[0] != selected) { chosenType[0] = selected; applyTab.run(); } });
         }
         applyTab.run();
+        wallet.setOnItemSelectedListener(selection(applyDebtOptions));
+        debtPicker.setOnItemSelectedListener(selection(updateDebtMode));
         category.setOnItemSelectedListener(selection(() -> {
             if (!(category.getSelectedItem() instanceof JSONObject node)) return;
             priority[0] = java.util.List.of(codes).indexOf(node.optString("priority", "normal"));
@@ -525,6 +577,14 @@ public final class WidgetPanel extends Activity {
                     }
                     data.put("category", "تحويل رصيد").put("toWalletId", to).put("feeAmount", extra)
                         .put("feeCategory", feeKind.getSelectedItemPosition() == 1 ? "رسوم سحب" : "رسوم تحويل");
+                } else if (debtPicker.isShown() && debtPicker.getSelectedItemPosition() > 0) {
+                    var plan = visiblePlans.get(debtPicker.getSelectedItemPosition());
+                    if (new BigDecimal(value).movePointRight(2).compareTo(BigDecimal.valueOf(plan.getLong("remainingCents"))) > 0) {
+                        status.setText("المبلغ أكبر من المتبقي في خطة السداد.");
+                        return;
+                    }
+                    data.put("debtId", plan.getString("id")).put("debtSpread", spread.isShown() && spread.isChecked())
+                        .put("category", selected == 0 ? "دفع ديون و أقساط" : "استلام ديون و أقساط");
                 } else {
                     if (!(category.getSelectedItem() instanceof JSONObject node)) { status.setText("اختَر فئة المعاملة"); return; }
                     data.put("category", node.getString("name")).put("subCategory", node.opt("subCategory"));

@@ -12,6 +12,8 @@ import {
   Bike,
   BookMarked,
   BookOpen,
+  BookOpenCheck,
+  BookOpenText,
   Brain,
   Briefcase,
   Building2,
@@ -56,6 +58,7 @@ import {
   Lightbulb,
   Medal,
   Moon,
+  MoonStar,
   Music,
   NotebookPen,
   Package,
@@ -85,7 +88,9 @@ import {
   Star,
   Stethoscope,
   Sun,
+  SunDim,
   Sunrise,
+  Sunset,
   Tag,
   Target,
   Terminal,
@@ -145,10 +150,35 @@ export function HzLogoMark({ className = 'w-8 h-8' }: { className?: string }) {
   );
 }
 
+function PrayerMat({ className }: { className?: string }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"
+    className={className} aria-hidden="true">
+    <rect x="4" y="3" width="16" height="17" rx="2" />
+    <path d="M8 16v-4l4-5 4 5v4zM7 20v2m5-2v2m5-2v2" />
+  </svg>;
+}
+
+function PrayerBeads({ className }: { className?: string }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"
+    className={className} aria-hidden="true">
+    <circle cx="12" cy="4" r="1.65" /><circle cx="7" cy="6" r="1.65" /><circle cx="5" cy="11" r="1.65" />
+    <circle cx="7" cy="16" r="1.65" /><circle cx="12" cy="18" r="1.65" /><circle cx="17" cy="16" r="1.65" />
+    <circle cx="19" cy="11" r="1.65" /><circle cx="17" cy="6" r="1.65" /><path d="m12 20-1 3m1-3 1 3" />
+  </svg>;
+}
+
 export const ICON_REGISTRY: Record<
   string,
   { labelAr: string; keywords: string; group?: 'habits' | 'avoid' | 'finance' | 'general'; Icon: React.ComponentType<{ className?: string }> }
 > = {
+  PrayerMat: { labelAr: 'سجادة صلاة', keywords: 'prayer صلاة سجادة ركعة قيام', group: 'habits', Icon: PrayerMat },
+  PrayerBeads: { labelAr: 'سبحة وذكر', keywords: 'dhikr beads ذكر اذكار أذكار استغفار تسبيح سبحة', group: 'habits', Icon: PrayerBeads },
+  BookOpenText: { labelAr: 'تلاوة القرآن', keywords: 'quran قرآن قران تلاوة ورد مصحف', group: 'habits', Icon: BookOpenText },
+  BookOpenCheck: { labelAr: 'حفظ ومراجعة القرآن', keywords: 'quran memorize قرآن قران حفظ مراجعة', group: 'habits', Icon: BookOpenCheck },
+  SunDim: { labelAr: 'وقت العصر', keywords: 'afternoon asr صلاة العصر', group: 'habits', Icon: SunDim },
+  Sunset: { labelAr: 'غروب ومغرب', keywords: 'sunset maghrib غروب مغرب مساء', group: 'habits', Icon: Sunset },
+  MoonStar: { labelAr: 'ليل وعشاء', keywords: 'night isha صلاة عشاء ليل', group: 'habits', Icon: MoonStar },
+
   // Habits & Wellness
   BookOpen: { labelAr: 'قراءة وكتاب', keywords: 'read book قراءة مكتبة كتاب', group: 'habits', Icon: BookOpen },
   Droplets: { labelAr: 'مياه', keywords: 'water drink ماء مياه ترطيب', group: 'habits', Icon: Droplets },

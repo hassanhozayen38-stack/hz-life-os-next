@@ -1,3 +1,4 @@
+import { DateField } from './DateTimePicker';
 import { openNotificationGuide, taskNotificationHint } from './NotificationGuide';
 import { finishReminders, parseTaskDuration, reminderDraft, TaskDurationField, TaskReminderFields, TaskSubtaskFields } from './TaskPlanningFields';
 import React, { useMemo, useState } from 'react';
@@ -831,7 +832,7 @@ function GlobalQuickAddModal({
         {mode === 'task' && <div className="space-y-3">
           <TaskDurationField value={duration} change={setDuration} />
           <label className="flex flex-wrap items-center gap-2 text-xs font-semibold">تاريخ الاستحقاق
-            <input type="date" value={dueDate} onChange={event => setDueDate(event.target.value)}
+            <DateField aria-label="تاريخ الاستحقاق" value={dueDate} onValueChange={setDueDate}
               className="rounded-lg border border-slate-500/30 bg-inset px-2 py-2" />
           </label>
           <TaskReminderFields rows={reminders} change={setReminders} />

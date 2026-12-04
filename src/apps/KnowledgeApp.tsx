@@ -1,3 +1,4 @@
+import { ThemedSelect } from '../components/Picker';
 import { RecordEditButton } from '../components/RecordEditButton';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -295,18 +296,18 @@ export function KnowledgeApp() {
                 </div>
 
                 <div className="flex flex-wrap gap-2 text-xs">
-                  <label>Project <select className="border dark:border-slate-700 rounded-lg p-1 dark:bg-inset" value={selectedNote.projectId ?? ''}
-                    onChange={event => updateNote(selectedNote.id, { projectId: event.target.value || undefined })}>
+                  <label>Project <ThemedSelect aria-label="المشروع المرتبط" className="border dark:border-slate-700 rounded-lg p-1 dark:bg-inset" value={selectedNote.projectId ?? ''}
+                    onValueChange={selectedValue => updateNote(selectedNote.id, { projectId: selectedValue || undefined })}>
                     <option value="">بدون</option>{paraItems.filter(item => item.kind === 'project').map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-                  </select></label>
-                  <label>Area <select className="border dark:border-slate-700 rounded-lg p-1 dark:bg-inset" value={selectedNote.areaId ?? ''}
-                    onChange={event => updateNote(selectedNote.id, { areaId: event.target.value || undefined })}>
+                  </ThemedSelect></label>
+                  <label>Area <ThemedSelect aria-label="المسؤولية المرتبطة" className="border dark:border-slate-700 rounded-lg p-1 dark:bg-inset" value={selectedNote.areaId ?? ''}
+                    onValueChange={selectedValue => updateNote(selectedNote.id, { areaId: selectedValue || undefined })}>
                     <option value="">بدون</option>{paraItems.filter(item => item.kind === 'area').map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-                  </select></label>
-                  <label>الكتاب <select className="border dark:border-slate-700 rounded-lg p-1 dark:bg-inset" value={selectedNote.bookId ?? ''}
-                    onChange={event => updateNote(selectedNote.id, { bookId: event.target.value || undefined, bookPage: undefined })}>
+                  </ThemedSelect></label>
+                  <label>الكتاب <ThemedSelect aria-label="الكتاب المرتبط" className="border dark:border-slate-700 rounded-lg p-1 dark:bg-inset" value={selectedNote.bookId ?? ''}
+                    onValueChange={selectedValue => updateNote(selectedNote.id, { bookId: selectedValue || undefined, bookPage: undefined })}>
                     <option value="">بدون</option>{books.map(book => <option key={book.id} value={book.id}>{book.title}</option>)}
-                  </select></label>
+                  </ThemedSelect></label>
                   {selectedNote.bookId && <button className="text-sky-500" onClick={() => navigateToApp('library', { focusItemId: selectedNote.bookPage ?
                     selectedNote.bookId + ':' + selectedNote.bookPage : selectedNote.bookId })}>فتح {selectedNote.bookPage ? 'صفحة الكتاب' : 'الكتاب'}</button>}
                 </div>
@@ -655,14 +656,14 @@ export function KnowledgeApp() {
           <h2 className="font-bold">تحويل الملاحظة</h2>
           <p dir="auto" className="whitespace-pre-wrap break-words text-sm max-h-52 overflow-auto">{selectedCapture.text}</p>
           <label className="block text-sm space-y-1">تحويل إلى
-            <select value={captureTarget} onChange={event => setCaptureTarget(event.target.value as typeof captureTarget)} className="block w-full p-2 rounded-xl bg-inset">
+            <ThemedSelect aria-label="تحويل إلى" value={captureTarget} onValueChange={selectedValue => setCaptureTarget(selectedValue as typeof captureTarget)} className="block w-full p-2 rounded-xl bg-inset">
               <option value="note">ملاحظة معرفة</option>
               <option value="task">مهمة لليوم</option>
               <option value="review">بطاقة مراجعة</option>
               <option value="project">مشروع</option>
               <option value="resource">مرجع في PARA</option>
               <option value="journal">تدوينة اليوم</option>
-            </select>
+            </ThemedSelect>
           </label>
           {captureTarget === 'review' && <label className="block text-sm space-y-1">إجابة البطاقة
             <textarea required value={captureAnswer} onChange={event => setCaptureAnswer(event.target.value)} rows={3}
