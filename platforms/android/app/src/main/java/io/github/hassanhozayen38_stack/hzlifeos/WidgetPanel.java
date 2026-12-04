@@ -398,7 +398,7 @@ public final class WidgetPanel extends Activity {
 
     private void transaction() {
         financeVisible = false;
-        start("إضافة معاملة");
+        start("تسجيل معاملة");
         JSONObject dataSnapshot;
         try { dataSnapshot = financeData(false); }
         catch (Exception failure) { dataSnapshot = new JSONObject(); }
@@ -414,12 +414,9 @@ public final class WidgetPanel extends Activity {
             var wallet = wallets.optJSONObject(i);
             labels[i] = wallet.optString("name") + " · " + wallet.optString("currency");
         }
-        var tabs = new LinearLayout(this);
-        tabs.setOrientation(LinearLayout.HORIZONTAL);
-        tabs.setPadding(0, 0, 0, dp(10));
-        body.addView(tabs, new LinearLayout.LayoutParams(-1, -2));
-        var chosenType = new int[]{0};
-        var tabButtons = new Button[3];
+        text("نوع المعاملة", 12, muted());
+        var typePicker = select(new String[]{"مصروف", "دخل", "تحويل بين محافظ"});
+        typePicker.setContentDescription("نوع المعاملة");
         var sourceLabel = text("المحفظة", 12, muted());
         var wallet = select(labels);
         var destination = select(labels);
@@ -473,8 +470,8 @@ public final class WidgetPanel extends Activity {
         Runnable updateDebtMode = () -> {
             int index = debtPicker.getSelectedItemPosition();
             JSONObject plan = index > 0 && index < visiblePlans.size() ? visiblePlans.get(index) : null;
-            category.setVisibility(chosenType[0] != 2 && plan == null ? View.VISIBLE : View.GONE);
-            priorities.setVisibility(chosenType[0] == 0 && plan == null ? View.VISIBLE : View.GONE);
+            category.setVisibility(typePicker.getSelectedItemPosition() != 2 && plan == null ? View.VISIBLE : View.GONE);
+            priorities.setVisibility(typePicker.getSelectedItemPosition() == 0 && plan == null ? View.VISIBLE : View.GONE);
             spread.setVisibility(plan != null && plan.optBoolean("canSpread") ? View.VISIBLE : View.GONE);
             if (plan == null) { spread.setChecked(false); return; }
             String current = WidgetPin.pinDigits(amount.getText()).trim();
@@ -486,10 +483,10 @@ public final class WidgetPanel extends Activity {
         Runnable applyDebtOptions = () -> {
             var selectedWallet = choices.optJSONObject(wallet.getSelectedItemPosition());
             String currency = selectedWallet == null ? "" : selectedWallet.optString("currency");
-            String direction = chosenType[0] == 0 ? "expense" : "income";
+            String direction = typePicker.getSelectedItemPosition() == 0 ? "expense" : "income";
             visiblePlans.clear();
             visiblePlans.add(new JSONObject());
-            if (chosenType[0] != 2) {
+            if (typePicker.getSelectedItemPosition() != 2) {
                 for (int index = 0; index < plans.length(); index++) {
                     var plan = plans.optJSONObject(index);
                     if (plan != null && direction.equals(plan.optString("type")) &&
@@ -503,17 +500,10 @@ public final class WidgetPanel extends Activity {
             debtPicker.setVisibility(visiblePlans.size() > 1 ? View.VISIBLE : View.GONE);
             updateDebtMode.run();
         };
-        Runnable applyTab = () -> {
-            boolean spending = chosenType[0] == 0;
-            boolean transfer = chosenType[0] == 2;
+        Runnable applyType = () -> {
+            boolean spending = typePicker.getSelectedItemPosition() == 0;
+            boolean transfer = typePicker.getSelectedItemPosition() == 2;
             sourceLabel.setText(transfer ? "من محفظة" : "المحفظة");
-            for (int index = 0; index < tabButtons.length; index++) {
-                var tab = tabButtons[index];
-                boolean selected = index == chosenType[0];
-                tab.setSelected(selected);
-                tab.setTextColor(selected ? Color.WHITE : ink());
-                tab.setBackground(selected ? shape(0xff1553a4, 11) : inputSurface(false));
-            }
             destination.setVisibility(transfer ? View.VISIBLE : View.GONE);
             feeKind.setVisibility(transfer ? View.VISIBLE : View.GONE);
             fee.setVisibility(transfer ? View.VISIBLE : View.GONE);
@@ -523,7 +513,9 @@ public final class WidgetPanel extends Activity {
                 var node = categories.optJSONObject(index);
                 if (node == null) continue;
                 var group = node.optString("group");
-                if (spending ? !group.equals("income") : group.equals("income")) options.add(node);
+                var id = node.optString("id");
+                if (spending ? group.equals("expense") || id.equals("debt-pay")
+                    : group.equals("income") || id.equals("debt-receive")) options.add(node);
             }
             category.setAdapter(new ArrayAdapter<JSONObject>(this, android.R.layout.simple_spinner_dropdown_item, options) {
                 @Override public View getView(int position, View view, android.view.ViewGroup parent) { return categoryRow(getItem(position), false); }
@@ -531,20 +523,8 @@ public final class WidgetPanel extends Activity {
             });
             applyDebtOptions.run();
         };
-        String[] types = {"مصروف", "إيداع", "تحويل"};
-        for (int index = 0; index < types.length; index++) {
-            int selected = index;
-            var tab = new Button(this);
-            tab.setAllCaps(false);
-            tab.setText(types[index]);
-            tab.setTextSize(13);
-            var params = new LinearLayout.LayoutParams(0, dp(44), 1);
-            params.setMarginEnd(dp(4));
-            tabs.addView(tab, params);
-            tabButtons[index] = tab;
-            tab.setOnClickListener(view -> { if (chosenType[0] != selected) { chosenType[0] = selected; applyTab.run(); } });
-        }
-        applyTab.run();
+        applyType.run();
+        typePicker.setOnItemSelectedListener(selection(applyType));
         wallet.setOnItemSelectedListener(selection(applyDebtOptions));
         debtPicker.setOnItemSelectedListener(selection(updateDebtMode));
         category.setOnItemSelectedListener(selection(() -> {
@@ -564,7 +544,7 @@ public final class WidgetPanel extends Activity {
                 return;
             }
             try {
-                int selected = chosenType[0];
+                int selected = typePicker.getSelectedItemPosition();
                 String source = choices.getJSONObject(wallet.getSelectedItemPosition()).getString("id");
                 var data = new JSONObject().put("amount", value).put("type", selected == 0 ? "expense" : selected == 1 ? "income" : "transfer")
                     .put("note", note.getText().toString());

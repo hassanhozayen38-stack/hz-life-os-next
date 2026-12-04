@@ -48,6 +48,7 @@ type TrashItem = { file: VaultFile; title: string; record?: ReturnType<typeof tr
 
 export function SyncSettingsApp() {
   const {
+    focusedItemId, clearFocusedItem, navigateToApp,
     sync,
     account,
     connectAccount,
@@ -72,6 +73,13 @@ export function SyncSettingsApp() {
   } = useLifeOS();
 
   const [tab, setTab] = useState<'sync' | 'vault' | 'preferences' | 'widgets' | 'trash'>('sync');
+  const [debtTrash, setDebtTrash] = useState(false);
+  React.useEffect(() => {
+    if (focusedItemId !== 'trash-debts') return;
+    setDebtTrash(true);
+    setTab('trash');
+    clearFocusedItem();
+  }, [focusedItemId, clearFocusedItem]);
   const [sharing, setSharing] = useState(() => Boolean(window.hzGoogle?.cloud && new URLSearchParams(location.search).has('share')));
 
   const [selectedPath, setSelectedPath] = useState('');
@@ -96,6 +104,7 @@ export function SyncSettingsApp() {
     }),
   ], [snapshot.files, snapshot.trash]);
   const totalTrash = trashItems.length;
+  const visibleTrash = debtTrash ? trashItems.filter(item => item.record?.kind === 'debts') : trashItems;
   const restoreRecord: Partial<Record<TrashCollection, (id: string) => void>> = { tasks: restoreTask, notes: restoreNote, habits: restoreHabit, transactions: restoreTransaction };
 
   async function act(action: () => void | Promise<void>, success?: string) {
@@ -253,7 +262,7 @@ export function SyncSettingsApp() {
           <button
             key={id}
             type="button"
-            onClick={() => setTab(id)}
+            onClick={() => { setTab(id); setDebtTrash(false); }}
             className={`px-3.5 py-2 rounded-lg text-xs font-semibold ${
               tab === id ? 'bg-sky-600 text-white' : 'text-slate-600 dark:text-slate-300'
             }`}
@@ -753,21 +762,23 @@ export function SyncSettingsApp() {
         <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-base font-bold">
-              <Trash2 className="size-4 text-slate-400" /> السلة والاستعادة
+              <Trash2 className="size-4 text-slate-400" /> {debtTrash ? 'سلة الديون' : 'السلة والاستعادة'}
             </h2>
-            {totalTrash > 0 && (
+            {debtTrash && <button type="button" className="rounded-lg bg-subtle px-3 py-2 text-xs"
+              onClick={() => navigateToApp('finances', { focusItemId: 'debts' })}>الرجوع للديون</button>}
+            {visibleTrash.length > 0 && (
               <button type="button" className="px-3 py-2 rounded-lg border border-rose-600/35 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-500/10"
-                onClick={() => setPurge({ items: trashItems, all: true })}>
-                إفراغ السلة
+                onClick={() => setPurge({ items: visibleTrash, all: true })}>
+                {debtTrash ? 'إفراغ سلة الديون' : 'إفراغ السلة'}
               </button>
             )}
           </div>
 
-          {totalTrash === 0 ? (
+          {visibleTrash.length === 0 ? (
             <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">السلة فارغة حاليًا.</p>
           ) : (
             <ul className="space-y-2">
-              {trashItems.map(({ file, title, record }, index) => (
+              {visibleTrash.map(({ file, title, record }, index) => (
                 <li key={file.path + index} className="p-3 rounded-xl bg-subtle flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="min-w-0 flex items-center gap-2"><VaultFileIcon file={file} /><span dir={record ? 'auto' : 'ltr'} className="wrap-anywhere">{title}</span></span>
                   <div className="flex flex-wrap items-center gap-2">

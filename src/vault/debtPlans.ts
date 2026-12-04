@@ -100,6 +100,21 @@ export function debtBalance(debt: DebtItem, transactions: TransactionItem[]) {
   return { paidCents, remainingCents, overpaidCents: 0, installments, payments };
 }
 
+export function summarizeDebtPlans(plans: DebtItem[], transactions: TransactionItem[]) {
+  const byDate = new Map<string, number>();
+  let remainingCents = 0;
+  for (const plan of plans) {
+    const balance = debtBalance(plan, transactions);
+    remainingCents += balance.remainingCents;
+    for (const row of balance.installments) {
+      byDate.set(row.dueDate, (byDate.get(row.dueDate) ?? 0) + row.amountCents);
+    }
+  }
+  const installments = [...byDate].sort(([a], [b]) => a.localeCompare(b))
+    .map(([dueDate, amountCents]) => ({ dueDate, amountCents }));
+  return { remainingCents, installments };
+}
+
 export type DebtBalance = ReturnType<typeof debtBalance>;
 
 export function debtPaymentError(tx: Pick<TransactionItem, 'debtId' | 'amount' | 'type' | 'currency'>, debt: DebtItem | undefined,
@@ -131,7 +146,7 @@ export function debtProfilesFrom(rows: DebtProfilePreference[], people: PersonIt
 export type DebtContactInput = { profileId?: string; personId?: string; details: ContactDetails };
 export type DebtTerms = Omit<DebtItem, 'id' | 'person' | 'profileId'>;
 
-export function saveDebtContact(vault: MarkdownVault, identity: DebtContactInput, plan?: DebtTerms & { id: string }) {
+export function saveDebtContact(vault: MarkdownVault, identity: DebtContactInput, plan?: DebtTerms & { id: string }, linkDebtId?: string) {
   const people = vault.active<PersonItem>('people');
   const profiles = debtProfilesFrom(vault.read('preferences', []));
   const selected = people.find(person => person.id === identity.personId);
@@ -159,11 +174,22 @@ export function saveDebtContact(vault: MarkdownVault, identity: DebtContactInput
   const profileId = reusable?.id ?? profiles.find(profile => profile.personId === person.id)?.id ?? debtProfilePrefix + crypto.randomUUID();
   const profile: DebtProfile = { id: profileId, personId: person.id, name: person.name, phone: contactPhone(person) || undefined };
   const item: DebtItem | undefined = plan ? { ...plan, person: person.name, profileId } : undefined;
-  saveDebtPlan(vault, item, profile, person);
+  saveDebtPlan(vault, item, profile, person, linkDebtId);
   return item;
 }
 
-export function saveDebtPlan(vault: MarkdownVault, item?: DebtItem, profile?: DebtProfile, person?: PersonItem) {
+export function saveAdditionalDebtPlan(vault: MarkdownVault, sourceId: string, value: DebtTerms & { id: string }, identity?: DebtContactInput) {
+  const source = vault.active<DebtItem>('debts').find(row => row.id === sourceId);
+  if (!source) return;
+  const terms = { ...value, direction: source.direction, currency: source.currency ?? 'ج.م' };
+  const profile = debtProfilesFrom(vault.read('preferences', [])).find(row => row.id === source.profileId);
+  if (!profile) return identity && saveDebtContact(vault, identity, terms, sourceId);
+  const item: DebtItem = { ...terms, person: profile.name, profileId: profile.id };
+  saveDebtPlan(vault, item);
+  return item;
+}
+
+export function saveDebtPlan(vault: MarkdownVault, item?: DebtItem, profile?: DebtProfile, person?: PersonItem, linkDebtId?: string) {
   const affected = new Set(person ? debtProfilesFrom(vault.read('preferences', []))
     .filter(row => row.personId === person.id).map(row => row.id) : []);
   if (profile) affected.add(profile.id);
@@ -183,6 +209,7 @@ export function saveDebtPlan(vault: MarkdownVault, item?: DebtItem, profile?: De
     if (item || affected.size) editor.update<DebtItem>('debts', rows => {
       const next = rows.map(row => {
         if (item && row.id === item.id) return { ...row, ...item };
+        if (profile && row.id === linkDebtId) return { ...row, profileId: profile.id, person: profile.name };
         if (name && row.profileId && affected.has(row.profileId) && row.person !== name) return { ...row, person: name };
         return row;
       });

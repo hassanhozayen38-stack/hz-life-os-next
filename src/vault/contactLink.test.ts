@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { DebtItem, PersonItem } from '../types/lifeos';
+import type { DebtItem, PersonItem, TransactionItem } from '../types/lifeos';
 import { contactDraft, contactRelations, finishContact, type ContactDetails } from '../utils/contacts';
-import { debtProfilesFrom, saveDebtContact, saveDebtPlan, type DebtTerms } from './debtPlans';
+import { debtProfilesFrom, saveAdditionalDebtPlan, saveDebtContact, saveDebtPlan, summarizeDebtPlans, type DebtTerms } from './debtPlans';
 import { MarkdownVault } from './vault';
 
 const plan = { id: 'debt-one', title: 'A loan', direction: 'owed_to_me', totalAmount: 12, paidAmount: 0,
@@ -64,4 +64,31 @@ test('edits in Relationships update all linked financial records and reassigning
 test('the old single category migrates to its equivalent and explicitly clearing the list stays clear', () => {
   assert.deepEqual(contactRelations({ relation: 'عمل' }), ['زميل عمل']);
   assert.deepEqual(contactRelations({ relation: 'صديق مقرب', relations: [] }), []);
+});
+
+test('adding installments to a legacy debt keeps its ledger and combines unpaid amounts by date', () => {
+  const vault = new MarkdownVault('test', false);
+  const { id, ...terms } = plan;
+  const legacy: DebtItem = { ...terms, id, person: details.name, currency: 'ج.م', direction: 'i_owe',
+    paymentPlan: [{ dueDate: '2027-03-01', amountCents: 1200 }] };
+  vault.seed({ debts: [legacy] });
+  const payment: TransactionItem = { id: 'txn-one', type: 'expense', debtId: id, amount: 5.25, currency: 'ج.م',
+    date: '2027-02-01', time: '12:00', walletId: 'w-1', category: 'دفع ديون و أقساط', note: '' };
+  const next = saveAdditionalDebtPlan(vault, id, { ...plan, id: 'debt-more', totalAmount: 8.5, reminderTime: '10:00',
+    paymentPlan: [{ dueDate: '2027-03-01', amountCents: 350 }, { dueDate: '2027-04-01', amountCents: 500 }] }, { details })!;
+  const [original] = vault.active<DebtItem>('debts');
+  assert.deepEqual(original, { ...legacy, profileId: next.profileId });
+  assert.equal(next.direction, legacy.direction);
+  assert.equal(next.reminderTime, '10:00');
+  assert.deepEqual(summarizeDebtPlans([original, next], [payment]), {
+    remainingCents: 1525,
+    installments: [{ dueDate: '2027-03-01', amountCents: 1025 }, { dueDate: '2027-04-01', amountCents: 500 }],
+  });
+  const third = saveAdditionalDebtPlan(vault, next.id, { ...plan, id: 'debt-third' })!;
+  assert.equal(third.profileId, original.profileId);
+  assert.equal(vault.active<PersonItem>('people').length, 1);
+  vault.trashRecord('debts', next.id);
+  assert.equal(summarizeDebtPlans(vault.active<DebtItem>('debts'), [payment]).remainingCents, 1875);
+  vault.restoreRecord('debts', next.id);
+  assert.equal(summarizeDebtPlans(vault.active<DebtItem>('debts'), [payment]).remainingCents, 2725);
 });

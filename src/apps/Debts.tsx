@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ChevronLeft, ContactRound, Plus, Wallet, X } from 'lucide-react';
+import { ChevronLeft, ContactRound, Plus, Trash2, Wallet, X } from 'lucide-react';
 import { DateField, TimeField } from '../components/DateTimePicker';
 import { ContactFields, useContactForm } from '../components/ContactFields';
 import { ThemedSelect } from '../components/Picker';
@@ -11,7 +11,7 @@ import { formatCurrency, parseTransactionAmount, todayIso } from '../utils/lifeO
 import { wholeNumber } from '../utils/taskReminders';
 import { contactDraft, finishContact } from '../utils/contacts';
 import { debtBalance, isDebtDate, maxDebtInstallments, moneyCents, monthlyDebtDates,
-  splitDebtCents, validateDebtSchedule, type DebtTerms } from '../vault/debtPlans';
+  splitDebtCents, summarizeDebtPlans, validateDebtSchedule, type DebtTerms } from '../vault/debtPlans';
 
 export const financeField = 'block w-full mt-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-inset px-3 py-2';
 const primary = 'rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40';
@@ -24,6 +24,7 @@ export function DebtBoard({ readOnly, hidden, add, pay, focused }: {
   readOnly: boolean; hidden: boolean; add: () => void; pay: (debt: DebtItem) => void; focused?: string;
 }) {
   const { debts, debtProfiles, transactions, people, navigateToApp } = useLifeOS();
+  const [additionalFor, setAdditionalFor] = useState<DebtItem>();
   const [editing, setEditing] = useState<DebtItem>();
   const [profileEditor, setProfileEditor] = useState<DebtProfile | 'new'>();
   return <section className="space-y-4">
@@ -34,53 +35,88 @@ export function DebtBoard({ readOnly, hidden, add, pay, focused }: {
         </button>)}
         <button type="button" className={secondary} onClick={() => setProfileEditor('new')}>إضافة ملف شخص</button>
       </div>
-      <button type="button" className={primary} onClick={add}><Plus className="me-1 inline size-4" />إضافة دين</button>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={secondary} onClick={() => navigateToApp('settings', { focusItemId: 'trash-debts' })}>
+          <Trash2 className="me-1 inline size-4" />سلة الديون
+        </button>
+        <button type="button" className={primary} onClick={add}><Plus className="me-1 inline size-4" />إضافة دين</button>
+      </div>
     </div>}
     {!debts.length && <p className="rounded-2xl bg-surface p-5 text-sm text-slate-500">مفيش خطط ديون مسجلة.</p>}
     {(['owed_to_me', 'i_owe'] as const).map(direction => {
       const rows = debts.filter(debt => debt.direction === direction);
       if (!rows.length) return null;
+      const groups = new Map<string, DebtItem[]>();
+      for (const debt of rows) {
+        const key = JSON.stringify([debt.profileId ?? debt.id, debt.currency ?? 'ج.م']);
+        const group = groups.get(key);
+        if (group) group.push(debt);
+        else groups.set(key, [debt]);
+      }
       return <div key={direction} className="space-y-3">
         <h2 className="text-base font-bold">{directions[direction]}</h2>
         <div className="grid gap-3 lg:grid-cols-2">
-          {rows.map(debt => {
-            const balance = debtBalance(debt, transactions);
-            const profile = debtProfiles.find(item => item.id === debt.profileId);
-            const contact = people.find(person => person.id === profile?.personId);
-            const currency = debt.currency ?? 'ج.م';
-            const money = (cents: number) => hidden ? formatCurrency(0, true, currency) : formatCurrency(cents / 100, false, currency);
-            return <article key={debt.id} id={'debt-card-' + debt.id}
-              className={`rounded-2xl border bg-surface p-4 space-y-3 ${focused === debt.id ? 'border-sky-500' : 'border-slate-300/65 dark:border-slate-700'}`}>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="font-bold">{profile?.name ?? debt.person}</h3>
-                  <p className="text-sm text-slate-500">{debt.title}</p>
-                  {!readOnly && profile?.phone && <bdi className="text-xs text-slate-500">{profile.phone}</bdi>}
-                </div>
-                {!readOnly && <button type="button" className={secondary} onClick={() => setEditing(debt)}>تعديل الخطة</button>}
+          {[...groups].map(([key, plans]) => {
+            const currency = plans[0].currency ?? 'ج.م';
+            const money = (cents: number) => formatCurrency(cents / 100, hidden, currency);
+            const summary = plans.length > 1 ? summarizeDebtPlans(plans, transactions) : undefined;
+            return <div key={key} className={summary ? 'space-y-2 lg:col-span-2' : 'space-y-2'}>
+              {summary && <section className="rounded-2xl border border-slate-300/65 dark:border-slate-700 bg-surface p-4">
+                <h3 className="font-bold">{debtProfiles.find(profile => profile.id === plans[0].profileId)?.name ?? plans[0].person}</h3>
+                <p className="text-sm">إجمالي المتبقي لكل الخطط <strong>{money(summary.remainingCents)}</strong></p>
+                {summary.installments.length > 0 && <details className="mt-2 rounded-xl bg-subtle px-3 py-2 text-sm">
+                  <summary className="cursor-pointer">جدول السداد المجمّع</summary>
+                  <ul className="mt-2 space-y-1">
+                    {summary.installments.map(row => <li key={row.dueDate} className="flex justify-between gap-2"><bdi>{row.dueDate}</bdi><strong>{money(row.amountCents)}</strong></li>)}
+                  </ul>
+                </details>}
+              </section>}
+              <div className={summary ? 'grid gap-3 lg:grid-cols-2' : undefined}>
+                {plans.map(debt => {
+                  const balance = debtBalance(debt, transactions);
+                  const profile = debtProfiles.find(item => item.id === debt.profileId);
+                  const contact = people.find(person => person.id === profile?.personId);
+                  return <article key={debt.id} id={'debt-card-' + debt.id}
+                    className={`rounded-2xl border bg-surface p-4 space-y-3 ${focused === debt.id ? 'border-sky-500' : 'border-slate-300/65 dark:border-slate-700'}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-bold">{profile?.name ?? debt.person}</h3>
+                        <p className="text-sm text-slate-500">{debt.title}</p>
+                        {!readOnly && profile?.phone && <bdi className="text-xs text-slate-500">{profile.phone}</bdi>}
+                      </div>
+                      {!readOnly && <button type="button" className={secondary} onClick={() => setEditing(debt)}>تعديل الخطة</button>}
+                    </div>
+                    {contact && !readOnly && <button type="button" className="text-xs text-sky-600 dark:text-sky-400"
+                      onClick={() => navigateToApp('relationships', { focusItemId: contact.id })}>فتح جهة التواصل <ChevronLeft className="inline size-3" /></button>}
+                    <div className="grid grid-cols-2 gap-2 text-sm">
+                      <span className="rounded-xl bg-subtle p-2">المتبقي <strong className="block">{money(balance.remainingCents)}</strong></span>
+                      <span className="rounded-xl bg-subtle p-2">المدفوع <strong className="block">{money(balance.paidCents)}</strong></span>
+                    </div>
+                    {balance.overpaidCents > 0 && <p className="text-sm text-amber-600 dark:text-amber-400">المدفوع زيادة عن أصل الدين بمقدار {money(balance.overpaidCents)}.</p>}
+                    {balance.installments.length > 0 ? <details open={focused === debt.id || undefined} className="rounded-xl bg-subtle px-3 py-2 text-sm">
+                      <summary className="cursor-pointer">جدول السداد ({balance.installments.length})</summary>
+                      <ul className="mt-2 space-y-1">
+                        {balance.installments.map(row => <li key={row.dueDate} className="flex justify-between gap-2"><bdi>{row.dueDate}</bdi><strong>{money(row.amountCents)}</strong></li>)}
+                      </ul>
+                      {debt.reminderTime && <p className="mt-2 text-xs text-slate-500">التذكير في يوم القسط الساعة <bdi>{debt.reminderTime}</bdi></p>}
+                    </details> : <p className="text-sm text-emerald-600 dark:text-emerald-400">تم سداد الدين</p>}
+                    {!readOnly && <div className="flex flex-wrap gap-2">
+                      {balance.remainingCents > 0 && <button type="button" className={primary} onClick={() => pay(debt)}>
+                        <Wallet className="me-1 inline size-4" />{direction === 'owed_to_me' ? 'تسجيل استلام دفعة' : 'تسجيل سداد دفعة'}
+                      </button>}
+                      <button type="button" className={secondary} onClick={() => setAdditionalFor(debt)}>
+                        <Plus className="me-1 inline size-4" />تقسيط جديد
+                      </button>
+                    </div>}
+                  </article>;
+                })}
               </div>
-              {contact && !readOnly && <button type="button" className="text-xs text-sky-600 dark:text-sky-400"
-                onClick={() => navigateToApp('relationships', { focusItemId: contact.id })}>فتح جهة التواصل <ChevronLeft className="inline size-3" /></button>}
-              <div className="grid grid-cols-2 gap-2 text-sm">
-                <span className="rounded-xl bg-subtle p-2">المتبقي <strong className="block">{money(balance.remainingCents)}</strong></span>
-                <span className="rounded-xl bg-subtle p-2">المدفوع <strong className="block">{money(balance.paidCents)}</strong></span>
-              </div>
-              {balance.overpaidCents > 0 && <p className="text-sm text-amber-600 dark:text-amber-400">المدفوع زيادة عن أصل الدين بمقدار {money(balance.overpaidCents)}.</p>}
-              {balance.installments.length > 0 ? <details open={focused === debt.id || undefined} className="rounded-xl bg-subtle px-3 py-2 text-sm">
-                <summary className="cursor-pointer">جدول السداد ({balance.installments.length})</summary>
-                <ul className="mt-2 space-y-1">
-                  {balance.installments.map(row => <li key={row.dueDate} className="flex justify-between gap-2"><bdi>{row.dueDate}</bdi><strong>{money(row.amountCents)}</strong></li>)}
-                </ul>
-                {debt.reminderTime && <p className="mt-2 text-xs text-slate-500">التذكير في يوم القسط الساعة <bdi>{debt.reminderTime}</bdi></p>}
-              </details> : <p className="text-sm text-emerald-600 dark:text-emerald-400">تم سداد الدين</p>}
-              {!readOnly && balance.remainingCents > 0 && <button type="button" className={primary} onClick={() => pay(debt)}>
-                <Wallet className="me-1 inline size-4" />{direction === 'owed_to_me' ? 'تسجيل استلام دفعة' : 'تسجيل سداد دفعة'}
-              </button>}
-            </article>;
+            </div>;
           })}
         </div>
       </div>;
     })}
+    {additionalFor && <DebtEditor additionalFor={additionalFor} close={() => setAdditionalFor(undefined)} />}
     {editing && <DebtEditor editing={editing} close={() => setEditing(undefined)} />}
     {profileEditor && <DebtProfileEditor editing={profileEditor === 'new' ? undefined : profileEditor} close={() => setProfileEditor(undefined)} />}
   </section>;
@@ -142,24 +178,27 @@ function DebtProfileEditor({ editing, close }: { editing?: DebtProfile; close: (
   </DebtDialog>;
 }
 
-export function DebtEditor({ editing, direction: startingDirection, close, onSaved }: {
-  editing?: DebtItem; direction?: DebtItem['direction']; close: () => void; onSaved?: (id: string, plan: DebtItem) => void;
+export function DebtEditor({ editing, additionalFor, direction: startingDirection, close, onSaved }: {
+  editing?: DebtItem; additionalFor?: DebtItem; direction?: DebtItem['direction']; close: () => void; onSaved?: (id: string, plan: DebtItem) => void;
 }) {
-  const { wallets, debtProfiles, transactions, saveDebt, pushToast } = useLifeOS();
-  const existingProfile = debtProfiles.find(profile => profile.id === editing?.profileId);
+  const { wallets, debtProfiles, transactions, saveDebt, addDebtInstallment, pushToast } = useLifeOS();
+  const source = editing ?? additionalFor;
+  const existingProfile = debtProfiles.find(profile => profile.id === source?.profileId);
+  const fixedContact = Boolean(additionalFor && existingProfile);
+  const fixedCurrency = editing?.currency ?? (additionalFor ? additionalFor.currency ?? 'ج.م' : undefined);
   const initial = editing ? debtBalance(editing, transactions) : undefined;
-  const contact = useDebtContact(existingProfile, editing?.person);
-  const [direction, setDirection] = useState(editing?.direction ?? startingDirection ?? 'owed_to_me');
-  const [title, setTitle] = useState(editing?.title ?? '');
+  const contact = useDebtContact(existingProfile, source?.person);
+  const [direction, setDirection] = useState(source?.direction ?? startingDirection ?? 'owed_to_me');
+  const [title, setTitle] = useState(editing?.title ?? (additionalFor ? 'تقسيط إضافي' : ''));
   const [amount, setAmount] = useState(editing ? String(editing.totalAmount) : '');
   const [initialPaid, setInitialPaid] = useState(String(editing?.paidAmount ?? 0));
-  const [walletId, setWalletId] = useState(editing?.walletId ?? '');
+  const [walletId, setWalletId] = useState(source?.walletId ?? '');
   const [mode, setMode] = useState<PlanMode>((initial?.installments.length ?? 0) > 1 ? 'manual' : 'single');
   const [months, setMonths] = useState(String(Math.max(initial?.installments.length ?? 0, 1)));
   const [first, setFirst] = useState(initial?.installments[0]?.dueDate || editing?.nextDueDate || todayIso());
   const [manual, setManual] = useState<DraftRow[]>(() => initial?.installments.map(row => ({ dueDate: row.dueDate, amount: String(row.amountCents / 100) })) ?? []);
-  const [remind, setRemind] = useState(Boolean(editing?.reminderTime || editing && !editing.paymentPlan));
-  const [reminderTime, setReminderTime] = useState(editing?.reminderTime ?? '09:00');
+  const [remind, setRemind] = useState(Boolean(source?.reminderTime || editing && !editing.paymentPlan));
+  const [reminderTime, setReminderTime] = useState(source?.reminderTime ?? '09:00');
   const [error, setError] = useState('');
   const paidFromLedger = (initial?.paidCents ?? 0) - moneyCents(editing?.paidAmount ?? 0);
   const parsedAmount = parseTransactionAmount(amount);
@@ -173,7 +212,7 @@ export function DebtEditor({ editing, direction: startingDirection, close, onSav
     dueDate: manual[index]?.dueDate ?? row.dueDate,
     amount: manual[index]?.amount ?? String(row.amountCents / 100),
   }));
-  const currency = editing?.currency ?? wallets.find(wallet => wallet.id === walletId)?.currency ?? 'ج.م';
+  const currency = fixedCurrency ?? wallets.find(wallet => wallet.id === walletId)?.currency ?? 'ج.م';
   const plan = mode === 'manual' ? custom.map(row => ({ dueDate: row.dueDate, amountCents: moneyCents(parseTransactionAmount(row.amount)) })) : scheduled;
   const updateRow = (index: number, patch: DraftRow) => setManual(previous => {
     const next = [...previous];
@@ -183,7 +222,7 @@ export function DebtEditor({ editing, direction: startingDirection, close, onSav
 
   function save() {
     const identity = contact.finish();
-    if (typeof identity === 'string') return setError(identity);
+    if (!fixedContact && typeof identity === 'string') return setError(identity);
     if (!title.trim()) return setError('اكتب وصف الدين.');
     if (!Number.isFinite(parsedAmount) || principal <= 0 || !Number.isFinite(parsedPaid) || previousPaid < 0 ||
         previousPaid + paidFromLedger > principal) return setError('راجع إجمالي الدين والمبلغ المدفوع بالفعل.');
@@ -196,7 +235,11 @@ export function DebtEditor({ editing, direction: startingDirection, close, onSav
       installmentAmount: plan.length > 1 ? plan[0].amountCents / 100 : undefined, walletId: walletId || undefined,
       paymentPlan: plan, planPaymentIds: initial?.payments.map(tx => tx.id) ?? [],
       reminderTime: remind && Boolean(remaining) ? reminderTime : undefined };
-    const saved = saveDebt(value, identity, editing?.id);
+    const details = typeof identity === 'string' ? undefined : identity;
+    const saved = additionalFor
+      ? addDebtInstallment(additionalFor.id, value, details)
+      : details && saveDebt(value, details, editing?.id);
+    if (!saved) return setError('خطة الدين الأصلية أو ملف الشخص لم يعد متاحًا.');
     if (remind && remaining) void taskNotificationHint().then(message => {
       if (message) pushToast({ message, tone: 'info', undoLabel: 'إعداد الإشعارات', onUndo: openNotificationGuide });
     });
@@ -204,16 +247,16 @@ export function DebtEditor({ editing, direction: startingDirection, close, onSav
     close();
   }
 
-  return <DebtDialog title={editing ? 'تعديل خطة السداد' : 'إضافة خطة سداد'} close={close} submit={save} busy={contact.form.photoBusy}
+  return <DebtDialog title={editing ? 'تعديل خطة السداد' : additionalFor ? 'تقسيط جديد' : 'إضافة خطة سداد'} close={close} submit={save} busy={contact.form.photoBusy}
     trash={editing && <TrashRecordButton kind="debts" id={editing.id} label={editing.title} text="نقل للسلة" after={close} />}>
     <div className="grid gap-2 sm:grid-cols-2">
       <label className="text-sm">اتجاه الدين
-        <ThemedSelect aria-label="اتجاه الدين" className={financeField} value={direction} disabled={Boolean(initial?.payments.length)}
+        <ThemedSelect aria-label="اتجاه الدين" className={financeField} value={direction} disabled={Boolean(additionalFor || initial?.payments.length)}
           onValueChange={value => setDirection(value as DebtItem['direction'])}>
           <option value="owed_to_me">فلوس ليا</option><option value="i_owe">فلوس عليّا</option>
         </ThemedSelect>
       </label>
-      {debtProfiles.length > 0 && <label className="text-sm">الملف المالي
+      {!additionalFor && debtProfiles.length > 0 && <label className="text-sm">الملف المالي
         <ThemedSelect aria-label="الملف المالي" className={financeField} value={contact.profileId} disabled={contact.form.photoBusy}
           onValueChange={id => contact.chooseProfile(debtProfiles.find(item => item.id === id))}>
           <option value="">ملف شخص جديد</option>
@@ -221,16 +264,17 @@ export function DebtEditor({ editing, direction: startingDirection, close, onSav
         </ThemedSelect>
       </label>}
     </div>
-    <FinanceContactFields contact={contact} choose error={setError} />
+    {fixedContact ? <p className="rounded-xl bg-subtle p-3 text-sm">{existingProfile?.name}</p>
+      : <FinanceContactFields contact={contact} choose error={setError} />}
     <div className="grid gap-2 sm:grid-cols-2">
       <label className="text-sm sm:col-span-2">وصف الدين<input required maxLength={140} className={financeField} value={title} onChange={event => setTitle(event.target.value)} /></label>
-      <label className="text-sm">إجمالي الدين<input inputMode="decimal" required className={financeField} value={amount} onChange={event => setAmount(event.target.value)} /></label>
-      <label className="text-sm">مدفوع سابقًا خارج المعاملات<input inputMode="decimal" required className={financeField} value={initialPaid}
-        onChange={event => setInitialPaid(event.target.value)} /></label>
+      <label className="text-sm">{additionalFor ? 'مبلغ التقسيط الجديد' : 'إجمالي الدين'}<input inputMode="decimal" required className={financeField} value={amount} onChange={event => setAmount(event.target.value)} /></label>
+      {!additionalFor && <label className="text-sm">مدفوع سابقًا خارج المعاملات<input inputMode="decimal" required className={financeField} value={initialPaid}
+        onChange={event => setInitialPaid(event.target.value)} /></label>}
       <label className="text-sm sm:col-span-2">المحفظة الافتراضية
         <ThemedSelect aria-label="المحفظة الافتراضية" className={financeField} value={walletId} onValueChange={setWalletId}>
           <option value="">اختيارها وقت السداد</option>
-          {wallets.filter(wallet => !editing?.currency || wallet.currency === editing.currency).map(wallet => <option key={wallet.id} value={wallet.id}>{wallet.name}</option>)}
+          {wallets.filter(wallet => !fixedCurrency || wallet.currency === fixedCurrency).map(wallet => <option key={wallet.id} value={wallet.id}>{wallet.name}</option>)}
         </ThemedSelect>
       </label>
     </div>

@@ -191,7 +191,7 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
 
   const openModalWithCategory = (group: FinanceCategoryGroup, category: string, subCategory?: string) => {
     const txType: TransactionType =
-      category === 'تحويل رصيد' ? 'transfer' : group === 'income' ? 'income' : 'expense';
+      category === 'تحويل رصيد' ? 'transfer' : group === 'income' || category === 'استلام ديون و أقساط' ? 'income' : 'expense';
     setPrefilledCat({ type: txType, category, subCategory });
     setShowAddModal(true);
   };
@@ -1307,7 +1307,7 @@ function AddTransactionModal({
   const firstWallet = paying ? wallets.find(wallet => wallet.id === paying.walletId) ??
     wallets.find(wallet => !paying.currency || wallet.currency === paying.currency) : undefined;
   const initialPayment = paying && debtBalance(paying, transactions).installments[0];
-  const initialCat = existing?.category ?? prefilled?.category ?? 'الغذاء';
+  const initialCat = existing?.category ?? prefilled?.category ?? (initialType === 'income' ? 'الراتب' : 'الغذاء');
   const initialSub = existing?.subCategory ?? prefilled?.subCategory;
   const initialDefaultPriority = getDefaultExpensePriority(
     initialCat,
@@ -1328,9 +1328,6 @@ function AddTransactionModal({
   const [category, setCategory] = useState(initialCat);
   const [subCategory, setSubCategory] = useState<string | undefined>(initialSub);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerGroup, setPickerGroup] = useState<FinanceCategoryGroup>(
-    (existing?.type ?? prefilled?.type) === 'income' ? 'income' : 'expense'
-  );
   const [pickerSearch, setPickerSearch] = useState('');
   const [note, setNote] = useState(existing?.note ?? '');
   const [priority, setPriority] = useState<ExpensePriority>(existing?.priority ?? initialDefaultPriority);
@@ -1378,7 +1375,7 @@ function AddTransactionModal({
 
   const pickerNodes = useMemo(() => {
     const q = pickerSearch.trim().toLowerCase();
-    return FINANCE_CATEGORIES.filter((c) => c.group === pickerGroup)
+    return FINANCE_CATEGORIES.filter(c => c.group === type || (c.group === 'debt' && c.name === debtCategory))
       .map((parent) => {
         if (!q) return parent;
         const parentMatches =
@@ -1389,19 +1386,15 @@ function AddTransactionModal({
         return null;
       })
       .filter((x): x is NonNullable<typeof x> => x !== null);
-  }, [pickerGroup, pickerSearch]);
+  }, [type, debtCategory, pickerSearch]);
 
   const selectCategoryAndAutoPriority = (
     nextCategory: string,
-    nextSub: string | undefined,
-    group: FinanceCategoryGroup
+    nextSub: string | undefined
   ) => {
     setCategory(nextCategory);
     setSubCategory(nextSub);
-    if (group === 'income') {
-      setType('income');
-    } else {
-      setType('expense');
+    if (type === 'expense') {
       setPriorityExplicit(false);
       setPriority(getDefaultExpensePriority(nextCategory, nextSub, categoryPriorityOverrides));
     }
@@ -1409,15 +1402,18 @@ function AddTransactionModal({
   };
 
   const handleTypeChange = (nextType: TransactionType) => {
-    if (nextType !== type) { setDebtorId(''); setDebtId(''); }
+    if (nextType === type) return;
+    setDebtorId('');
+    setDebtId('');
+    setPickerOpen(false);
+    setPickerSearch('');
+    setPriorityExplicit(false);
     setType(nextType);
     setError(null);
     if (nextType === 'income') {
-      setPickerGroup('income');
       setCategory('الراتب');
       setSubCategory(undefined);
     } else if (nextType === 'expense') {
-      setPickerGroup('expense');
       setCategory('الغذاء');
       setSubCategory(undefined);
       setPriority(getDefaultExpensePriority('الغذاء', undefined, categoryPriorityOverrides));
@@ -1475,12 +1471,12 @@ function AddTransactionModal({
         onSubmit={handleSubmit}
         role="dialog"
         aria-modal="true"
-        aria-label={existing ? "تعديل معاملة مالية" : "إضافة معاملة مالية أو تحويل"}
+        aria-label={existing ? "تعديل معاملة مالية" : "تسجيل معاملة"}
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl"
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold">{existing ? "تعديل المعاملة" : "تسجيل معاملة سريعة"}</h2>
+          <h2 className="text-base font-bold">{existing ? "تعديل المعاملة" : "تسجيل معاملة"}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -1491,25 +1487,14 @@ function AddTransactionModal({
           </button>
         </div>
 
-        {/* Income / Expense / Transfer Segmented Picker */}
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-muted">
-          {([
-            ['expense', 'مصروف'],
-            ['income', 'دخل'],
-            ['transfer', 'تحويل بين محافظ'],
-          ] as [TransactionType, string][]).map(([t, label]) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => handleTypeChange(t)}
-              className={`py-2 rounded-lg text-xs font-semibold ${
-                type === t ? 'bg-sky-600 text-white' : 'text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <label className="block text-xs font-semibold text-slate-500">نوع المعاملة
+          <ThemedSelect aria-label="نوع المعاملة" className={financeField} value={type}
+            disabled={Boolean(paying)} onValueChange={value => handleTypeChange(value as TransactionType)}>
+            <option value="expense">مصروف</option>
+            <option value="income">دخل</option>
+            <option value="transfer">تحويل بين محافظ</option>
+          </ThemedSelect>
+        </label>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <label className="space-y-1">
@@ -1637,24 +1622,6 @@ function AddTransactionModal({
               {pickerOpen && (
                 <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-surface dark:bg-subtle overflow-hidden">
                   <div className="p-2.5 border-b border-slate-200 dark:border-slate-800 space-y-2">
-                    <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-muted dark:bg-surface">
-                      {([
-                        ['income', 'الدخل'],
-                        ['expense', 'المصروف'],
-                        ['debt', 'الديون'],
-                      ] as [FinanceCategoryGroup, string][]).map(([g, lbl]) => (
-                        <button
-                          key={g}
-                          type="button"
-                          onClick={() => setPickerGroup(g)}
-                          className={`py-1 rounded-md text-[11px] font-bold ${
-                            pickerGroup === g ? 'bg-emerald-600 text-white' : 'text-slate-500'
-                          }`}
-                        >
-                          {lbl}
-                        </button>
-                      ))}
-                    </div>
                     <div className="relative">
                       <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2" />
                       <input
@@ -1678,7 +1645,7 @@ function AddTransactionModal({
                         <div key={parent.id}>
                           <button
                             type="button"
-                            onClick={() => selectCategoryAndAutoPriority(parent.name, undefined, parent.group)}
+                            onClick={() => selectCategoryAndAutoPriority(parent.name, undefined)}
                             className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-right transition-colors ${
                               isParentSelected
                                 ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
@@ -1723,7 +1690,7 @@ function AddTransactionModal({
                                   <button
                                     key={sub.id}
                                     type="button"
-                                    onClick={() => selectCategoryAndAutoPriority(parent.name, sub.name, parent.group)}
+                                    onClick={() => selectCategoryAndAutoPriority(parent.name, sub.name)}
                                     className={`w-full pr-9 pl-3 py-1.5 flex items-center justify-between gap-2 text-right transition-colors ${
                                       isSubSelected
                                         ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'

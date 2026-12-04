@@ -1,5 +1,5 @@
 import { useGoogleBirthdays, type BirthdaySyncStatus } from '../vault/googleBirthdays';
-import { debtPaymentError, debtProfilesFrom, saveDebtContact, saveDebtPlan, type DebtContactInput, type DebtProfilePreference, type DebtTerms } from '../vault/debtPlans';
+import { debtPaymentError, debtProfilesFrom, saveAdditionalDebtPlan, saveDebtContact, saveDebtPlan, type DebtContactInput, type DebtProfilePreference, type DebtTerms } from '../vault/debtPlans';
 import { sendWebNotification } from '../components/NotificationGuide';
 import { accruedTransactions, activeTransactions, saveTransactionRecord, transferRecords, type TransferFee } from '../vault/financeRecords';
 import { EMPTY_FOCUS, financeWidgetData, taskSuccessor, walletBalances } from '../vault/widgetActions';
@@ -201,6 +201,7 @@ interface LifeOSContextValue {
   saveWallet: (value: Omit<WalletItem, 'id'>, id?: string) => void;
   saveBudget: (value: Omit<BudgetItem, 'id'>, id?: string) => void;
   saveSavingsGoal: (value: Omit<SavingsGoalItem, 'id'>, id?: string) => void;
+  addDebtInstallment: (sourceId: string, value: DebtTerms, contact?: DebtContactInput) => DebtItem | undefined;
   saveDebt: (value: DebtTerms, contact: DebtContactInput, id?: string) => DebtItem;
   saveDebtProfile: (contact: DebtContactInput) => void;
   toggleWalletInclude: (walletId: string) => void;
@@ -1286,6 +1287,8 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   const saveSavingsGoal = (value: Omit<SavingsGoalItem, 'id'>, id?: string) => saveFinanceRecord(setSavingsGoals, 'goal', value, id);
   const saveDebt = (value: DebtTerms, contact: DebtContactInput, id = 'debt-' + crypto.randomUUID()) =>
     saveDebtContact(vault, contact, { ...value, id })!;
+  const addDebtInstallment = (sourceId: string, value: DebtTerms, contact?: DebtContactInput) =>
+    saveAdditionalDebtPlan(vault, sourceId, { ...value, id: 'debt-' + crypto.randomUUID() }, contact);
   const saveDebtProfile = (contact: DebtContactInput) => { saveDebtContact(vault, contact); };
 
   const addTransaction = useCallback(
@@ -1542,6 +1545,7 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     saveBudget,
     saveSavingsGoal,
     saveDebt,
+    addDebtInstallment,
     saveDebtProfile,
     toggleWalletInclude,
     transactions,
