@@ -45,20 +45,16 @@ public final class WidgetPanel extends Activity {
     private boolean financeVisible;
     private boolean light;
     private int panelTint;
-    private String reviewItem;
-    private String habitItem;
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         scope = getIntent().getStringExtra("scope");
         String app = getIntent().getStringExtra("app");
-        if (scope == null || !scope.equals(WidgetQueue.scope(this)) || (!"finances".equals(app) && !"knowledge".equals(app) && !"habits".equals(app))) { finish(); return; }
+        if (scope == null || !scope.equals(WidgetQueue.scope(this)) || (!"finances".equals(app) && !"knowledge".equals(app))) { finish(); return; }
         finance = "finances".equals(app);
         String item = getIntent().getStringExtra("item");
-        if ("knowledge".equals(app) && item != null && !item.equals("view")) reviewItem = item;
-        if ("habits".equals(app)) habitItem = item;
         light = Widgets.light(this);
-        panelTint = WidgetGlass.BRAND_BLUE;
+        panelTint = finance ? 0xff14b8a6 : 0xffa855f7;
         if (Build.VERSION.SDK_INT >= 31 && getSystemService(WindowManager.class).isCrossWindowBlurEnabled()) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
             var attributes = getWindow().getAttributes();
@@ -97,7 +93,6 @@ public final class WidgetPanel extends Activity {
             button("إلغاء", false, this::finish);
             root.post(() -> { if (!isFinishing() && !isDestroyed()) biometricPrompt(status, true); });
         } else if (finance) pinScreen(null);
-        else if ("habits".equals(app)) habits(0);
         else review(false);
     }
 
@@ -203,49 +198,6 @@ public final class WidgetPanel extends Activity {
         return saved != null && scope.equals(saved.optString("scope")) ? saved.getJSONObject("data") : new JSONObject();
     }
 
-    private void habits(int direction) {
-        start("العادات");
-        var items = Widgets.rows(this, "habits");
-        if (items.length() == 0) { text("مفيش عادات نشطة", 16, muted()); button("إغلاق", false, this::finish); return; }
-        int selected = 0;
-        for (int index = 0; index < items.length(); index++) {
-            if (items.optJSONObject(index).optString("id").equals(habitItem)) { selected = index; break; }
-        }
-        int position = Math.floorMod(selected + direction, items.length());
-        var habit = items.optJSONObject(position);
-        habitItem = habit.optString("id");
-        text((position + 1) + " / " + items.length(), 12, muted());
-        var title = text(habit.optString("title"), 20, ink());
-        title.setTypeface(null, Typeface.BOLD);
-        title.setBackground(WidgetGlass.panel(WidgetRender.habitColor(habit), light, dp(16), dp(1)));
-        title.setPadding(dp(13), dp(18), dp(13), dp(18));
-        var startX = new float[1];
-        title.setOnTouchListener((view, event) -> {
-            if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
-                startX[0] = event.getX();
-                view.getParent().requestDisallowInterceptTouchEvent(true);
-                return true;
-            }
-            if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP && Math.abs(event.getX() - startX[0]) > dp(42)) {
-                habits(event.getX() > startX[0] ? 1 : -1);
-            }
-            return true;
-        });
-        if (habit.optBoolean("done")) text("✓ مكتملة", 15, light ? 0xff147146 : 0xff72e7ad);
-        else button("تم", true, () -> {
-            try {
-                if (!WidgetQueue.enqueue(this, scope, "habits", habitItem, null)) { finish(); return; }
-                Widgets.refresh(this);
-                habits(0);
-            } catch (Exception error) { text("تعذّر تسجيل العادة", 13, muted()); }
-        });
-        if (items.length() > 1) {
-            button("التالي", false, () -> habits(1));
-            button("السابق", false, () -> habits(-1));
-        }
-        button("إغلاق", false, this::finish);
-    }
-
     private void review(boolean revealed) {
         start("المعرفة والمراجعة");
         var items = Widgets.rows(this, "knowledge");
@@ -255,12 +207,7 @@ public final class WidgetPanel extends Activity {
             button("إغلاق", true, this::finish);
             return;
         }
-        JSONObject chosen = items.optJSONObject(0);
-        if (reviewItem != null) for (int index = 0; index < items.length(); index++) {
-            var candidate = items.optJSONObject(index);
-            if (reviewItem.equals(candidate.optString("id"))) { chosen = candidate; break; }
-        }
-        var card = chosen;
+        var card = items.optJSONObject(0);
         text(items.length() + " بطاقات متبقية", 12, muted());
         text(card.optString("title"), 19, ink());
         if (revealed) {
@@ -268,7 +215,6 @@ public final class WidgetPanel extends Activity {
             button("تم · البطاقة التالية", true, () -> {
                 try {
                     if (WidgetQueue.enqueue(this, scope, "knowledge", card.optString("id"), null)) {
-                        reviewItem = null;
                         Widgets.refresh(this);
                         review(false);
                     } else finish();

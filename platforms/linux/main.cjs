@@ -32,6 +32,19 @@ if (process.platform === 'linux') {
 }
 if (process.platform === 'win32') app.setAppUserModelId(appId);
 
+async function registerWindowsNotifications() {
+  const programs = join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs');
+  await fs.mkdir(programs, { recursive: true });
+  const shortcut = join(programs, 'HZ Life OS.lnk');
+  let current;
+  try { current = shell.readShortcutLink(shortcut); } catch {}
+  if (current?.appUserModelId === appId && current.target.toLowerCase() === process.execPath.toLowerCase()) return;
+  const path = current && current.appUserModelId !== appId ? join(programs, 'HZ Life OS (Portable).lnk') : shortcut;
+  if (!shell.writeShortcutLink(path, {
+    target: process.execPath, cwd: dirname(process.execPath), appUserModelId: appId,
+  })) throw new Error('Could not register the HZ Life OS notification shortcut');
+}
+
 function rootFor(scope) {
   if (typeof scope !== 'string' || scope.length > 254) throw new Error('معرّف مساحة غير صالح');
   return join(app.getPath('userData'), 'Vault', createHash('sha256').update(scope).digest('hex'));
@@ -248,7 +261,8 @@ else {
   app.on('second-instance', showWindow);
   app.on('before-quit', () => { quitting = true; });
   app.on('window-all-closed', () => app.quit());
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
+    if (process.platform === 'win32') await registerWindowsNotifications().catch(error => console.warn(error.message));
     protocol.handle('hzlife', async request => {
       const url = new URL(request.url);
       if (url.hostname !== 'app') return new Response('Not found', { status: 404 });

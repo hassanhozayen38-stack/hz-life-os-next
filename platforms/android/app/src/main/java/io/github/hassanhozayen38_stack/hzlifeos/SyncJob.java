@@ -39,14 +39,11 @@ public final class SyncJob extends JobService {
         if (scheduler.schedule(options) != JobScheduler.RESULT_SUCCESS) throw new IllegalStateException("تعذرت جدولة المزامنة في الخلفية");
     }
 
-    static void requestWidgets(Context context) { requestWidgets(context, 0); }
-
-    static void requestWidgets(Context context, long delay) {
+    static void requestWidgets(Context context) {
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
-        JobInfo pending = scheduler.getPendingJob(WIDGET_ID);
-        if (active != null || pending != null && (delay > 0 || pending.getMinLatencyMillis() == 0)) return;
+        if (active != null || scheduler.getPendingJob(WIDGET_ID) != null) return;
         scheduler.schedule(new JobInfo.Builder(WIDGET_ID, new ComponentName(context, SyncJob.class))
-            .setMinimumLatency(delay).setOverrideDeadline(delay + 1800).build());
+            .setMinimumLatency(0).setOverrideDeadline(1800).build());
     }
 
     static void workspaceChanging(Context context) {
@@ -130,7 +127,7 @@ public final class SyncJob extends JobService {
                     case "vault.list": result = VaultFiles.list(this, data.getString("scope")); break;
                     case "vault.write": VaultFiles.update(this, data.getString("scope"), data.getJSONArray("changes")); break;
                     case "widgets.scope": result = WidgetQueue.scope(this); break;
-                    case "widgets.pending": result = WidgetQueue.deliverable(this, data.getString("scope")); break;
+                    case "widgets.pending": result = WidgetQueue.pending(this, data.getString("scope")); break;
                     case "widgets.acknowledge":
                         WidgetQueue.acknowledge(this, data);
                         main.post(() -> Widgets.refresh(this));
@@ -159,8 +156,7 @@ public final class SyncJob extends JobService {
         JobParameters completed = job;
         clear();
         if (completed != null) jobFinished(completed, retry);
-        long delay = WidgetQueue.nextDelay(this);
-        if (!retry && delay >= 0) main.postDelayed(() -> requestWidgets(this, Math.max(0, delay - 400)), 400);
+        if (!retry && WidgetQueue.hasPending(this)) main.postDelayed(() -> requestWidgets(this), 400);
     }
 
     private void clear() {

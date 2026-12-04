@@ -473,28 +473,49 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     void nativeRequest('system.pin', { active: focusTimer.running && focusTimer.mode === 'focus' && focusTimer.pinnedFullscreen }).catch(() => {});
   }, [focusTimer.pinnedFullscreen, focusTimer.running, focusTimer.mode]);
 
+  const pushToast = useCallback((toast: Omit<ToastItem, 'id'>) => {
+    const id = `toast-${crypto.randomUUID()}`;
+    setToasts((prev) => [...prev.slice(-2), { ...toast, id }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 5200);
+  }, []);
+
   const reminders = useMemo(() => buildReminders({
     tasks, events: [...calendarEvents, ...googleEvents], habits, people, debts, books, flashcards, timer: focusTimer,
   }), [tasks, calendarEvents, googleEvents, habits, people, debts, books, flashcards, focusTimer]);
   useEffect(() => {
-    if (platform !== 'Web' || demo || window.top !== window) return;
-    if ('serviceWorker' in navigator && window.isSecureContext) void navigator.serviceWorker.register('./hz-notifications.js').catch(() => {});
+    if (platform !== 'Web' || demo) return;
+    const canNotify = () => window.top === window && typeof Notification !== 'undefined' && Notification.permission === 'granted';
+    if ('serviceWorker' in navigator && window.isSecureContext && window.top === window) {
+      void navigator.serviceWorker.register('./hz-notifications.js').catch(() => {});
+    }
+    const notified = new Set<string>();
     const poll = () => {
-      if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
       const now = Date.now();
       for (const item of reminders) {
-        if (item.at > now || now - item.at > 60_000) continue;
+        if (item.at > now || now - item.at > (item.app === 'tasks' ? 15 * 60_000 : 60_000)) continue;
         const key = 'hz.notification.' + scope + '.' + item.id + '.' + item.at;
-        if (localStorage.getItem(key)) continue;
+        if (notified.has(key) || localStorage.getItem(key)) continue;
+        if (!canNotify() && (item.app !== 'tasks' || document.visibilityState === 'hidden')) continue;
+        notified.add(key);
         localStorage.setItem(key, String(now));
-        void sendWebNotification(item.title, item.id).catch(() => { localStorage.removeItem(key); });
+        if (canNotify()) void sendWebNotification(item.title, item.id).catch(() => {
+          if (item.app === 'tasks') pushToast({ message: item.title, tone: 'info' });
+        });
+        else pushToast({ message: item.title, tone: 'info' });
       }
     };
     poll();
     const clock = window.setInterval(poll, 5000);
     window.addEventListener('focus', poll);
-    return () => { clearInterval(clock); window.removeEventListener('focus', poll); };
-  }, [demo, scope, reminders]);
+    document.addEventListener('visibilitychange', poll);
+    return () => {
+      clearInterval(clock);
+      window.removeEventListener('focus', poll);
+      document.removeEventListener('visibilitychange', poll);
+    };
+  }, [demo, scope, reminders, pushToast]);
   const notifications: NotificationItem[] = demo ? savedNotifications : reminders.slice(0, 35).map(reminder => {
     const id = reminder.id.replace(/[^a-zA-Z0-9_.-]/g, '-').slice(0, 120);
     const saved = savedNotifications.find(item => item.id === id);
@@ -576,14 +597,6 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
 
   const markJourney = useCallback((key: keyof JourneyProgress) => {
     setJourneys((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
-  }, []);
-
-  const pushToast = useCallback((toast: Omit<ToastItem, 'id'>) => {
-    const id = `toast-${crypto.randomUUID()}`;
-    setToasts((prev) => [...prev.slice(-2), { ...toast, id }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 5200);
   }, []);
 
   const dismissToast = useCallback((id: string) => {
@@ -692,6 +705,7 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
         durationMinutes: partial.durationMinutes,
         recurrence: partial.recurrence ?? 'none',
         reminder: partial.reminder,
+        reminders: partial.reminders,
         projectId: partial.projectId,
         areaId: partial.areaId,
         estimatedPomodoros: partial.estimatedPomodoros ?? 1,
@@ -708,7 +722,16 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   );
 
   const updateTask = useCallback((id: string, patch: Partial<TaskItem>) => {
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+    setTasks(previous => {
+      const original = previous.find(task => task.id === id && !task.deletedAt);
+      if (!original) return previous;
+      const edited = { ...original, ...patch };
+      const changedStatus = patch.status !== undefined && patch.status !== original.status;
+      if (changedStatus) edited.completedAt = edited.status === 'done' ? todayIso() : undefined;
+      const next = changedStatus && edited.status === 'done' ? taskSuccessor(edited) : undefined;
+      const updated = previous.map(task => task.id === id ? edited : task);
+      return next && !previous.some(task => task.id === next.id) ? [next, ...updated] : updated;
+    });
   }, []);
 
   const toggleTaskComplete = useCallback(

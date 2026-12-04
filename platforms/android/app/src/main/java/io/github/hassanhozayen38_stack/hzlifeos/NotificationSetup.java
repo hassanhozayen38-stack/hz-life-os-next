@@ -1,7 +1,6 @@
 package io.github.hassanhozayen38_stack.hzlifeos;
 
 import android.Manifest;
-import android.app.AlarmManager;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
@@ -15,8 +14,8 @@ import org.json.JSONObject;
 final class NotificationSetup {
     static JSONObject status(Context context) throws Exception {
         return new JSONObject()
-            .put("enabled", context.getSystemService(NotificationManager.class).areNotificationsEnabled())
-            .put("exact", Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager.class).canScheduleExactAlarms())
+            .put("enabled", Reminders.isEnabled(context))
+            .put("exact", Reminders.exactAllowed(context))
             .put("unrestricted", context.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(context.getPackageName()));
     }
 
@@ -36,7 +35,16 @@ final class NotificationSetup {
                 : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app);
             case "battery" -> new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
             case "app" -> new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app);
-            default -> new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName());
+            default -> {
+                boolean appEnabled = context.getSystemService(NotificationManager.class).areNotificationsEnabled();
+                Intent settings = new Intent(appEnabled ? Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS : Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName());
+                if (appEnabled) {
+                    Reminders.channel(context);
+                    settings.putExtra(Settings.EXTRA_CHANNEL_ID, Reminders.CHANNEL);
+                }
+                yield settings;
+            }
         };
         try { context.startActivity(intent); }
         catch (android.content.ActivityNotFoundException missing) { context.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)); }

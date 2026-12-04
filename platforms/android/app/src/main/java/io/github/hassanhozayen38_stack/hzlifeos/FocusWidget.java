@@ -5,8 +5,10 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.appwidget.AppWidgetManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
@@ -55,7 +57,8 @@ final class FocusWidget {
             .put("notification", next.notification()).put("previousDeadline", clock.deadline());
         if (!WidgetQueue.enqueue(context, scope, command, clock.token(), patch, uid, now)) return;
         show(context, scope, next);
-        Widgets.refreshFocus(context);
+        var widgets = AppWidgetManager.getInstance(context);
+        new Widgets.Focus().onUpdate(context, widgets, widgets.getAppWidgetIds(new ComponentName(context, Widgets.Focus.class)));
     }
 
     static void refresh(Context context) {
@@ -97,7 +100,7 @@ final class FocusWidget {
         if (manager.getNotificationChannel(CHANNEL).getImportance() == NotificationManager.IMPORTANCE_NONE) return;
 
         boolean light = Widgets.light(context);
-        int hue = WidgetGlass.BRAND_BLUE;
+        int hue = clock.accent();
         int ink = light ? WidgetGlass.mix(hue, 0xff0f172a, .72f) : WidgetGlass.mix(hue, 0xffffffff, .54f);
         boolean running = clock.deadline() > now;
         var views = new RemoteViews(context.getPackageName(), R.layout.hz_focus_notification);

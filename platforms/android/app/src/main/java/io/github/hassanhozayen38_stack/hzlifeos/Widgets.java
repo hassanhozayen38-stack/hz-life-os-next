@@ -10,6 +10,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.View;
 import android.widget.RemoteViews;
 import android.widget.Toast;
@@ -20,55 +21,26 @@ import java.util.HashSet;
 
 public abstract class Widgets extends AppWidgetProvider {
     static final String PERFORM = "hz.widget.PERFORM";
-    private final WidgetDesign design;
     private final String key;
-    protected Widgets(WidgetDesign design) { this.design = design; this.key = design.key; }
+    protected Widgets(String key) { this.key = key; }
 
-    public static final class Tasks extends Widgets { public Tasks() { super(WidgetDesign.TASKS_LIST); } }
-    public static final class TasksB extends Widgets { public TasksB() { super(WidgetDesign.TASKS_NEXT); } }
-    public static final class TasksC extends Widgets { public TasksC() { super(WidgetDesign.TASKS_PLAN); } }
-    public static final class Habits extends Widgets { public Habits() { super(WidgetDesign.HABITS_CARDS); } }
-    public static final class HabitsB extends Widgets { public HabitsB() { super(WidgetDesign.HABITS_SINGLE); } }
-    public static final class HabitsC extends Widgets { public HabitsC() { super(WidgetDesign.HABITS_WEEK); } }
-    public static final class Library extends Widgets { public Library() { super(WidgetDesign.BOOKS_LAST); } }
-    public static final class LibraryB extends Widgets { public LibraryB() { super(WidgetDesign.BOOKS_SHELF); } }
-    public static final class LibraryC extends Widgets { public LibraryC() { super(WidgetDesign.BOOKS_PAGE); } }
-    public static final class Focus extends Widgets { public Focus() { super(WidgetDesign.FOCUS_RING); } }
-    public static final class FocusB extends Widgets { public FocusB() { super(WidgetDesign.FOCUS_CONTROLS); } }
-    public static final class FocusC extends Widgets { public FocusC() { super(WidgetDesign.FOCUS_ROUNDS); } }
-    public static final class Knowledge extends Widgets { public Knowledge() { super(WidgetDesign.REVIEW_QUESTION); } }
-    public static final class KnowledgeB extends Widgets { public KnowledgeB() { super(WidgetDesign.REVIEW_LIST); } }
-    public static final class KnowledgeC extends Widgets { public KnowledgeC() { super(WidgetDesign.REVIEW_QUICK); } }
-    public static final class Finances extends Widgets { public Finances() { super(WidgetDesign.FINANCE_BALANCE); } }
-    public static final class FinancesB extends Widgets { public FinancesB() { super(WidgetDesign.FINANCE_ADD); } }
-    public static final class FinancesC extends Widgets { public FinancesC() { super(WidgetDesign.FINANCE_WALLETS); } }
-    public static final class Relationships extends Widgets { public Relationships() { super(WidgetDesign.PEOPLE_LIST); } }
-    public static final class RelationshipsB extends Widgets { public RelationshipsB() { super(WidgetDesign.PEOPLE_SINGLE); } }
-    public static final class RelationshipsC extends Widgets { public RelationshipsC() { super(WidgetDesign.PEOPLE_GROUPS); } }
-    public static final class Journal extends Widgets { public Journal() { super(WidgetDesign.JOURNAL_TODAY); } }
-    public static final class JournalB extends Widgets { public JournalB() { super(WidgetDesign.JOURNAL_PROMPT); } }
-    public static final class JournalC extends Widgets { public JournalC() { super(WidgetDesign.JOURNAL_WEEK); } }
+    public static final class Tasks extends Widgets { public Tasks() { super("tasks"); } }
+    public static final class Habits extends Widgets { public Habits() { super("habits"); } }
+    public static final class Library extends Widgets { public Library() { super("library"); } }
+    public static final class Focus extends Widgets { public Focus() { super("focus"); } }
+    public static final class Knowledge extends Widgets { public Knowledge() { super("knowledge"); } }
+    public static final class Finances extends Widgets { public Finances() { super("finances"); } }
+    public static final class Relationships extends Widgets { public Relationships() { super("relationships"); } }
+    public static final class Journal extends Widgets { public Journal() { super("journal"); } }
+
+    private static Widgets[] all() {
+        return new Widgets[]{new Tasks(), new Habits(), new Library(), new Focus(),
+            new Knowledge(), new Finances(), new Relationships(), new Journal()};
+    }
 
     static void refresh(Context context) {
-        for (var widget : new Widgets[]{
-            new Tasks(), new TasksB(), new TasksC(),
-            new Habits(), new HabitsB(), new HabitsC(),
-            new Library(), new LibraryB(), new LibraryC(),
-            new Focus(), new FocusB(), new FocusC(),
-            new Knowledge(), new KnowledgeB(), new KnowledgeC(),
-            new Finances(), new FinancesB(), new FinancesC(),
-            new Relationships(), new RelationshipsB(), new RelationshipsC(),
-            new Journal(), new JournalB(), new JournalC(),
-        }) widget.refreshInstances(context);
-    }
-
-    static void refreshFocus(Context context) {
-        for (var widget : new Widgets[]{new Focus(), new FocusB(), new FocusC()}) widget.refreshInstances(context);
-    }
-
-    private void refreshInstances(Context context) {
-        var manager = AppWidgetManager.getInstance(context);
-        onUpdate(context, manager, manager.getAppWidgetIds(new ComponentName(context, getClass())));
+        AppWidgetManager manager = AppWidgetManager.getInstance(context);
+        for (Widgets widget : all()) widget.onUpdate(context, manager, manager.getAppWidgetIds(new ComponentName(context, widget.getClass())));
     }
 
     static JSONObject summary(Context context, String key) {
@@ -115,12 +87,12 @@ public abstract class Widgets extends AppWidgetProvider {
         return which.equals("tasks") || which.equals("habits") || which.equals("relationships");
     }
 
-    static String emptyLabel(String key) {
+    private static String emptyLabel(String key) {
         return switch (key) {
             case "tasks" -> "كل مهام اليوم مكتملة";
             case "habits" -> "مفيش عادات نشطة";
             case "relationships" -> "مفيش متابعات اليوم";
-            default -> "مفيش عناصر لعرضها";
+            default -> "مفيش أحداث اليوم";
         };
     }
 
@@ -134,78 +106,48 @@ public abstract class Widgets extends AppWidgetProvider {
         Uri uri = intent.getData();
         if (uri == null || !scope.equals(uri.getQueryParameter("scope")) || !key.equals(uri.getHost())) return;
         try {
-            String command = uri.getQueryParameter("control");
-            if (key.equals("focus")) {
-                FocusWidget.handle(context, scope, command, uri.getQueryParameter("token"), 0);
-                return;
-            }
-            int id = Integer.parseInt(uri.getLastPathSegment());
-            if ("undo".equals(command)) {
-                if (WidgetQueue.undo(context, scope, key, uri.getQueryParameter("item"))) refresh(context);
-                return;
-            }
-            var available = rows(context, key);
-            if (design.browsable() && ("next".equals(command) || "previous".equals(command))) {
-                if (available.length() == 0) return;
-                var prefs = context.getSharedPreferences("hz_widget_choices", 0);
-                int next = Math.floorMod(selectedIndex(context, id, available) + ("next".equals(command) ? 1 : -1), available.length());
-                prefs.edit().putString("selected:" + id, available.getJSONObject(next).getString("id")).apply();
-                onUpdate(context, AppWidgetManager.getInstance(context), new int[]{id});
-                return;
-            }
-            if (!list(key)) return;
             String item = intent.getStringExtra("item");
-            if (item == null) item = uri.getQueryParameter("item");
-            for (int index = 0; index < available.length(); index++) {
-                var candidate = available.getJSONObject(index);
-                if (candidate.optString("id").equals(item) && !candidate.optBoolean("done")) {
-                    boolean saved = key.equals("habits") ? WidgetQueue.enqueue(context, scope, key, item, null)
-                        : WidgetQueue.enqueueUndoable(context, scope, key, item);
-                    if (saved) refresh(context);
-                    return;
+            if (key.equals("focus")) {
+                FocusWidget.handle(context, scope, uri.getQueryParameter("control"), uri.getQueryParameter("token"), 0);
+                return;
+            } else if (list(key) && !key.equals("calendar")) {
+                JSONArray available = rows(context, key);
+                boolean found = false;
+                for (int i = 0; i < available.length(); i++) {
+                    JSONObject candidate = available.getJSONObject(i);
+                    if (candidate.optString("id").equals(item) && !candidate.optBoolean("done")) { found = true; break; }
                 }
-            }
+                if (!found) return;
+            } else return;
+            if (WidgetQueue.enqueue(context, scope, key, item, null)) refresh(context);
         } catch (Exception ignored) { Toast.makeText(context, "تعذّر تسجيل الإجراء", Toast.LENGTH_SHORT).show(); }
     }
 
-    @Override public void onDeleted(Context context, int[] ids) {
-        var editor = context.getSharedPreferences("hz_widget_choices", 0).edit();
-        for (int id : ids) editor.remove("selected:" + id);
-        editor.apply();
-        super.onDeleted(context, ids);
+    private PendingIntent command(Context context, String scope, int id, boolean collection) {
+        return action(context, scope, getClass(), key, id, collection, "focus");
     }
 
-    static int selectedIndex(Context context, int id, JSONArray items) {
-        String selected = context.getSharedPreferences("hz_widget_choices", 0).getString("selected:" + id, "");
-        for (int index = 0; index < items.length(); index++) {
-            if (selected.equals(items.optJSONObject(index).optString("id"))) return index;
-        }
-        return 0;
-    }
-
-    PendingIntent action(Context context, String scope, int id, String control, String item, boolean collection) {
-        var intent = new Intent(context, getClass()).setAction(PERFORM)
+    static PendingIntent action(Context context, String scope, Class<? extends Widgets> receiver, String key, int id, boolean collection, String control) {
+        var intent = new Intent(context, receiver).setAction(PERFORM)
             .setData(new Uri.Builder().scheme("hz-widget-action").authority(key).appendPath(Integer.toString(id))
-                .appendQueryParameter("scope", scope).appendQueryParameter("control", control)
-                .appendQueryParameter("item", item).build());
+                .appendQueryParameter("scope", scope).appendQueryParameter("control", control).build());
         return PendingIntent.getBroadcast(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT
             | (collection ? PendingIntent.FLAG_MUTABLE : PendingIntent.FLAG_IMMUTABLE));
     }
 
-    static PendingIntent screen(Context context, int id, String scope, String app, String item, boolean dialog) {
+    private static PendingIntent screen(Context context, int id, String scope, String app, String item, boolean dialog) {
         var intent = new Intent(context, dialog ? WidgetPanel.class : MainActivity.class)
-            .setFlags(dialog ? Intent.FLAG_ACTIVITY_NEW_TASK : Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .setData(new Uri.Builder().scheme("hz-widget").authority(app).appendPath(Integer.toString(id)).appendPath(item).build())
             .putExtra("scope", scope).putExtra("app", app).putExtra("item", item);
         return PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    static RemoteViews row(Context context, WidgetDesign design, JSONObject item, boolean light) {
+    static RemoteViews row(Context context, String key, JSONObject item, boolean light) {
         RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.hz_widget_row);
         row.setTextColor(R.id.widget_row_label, light ? 0xff17233b : 0xffe2e8f0);
-        String key = design.key;
         var done = item.optBoolean("done");
-        int hue = key.equals("habits") ? WidgetRender.habitColor(item) : WidgetGlass.BRAND_BLUE;
+        int hue = switch (key) { case "habits" -> 0xff10b981; case "relationships" -> 0xffec4899; case "calendar" -> 0xff6366f1; default -> 0xff38bdf8; };
+        try { hue = Color.parseColor(item.optString("color")); } catch (IllegalArgumentException missing) {}
         row.setInt(R.id.widget_row_stripe, "setBackgroundColor", hue | 0xff000000);
         row.setImageViewBitmap(R.id.widget_row_glass, WidgetGlass.card(done ? WidgetGlass.mix(hue, 0xff10b981, .18f) : hue, light, 170, 32, 12, true));
         row.setTextColor(R.id.widget_row_action, done ? (light ? 0xff167b48 : 0xff6ee7b7) : (light ? 0xff185d95 : 0xff93c5fd));
@@ -219,7 +161,7 @@ public abstract class Widgets extends AppWidgetProvider {
         }
         row.setTextViewText(R.id.widget_row_action, key.equals("calendar") ? item.optString("detail")
             : done ? "✓ تم" : key.equals("relationships") ? "تواصلت" : key.equals("habits") ? "✓" : "تم ✓");
-        if (!done) row.setOnClickFillInIntent(R.id.widget_row, new Intent().putExtra("item", item.optString("id")));
+        if (!key.equals("calendar") && !done) row.setOnClickFillInIntent(R.id.widget_row, new Intent().putExtra("item", item.optString("id")));
         return row;
     }
 
@@ -229,28 +171,103 @@ public abstract class Widgets extends AppWidgetProvider {
         var items = rows(context, key);
         if (summary.has("date") && !LocalDate.now().toString().equals(summary.optString("date"))) SyncJob.requestWidgets(context);
         String scope = WidgetQueue.scope(context);
+        String label;
+        try { label = context.getPackageManager().getReceiverInfo(new ComponentName(context, getClass()), 0).loadLabel(context.getPackageManager()).toString(); }
+        catch (Exception ignored) { label = "HZ Life OS"; }
         boolean light = light(context);
         var focus = key.equals("focus") ? FocusWidget.state(context, summary) : null;
+
         for (int id : ids) {
-            Bundle options = manager.getAppWidgetOptions(id);
-            int width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 150);
-            int height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 105);
-            RemoteViews views = null;
-            if (Build.VERSION.SDK_INT >= 31) {
-                java.util.ArrayList<android.util.SizeF> sizes = options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
-                if (sizes != null && !sizes.isEmpty()) {
-                    var variants = new java.util.LinkedHashMap<android.util.SizeF, RemoteViews>();
-                    for (var size : sizes) {
-                        if (variants.size() == 8) break;
-                        variants.put(size, new WidgetRender(context, this, design, id, scope, light, Math.round(size.getWidth()), Math.round(size.getHeight()))
-                            .render(summary, items, focus));
-                    }
-                    views = new RemoteViews(variants);
-                }
+            RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.hz_widget);
+            int featureColor = 0xff38bdf8;
+            try { featureColor = Color.parseColor(summary.optString("accent", "#38BDF8")); } catch (IllegalArgumentException ignored) {}
+            if (focus != null) featureColor = focus.accent();
+            int accent = light ? WidgetGlass.mix(featureColor, 0xff102644, .58f) : WidgetGlass.mix(featureColor, 0xffffffff, .50f);
+            int symbol = context.getResources().getIdentifier("widget_" + key, "drawable", context.getPackageName());
+            if (symbol != 0) views.setImageViewResource(R.id.widget_icon, symbol);
+            views.setInt(R.id.widget_icon, "setColorFilter", featureColor);
+            Bundle size = manager.getAppWidgetOptions(id);
+            int width = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
+            int height = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT);
+            views.setImageViewBitmap(android.R.id.background, WidgetGlass.card(featureColor, light,
+                width > 0 ? width : 160, height > 0 ? height : 100, 20, false));
+            boolean narrow = width > 0 && width < 105;
+            boolean compact = height > 0 && height < 65;
+            if (narrow || compact) {
+                float density = context.getResources().getDisplayMetrics().density;
+                int horizontal = Math.round(density * (narrow ? 5 : 10));
+                int vertical = Math.round(density * (compact ? 3 : 7));
+                views.setViewPadding(R.id.widget_content, horizontal, vertical, horizontal, vertical);
             }
-            if (views == null) views = new WidgetRender(context, this, design, id, scope, light, width, height).render(summary, items, focus);
+            views.setViewVisibility(R.id.widget_icon, narrow ? View.GONE : View.VISIBLE);
+            views.setTextViewTextSize(R.id.widget_name, android.util.TypedValue.COMPLEX_UNIT_SP, narrow ? 11 : 13);
+            views.setTextViewText(R.id.widget_name, summary.optString("label", label));
+            String detail = list(key) ? emptyLabel(key) : summary.optString("detail", "افتح التطبيق");
+            if (key.equals("knowledge") && items.length() == 0 && summary.has("date")) detail = "✓ خلّصت مراجعات اليوم";
+            String balance = key.equals("finances") ? WidgetBalance.display(context, scope) : null;
+            views.setTextViewText(R.id.widget_detail, balance == null ? detail : balance);
+            views.setTextColor(R.id.widget_name, light ? 0xff0f172a : 0xfff1f5f9);
+            views.setTextColor(R.id.widget_detail, light ? 0xff475569 : 0xffcbd5e1);
+
+            boolean collection = list(key) && items.length() > 0;
+            views.setViewVisibility(R.id.widget_rows, collection ? View.VISIBLE : View.GONE);
+            boolean inlineCollection = collection && Build.VERSION.SDK_INT >= 31 && items.length() <= 24;
+            if (collection) {
+                if (inlineCollection) {
+                    var builder = new RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(false).setViewTypeCount(1);
+                    for (int index = 0; index < items.length(); index++) builder.addItem(index, row(context, key, items.optJSONObject(index), light));
+                    views.setRemoteAdapter(R.id.widget_rows, builder.build());
+                } else {
+                    var adapter = new Intent(context, WidgetRows.class).setData(Uri.parse("hz-widget-rows://" + key + "/" + id)).putExtra("key", key);
+                    views.setRemoteAdapter(R.id.widget_rows, adapter);
+                }
+                if (!key.equals("calendar")) views.setPendingIntentTemplate(R.id.widget_rows, command(context, scope, id, true));
+            }
+
+            boolean panel = key.equals("knowledge") || key.equals("finances");
+            String item = summary.optString("item", "");
+            var open = screen(context, id, scope, key, panel ? "view" : item, panel);
+            var page = screen(context, id, scope, key, "", false);
+            views.setOnClickPendingIntent(R.id.widget_header, page);
+            views.setOnClickPendingIntent(R.id.widget_icon, page);
+            views.setOnClickPendingIntent(R.id.widget_detail, open);
+            long now = System.currentTimeMillis();
+            boolean running = focus != null && focus.deadline() > now;
+            views.setViewVisibility(R.id.widget_clock, running ? View.VISIBLE : View.GONE);
+            int clockColor = light ? WidgetGlass.mix(featureColor, 0xff102644, .72f) : WidgetGlass.mix(featureColor, 0xffffffff, .52f);
+            if (running) {
+                views.setTextColor(R.id.widget_clock, clockColor);
+                views.setChronometer(R.id.widget_clock, SystemClock.elapsedRealtime() + focus.deadline() - now, null, true);
+            } else if (focus != null) {
+                views.setTextViewText(R.id.widget_detail, focus.remainingText(now));
+                views.setTextColor(R.id.widget_detail, clockColor);
+            }
+            boolean action = panel || focus != null;
+            views.setViewVisibility(R.id.widget_actions, action ? View.VISIBLE : View.GONE);
+            views.setViewVisibility(R.id.widget_detail, collection || running || key.equals("finances") && balance == null ? View.GONE : View.VISIBLE);
+            if (action) {
+                views.setTextColor(R.id.widget_action, accent);
+                views.setTextViewText(R.id.widget_action, focus != null ? (running ? "إيقاف مؤقت" : focus.notification() ? "استئناف" : "ابدأ المؤقت")
+                    : key.equals("finances") ? (narrow ? "الرصيد" : "إظهار الرصيد") : items.length() > 0 ? "ابدأ المراجعة" : "عرض المراجعة");
+                views.setOnClickPendingIntent(R.id.widget_action, focus == null ? open :
+                    FocusWidget.command(context, scope, focus, id, running ? "focus-pause" : "focus-start"));
+            }
+            if (key.equals("finances")) {
+                views.setViewVisibility(R.id.widget_second_action, View.VISIBLE);
+                views.setTextColor(R.id.widget_second_action, accent);
+                views.setTextViewText(R.id.widget_second_action, narrow ? "+" : "+ معاملة");
+                views.setContentDescription(R.id.widget_second_action, "إضافة معاملة");
+                views.setOnClickPendingIntent(R.id.widget_second_action, screen(context, id, scope, key, "add", true));
+            }
+            if (focus != null) {
+                views.setViewVisibility(R.id.widget_second_action, focus.notification() ? View.VISIBLE : View.GONE);
+                views.setTextColor(R.id.widget_second_action, accent);
+                views.setTextViewText(R.id.widget_second_action, "تخطّي");
+                views.setOnClickPendingIntent(R.id.widget_second_action, FocusWidget.command(context, scope, focus, id, "focus-skip"));
+            }
             manager.updateAppWidget(id, views);
-            if (design.showsRows() && items.length() > 0) manager.notifyAppWidgetViewDataChanged(id, R.id.widget_rows);
+            if (collection && !inlineCollection) manager.notifyAppWidgetViewDataChanged(id, R.id.widget_rows);
         }
     }
+
 }

@@ -24,6 +24,10 @@ export interface Subtask {
   done: boolean;
 }
 
+export type TaskReminder =
+  | { kind: 'days-before'; days: number; time?: string }
+  | { kind: 'minutes-before'; minutes: number };
+
 export interface TaskItem {
   id: string;
   title: string;
@@ -41,6 +45,7 @@ export interface TaskItem {
   recurrence?: 'none' | 'daily' | 'weekly' | 'monthly';
   seriesId?: string;
   reminder?: string;
+  reminders?: TaskReminder[];
   projectId?: string;
   areaId?: string;
   estimatedPomodoros?: number;

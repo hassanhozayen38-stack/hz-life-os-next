@@ -6,13 +6,27 @@ const guideKey = 'hz.notifications.setup.v2';
 export const openNotificationGuide = () => window.dispatchEvent(new Event('hz-notification-guide'));
 type Status = { enabled?: boolean; exact?: boolean; unrestricted?: boolean };
 
+async function notificationStatus(): Promise<Status> {
+  if (platform === 'Web') return { enabled: window.top === window && typeof Notification !== 'undefined' && Notification.permission === 'granted' };
+  return nativeRequest<Status>('notifications.status').catch(() => ({}));
+}
+
+export async function taskNotificationHint() {
+  if (platform === 'Web' && window.top !== window) return;
+  const status = await notificationStatus();
+  if (status.enabled === false) return platform === 'Web'
+    ? 'التذكير اتحفظ. فعّل إذن الإشعارات من إعدادات المتصفح.'
+    : 'التذكير اتحفظ. فعّل إشعارات HZ Life OS من إعدادات الجهاز.';
+  if (platform === 'Android' && status.exact === false) return 'التذكير اتحفظ. فعّل إذن المنبّهات الدقيقة عشان يوصلك في معاده.';
+}
+
+
 export function NotificationGuide() {
   const [open, setOpen] = useState(() => !localStorage.getItem(guideKey) && !new URLSearchParams(location.search).has('demo'));
   const [status, setStatus] = useState<Status>({});
   const [message, setMessage] = useState('');
   const refresh = useCallback(async () => {
-    if (platform === 'Web') setStatus({ enabled: typeof Notification !== 'undefined' && Notification.permission === 'granted' });
-    else setStatus(await nativeRequest<Status>('notifications.status').catch(() => ({})));
+    setStatus(await notificationStatus());
   }, []);
   useEffect(() => {
     const show = () => { setMessage(''); setOpen(true); };

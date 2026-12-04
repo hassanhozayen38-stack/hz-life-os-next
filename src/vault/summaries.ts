@@ -1,3 +1,4 @@
+import { reminderDateTimes } from '../utils/taskReminders';
 import { APP_REGISTRY } from '../data/appRegistry';
 import type { FocusTimerState } from '../store/LifeOSContext';
 import type {
@@ -22,11 +23,11 @@ export function buildReminders(input: {
   };
 
   for (const task of input.tasks) {
-    if (!task.deletedAt && task.status !== 'done' && task.dueDate && task.reminder && task.reminder !== 'بدون') {
-      const due = dateTime(task.startDate ?? task.dueDate, task.startTime ?? task.endTime ?? '09:00');
-      const advance = task.reminder.includes('ساعة') ? 60 : task.reminder.includes('يوم') ? 1440 : Number(task.reminder.match(/\d+/)?.[0] ?? 0);
-      const at = due - advance * 60_000;
-      if (at > now - 60_000) reminders.push({ id: 'task:' + task.id, title: 'تذكير بمهمة', app: 'tasks', item: task.id, at });
+    if (task.deletedAt || task.status === 'done') continue;
+    for (const at of reminderDateTimes(task)) {
+      if (at > now - 15 * 60_000) reminders.push({
+        id: `task:${task.id}:${at}`, title: 'تذكير بمهمة', app: 'tasks', item: task.id, at,
+      });
     }
   }
   for (const event of input.events) add('calendar', event.id, 'موعد في التقويم', event.date, event.startTime);
@@ -60,7 +61,7 @@ export function buildReminders(input: {
   if (input.timer.running && input.timer.endsAt && input.timer.endsAt > now - 60_000) {
     reminders.push({ id: 'focus:' + input.timer.endsAt, title: 'انتهت مدة المؤقت', app: 'focus', at: input.timer.endsAt });
   }
-  return reminders.sort((a, b) => a.at - b.at).slice(0, 160);
+  return reminders.sort((a, b) => a.at - b.at);
 }
 
 export function journalWidgetPrompt(date: string) {

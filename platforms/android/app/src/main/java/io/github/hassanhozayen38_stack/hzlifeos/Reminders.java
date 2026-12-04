@@ -1,6 +1,5 @@
 package io.github.hassanhozayen38_stack.hzlifeos;
 
-import android.Manifest;
 import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -9,7 +8,6 @@ import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import org.json.JSONArray;
@@ -20,7 +18,7 @@ import java.util.Map;
 public final class Reminders extends BroadcastReceiver {
     private static final String FIRE = "hz.reminder.fire";
     private static final String SNOOZE = "hz.reminder.snooze";
-    private static final String CHANNEL = "hz-reminders";
+    static final String CHANNEL = "hz-reminders";
     private static final int FLAGS = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
 
     static void channel(Context context) {
@@ -30,10 +28,16 @@ public final class Reminders extends BroadcastReceiver {
         notifications.createNotificationChannel(channel);
     }
 
+    static boolean isEnabled(Context context) {
+        channel(context);
+        var manager = context.getSystemService(NotificationManager.class);
+        var channel = manager.getNotificationChannel(CHANNEL);
+        return manager.areNotificationsEnabled() && channel != null && channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
+    }
+
     static void test(Context context) {
         var manager = context.getSystemService(NotificationManager.class);
-        if (!manager.areNotificationsEnabled()) throw new IllegalStateException("اسمح بالإشعارات من إعدادات الجهاز");
-        channel(context);
+        if (!isEnabled(context)) throw new IllegalStateException("اسمح بتذكيرات التطبيق من إعدادات الجهاز");
         manager.notify("hz-test", 0, new Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.hz_logo)
             .setContentTitle("إشعار تجريبي من HZ Life OS").setContentText("تنبيهات التطبيق شغّالة على الجهاز")
             .setAutoCancel(true).build());
@@ -48,7 +52,27 @@ public final class Reminders extends BroadcastReceiver {
         return result;
     }
 
-    static void update(Context context, String scope, JSONArray nextItems) throws Exception {
+    static boolean exactAllowed(Context context) {
+        return Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager.class).canScheduleExactAlarms();
+    }
+
+    static synchronized void recheckAlarmAccess(Context context) {
+        var prefs = context.getSharedPreferences("hz_system", 0);
+        boolean exact = exactAllowed(context);
+        if (prefs.contains("reminders_exact") && prefs.getBoolean("reminders_exact", false) == exact) return;
+        try {
+            var active = prefs.getString("active", "local");
+            var items = entries(new JSONArray(prefs.getString("alarms", "[]")));
+            long now = System.currentTimeMillis();
+            for (JSONObject item : items.values()) {
+                if (item.optLong("at") > now) schedule(context, item, active, item.optLong("at"));
+            }
+            prefs.edit().putBoolean("reminders_exact", exact).apply();
+        } catch (Exception error) { android.util.Log.w("HZReminders", "Could not restore alarms after permission changed", error); }
+    }
+
+    static synchronized void update(Context context, String scope, JSONArray nextItems) throws Exception {
+        recheckAlarmAccess(context);
         var prefs = context.getSharedPreferences("hz_system", 0);
         String active = prefs.getString("active", "local");
         Map<String, JSONObject> previous = entries(new JSONArray(prefs.getString("alarms", "[]")));
@@ -77,8 +101,13 @@ public final class Reminders extends BroadcastReceiver {
         if (at < System.currentTimeMillis() - 60_000) return;
         AlarmManager alarms = context.getSystemService(AlarmManager.class);
         PendingIntent fire = pending(context, FIRE, reminder.optString("id"), scope);
-        if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire);
-        else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire);
+        if (exactAllowed(context)) {
+            try {
+                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire);
+                return;
+            } catch (SecurityException permissionChanged) { /* Fall back to an inexact alarm. */ }
+        }
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire);
     }
 
     private static void cancel(Context context, String id, String scope) {
@@ -117,8 +146,7 @@ public final class Reminders extends BroadcastReceiver {
                 FocusWidget.handle(context, active, "focus-end", FocusWidget.state(context, Widgets.summary(context, "focus")).token(), item.getLong("at"));
                 return;
             }
-            if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
-            channel(context);
+            if (!isEnabled(context)) return;
             Intent open = new Intent(context, MainActivity.class)
                 .setData(Uri.parse("hz-reminder://" + Uri.encode(id)))
                 .putExtra("app", item.optString("app")).putExtra("item", item.optString("item")).putExtra("scope", active);

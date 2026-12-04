@@ -1,3 +1,5 @@
+import { openNotificationGuide, taskNotificationHint } from './NotificationGuide';
+import { finishReminders, parseTaskDuration, reminderDraft, TaskDurationField, TaskReminderFields, TaskSubtaskFields } from './TaskPlanningFields';
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -19,8 +21,8 @@ import {
 } from 'lucide-react';
 import { APP_REGISTRY, getAppMeta } from '../data/appRegistry';
 import { useLifeOS } from '../store/LifeOSContext';
-import type { AppId } from '../types/lifeos';
-import { TODAY_ISO, validateTaskTitle } from '../utils/lifeOsLogic';
+import type { AppId, Subtask, TaskItem } from '../types/lifeos';
+import { todayIso, validateTaskTitle } from '../utils/lifeOsLogic';
 import { DynamicIcon, HzLogoMark } from './BrandMark';
 
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -45,6 +47,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     uiState,
     setUiState,
     toasts,
+    pushToast,
     dismissToast,
     tasks,
     notes,
@@ -360,7 +363,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {quickAddOpen && (
         <GlobalQuickAddModal
           onClose={() => setQuickAddOpen(false)}
-          onAddTask={(title, dueDate) => addTask({ title, dueDate })}
+          onAddTask={task => {
+            addTask(task);
+            if (task.reminders?.length) void taskNotificationHint().then(message => {
+              if (message) pushToast({ message, tone: 'info', undoLabel: 'إعداد الإشعارات', onUndo: openNotificationGuide });
+            });
+          }}
           onAddCapture={addInboxCapture}
           onOpenInbox={() => { setQuickAddOpen(false); navigateToApp('knowledge', { focusItemId: 'inbox' }); }}
           onStartFocus={() => {
@@ -727,14 +735,17 @@ function GlobalQuickAddModal({
   onStartFocus,
 }: {
   onClose: () => void;
-  onAddTask: (title: string, dueDate?: string) => void;
+  onAddTask: (task: Partial<TaskItem> & { title: string }) => void;
   onAddCapture: (text: string) => void;
   onOpenInbox: () => void;
   onStartFocus: () => void;
 }) {
   const [mode, setMode] = useState<'task' | 'capture'>('task');
   const [text, setText] = useState('');
-  const [forToday, setForToday] = useState(true);
+  const [dueDate, setDueDate] = useState(todayIso);
+  const [duration, setDuration] = useState('60');
+  const [reminders, setReminders] = useState(() => reminderDraft([]));
+  const [subtasks, setSubtasks] = useState<Subtask[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -745,7 +756,12 @@ function GlobalQuickAddModal({
       return;
     }
     if (mode === 'task') {
-      onAddTask(text, forToday ? TODAY_ISO : undefined);
+      const minutes = parseTaskDuration(duration);
+      const planned = finishReminders(reminders);
+      if (minutes === undefined) { setError('اكتب مدة من دقيقة واحدة إلى ٤٨٠ دقيقة.'); return; }
+      if (!planned) { setError('كمّل التذكير المخصص.'); return; }
+      if (planned.length && !dueDate) { setError('حدّد موعد الاستحقاق عشان يتحدد وقت التذكير.'); return; }
+      onAddTask({ title: text, dueDate: dueDate || undefined, durationMinutes: minutes, reminders: planned, subtasks });
     } else {
       onAddCapture(text);
     }
@@ -763,7 +779,7 @@ function GlobalQuickAddModal({
         aria-modal="true"
         aria-label="إضافة سريعة"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl"
+        className="max-h-[86dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1 p-1 rounded-xl bg-muted">
@@ -812,18 +828,17 @@ function GlobalQuickAddModal({
           {error && <p className="text-xs text-rose-500 mt-1.5">{error}</p>}
         </div>
 
+        {mode === 'task' && <div className="space-y-3">
+          <TaskDurationField value={duration} change={setDuration} />
+          <label className="flex flex-wrap items-center gap-2 text-xs font-semibold">تاريخ الاستحقاق
+            <input type="date" value={dueDate} onChange={event => setDueDate(event.target.value)}
+              className="rounded-lg border border-slate-500/30 bg-inset px-2 py-2" />
+          </label>
+          <TaskReminderFields rows={reminders} change={setReminders} />
+          <TaskSubtaskFields subtasks={subtasks} change={setSubtasks} />
+        </div>}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {mode === 'task' ? (
-            <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={forToday}
-                onChange={(e) => setForToday(e.target.checked)}
-                className="rounded border-slate-400 accent-sky-600"
-              />
-              <span>تحديد موعد الاستحقاق اليوم ({TODAY_ISO})</span>
-            </label>
-          ) : (
+          {mode === 'capture' && (
             <button type="button" onClick={onOpenInbox} className="text-xs text-sky-600 dark:text-sky-400 underline">افتح صندوق الوارد</button>
           )}
 
@@ -842,7 +857,7 @@ function GlobalQuickAddModal({
               type="submit"
               className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
             >
-              حفظ (Enter)
+              {mode === 'task' ? 'إضافة المهمة' : 'حفظ الملاحظة'}
             </button>
           </div>
         </div>

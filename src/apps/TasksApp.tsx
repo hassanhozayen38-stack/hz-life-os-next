@@ -1,4 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { openNotificationGuide, taskNotificationHint } from '../components/NotificationGuide';
+import { finishReminders, parseTaskDuration, reminderDraft, TaskDurationField, TaskReminderFields, TaskSubtaskFields } from '../components/TaskPlanningFields';
+import { taskReminders } from '../utils/taskReminders';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
   CheckCircle2,
@@ -26,7 +29,7 @@ import {
 } from 'lucide-react';
 import { MarkdownPreview } from '../components/BrandMark';
 import { useLifeOS } from '../store/LifeOSContext';
-import type { PriorityLevel, RewardActivityKind, TaskItem, TaskStatus } from '../types/lifeos';
+import type { PriorityLevel, RewardActivityKind, Subtask, TaskItem, TaskStatus } from '../types/lifeos';
 import {
   calculateDailyGamificationReward,
   calculateProjectProgress,
@@ -34,6 +37,7 @@ import {
   getTaskDurationMinutes,
   TASK_FLAG_WEIGHTS,
   TODAY_ISO,
+  todayIso,
   validateTaskTitle,
 } from '../utils/lifeOsLogic';
 
@@ -106,15 +110,6 @@ const FLAG_META: Record<PriorityLevel, FlagMeta> = {
   },
 };
 
-const DURATION_PRESETS = [
-  { minutes: 15, label: '15 د' },
-  { minutes: 30, label: '30 د' },
-  { minutes: 45, label: '45 د' },
-  { minutes: 60, label: 'ساعة' },
-  { minutes: 90, label: '1.5 س' },
-  { minutes: 120, label: 'ساعتان' },
-];
-
 const REWARD_DURATION_PRESETS = [
   { minutes: 30, label: '30 د' },
   { minutes: 60, label: 'ساعة' },
@@ -163,7 +158,12 @@ export function TasksApp() {
   const [searchTerm, setSearchTerm] = useState('');
   const [quickTitle, setQuickTitle] = useState('');
   const [quickFlag, setQuickFlag] = useState<PriorityLevel>('medium');
-  const [quickDuration, setQuickDuration] = useState<number>(60);
+  const [quickDuration, setQuickDuration] = useState('60');
+  const [quickDueDate, setQuickDueDate] = useState<string>();
+  const [quickReminders, setQuickReminders] = useState(() => reminderDraft([]));
+  const [quickSubtasks, setQuickSubtasks] = useState<Subtask[]>([]);
+  const sheetStart = useRef(0);
+  const quickDate = quickDueDate ?? (filter === 'today' ? todayIso() : '');
   const [quickError, setQuickError] = useState<string | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>('task-1');
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
@@ -254,7 +254,12 @@ export function TasksApp() {
 
   const handleQuickSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const err = validateTaskTitle(quickTitle);
+    const duration = parseTaskDuration(quickDuration);
+    const reminders = finishReminders(quickReminders);
+    const err = validateTaskTitle(quickTitle)
+      ?? (duration === undefined ? 'اكتب مدة من دقيقة واحدة إلى ٤٨٠ دقيقة.'
+        : !reminders ? 'كمّل التذكير المخصص.'
+        : reminders.length && !quickDate ? 'حدّد موعد الاستحقاق عشان يتحدد وقت التذكير.' : null);
     if (err) {
       setQuickError(err);
       return;
@@ -264,15 +269,27 @@ export function TasksApp() {
     const created = addTask({
       title: quickTitle,
       priority: quickFlag,
-      durationMinutes: quickDuration,
-      dueDate: filter === 'today' ? TODAY_ISO : undefined,
+      durationMinutes: duration,
+      dueDate: quickDate || undefined,
+      reminders,
+      subtasks: quickSubtasks,
       projectId: proj?.id,
       areaId: area?.id ?? proj?.areaId,
     });
     setQuickTitle('');
+    setQuickSubtasks([]);
+    setQuickReminders([]);
+    setQuickDueDate(undefined);
     setQuickError(null);
+    if (reminders?.length) checkNotifications();
     setSelectedTaskId(created.id);
   };
+
+  function checkNotifications() {
+    void taskNotificationHint().then(message => {
+      if (message) pushToast({ message, tone: 'info', undoLabel: 'إعداد الإشعارات', onUndo: openNotificationGuide });
+    });
+  }
 
   const toggleGamification = () => {
     const nextEnabled = !gamificationConfig.enabled;
@@ -590,23 +607,19 @@ export function TasksApp() {
                 })}
               </div>
 
-              <label className="flex items-center gap-1.5 text-slate-500">
-                <Clock className="w-3.5 h-3.5 text-slate-400" />
-                <span>المدة:</span>
-                <select
-                  aria-label="المدة المقدرة للمهمة الجديدة"
-                  value={quickDuration}
-                  onChange={(e) => setQuickDuration(Number(e.target.value))}
-                  className="h-7 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-mono-num text-[11px] outline-none"
-                >
-                  {DURATION_PRESETS.map((p) => (
-                    <option key={p.minutes} value={p.minutes}>
-                      {p.label} ({p.minutes} د)
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <TaskDurationField value={quickDuration} change={setQuickDuration} />
             </div>
+            <details className="rounded-xl bg-subtle p-2.5 text-xs">
+              <summary className="cursor-pointer font-semibold">موعد وتذكيرات ومهام فرعية</summary>
+              <div className="mt-3 space-y-3">
+                <label className="flex items-center gap-2">الاستحقاق
+                  <input type="date" value={quickDate} onChange={event => setQuickDueDate(event.target.value)}
+                    className="min-w-0 rounded-lg border border-slate-500/30 bg-inset px-2 py-1.5" />
+                </label>
+                <TaskReminderFields rows={quickReminders} change={setQuickReminders} />
+                <TaskSubtaskFields subtasks={quickSubtasks} change={setQuickSubtasks} />
+              </div>
+            </details>
 
             {quickError && <p className="text-xs text-rose-500">{quickError}</p>}
           </form>
@@ -1084,14 +1097,18 @@ export function TasksApp() {
           <aside className="hidden lg:block lg:col-span-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 sticky top-20">
             {selectedTask ? (
               <TaskDetailEditor
+                key={selectedTask.id}
                 task={selectedTask}
                 projects={projects}
                 areas={areas}
                 tasks={tasks}
                 gamificationEnabled={gamificationConfig.enabled}
                 rewardWorthMinutes={gamification.breakdownByTaskId[selectedTask.id]?.rewardMinutesWorth}
-                onUpdate={(patch) => updateTask(selectedTask.id, patch)}
-                onToggleDone={() => toggleTaskComplete(selectedTask.id)}
+                onSave={(patch, notify) => {
+                  updateTask(selectedTask.id, patch);
+                  pushToast({ message: 'تم حفظ تعديل المهمة', tone: 'success' });
+                  if (notify) checkNotifications();
+                }}
                 onDelete={() => {
                   softDeleteTask(selectedTask.id);
                   setSelectedTaskId(null);
@@ -1120,7 +1137,11 @@ export function TasksApp() {
             onClick={(e) => e.stopPropagation()}
             className="w-full sm:max-w-lg max-h-[86vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5"
           >
-            <div className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto mb-3 sm:hidden" />
+            <div className="mx-auto mb-2 grid h-6 w-24 touch-none place-items-center lg:hidden"
+              onPointerDown={event => { sheetStart.current = event.clientY; event.currentTarget.setPointerCapture(event.pointerId); }}
+              onPointerUp={event => { if (event.clientY - sheetStart.current > 52) setMobileDetailOpen(false); }}>
+              <span className="h-1.5 w-10 rounded-full bg-slate-300 dark:bg-slate-700" />
+            </div>
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold text-slate-500">تفاصيل المهمة</span>
               <button
@@ -1133,14 +1154,19 @@ export function TasksApp() {
               </button>
             </div>
             <TaskDetailEditor
+              key={selectedTask.id}
               task={selectedTask}
               projects={projects}
               areas={areas}
               tasks={tasks}
               gamificationEnabled={gamificationConfig.enabled}
               rewardWorthMinutes={gamification.breakdownByTaskId[selectedTask.id]?.rewardMinutesWorth}
-              onUpdate={(patch) => updateTask(selectedTask.id, patch)}
-              onToggleDone={() => toggleTaskComplete(selectedTask.id)}
+              onSave={(patch, notify) => {
+                updateTask(selectedTask.id, patch);
+                setMobileDetailOpen(false);
+                pushToast({ message: 'تم حفظ تعديل المهمة', tone: 'success' });
+                if (notify) checkNotifications();
+              }}
               onDelete={() => {
                 softDeleteTask(selectedTask.id);
                 setMobileDetailOpen(false);
@@ -1159,14 +1185,13 @@ export function TasksApp() {
 }
 
 function TaskDetailEditor({
-  task,
+  task: savedTask,
   projects,
   areas,
   tasks,
   gamificationEnabled,
   rewardWorthMinutes,
-  onUpdate,
-  onToggleDone,
+  onSave,
   onDelete,
   onOpenProject,
 }: {
@@ -1176,18 +1201,42 @@ function TaskDetailEditor({
   tasks: TaskItem[];
   gamificationEnabled: boolean;
   rewardWorthMinutes?: number;
-  onUpdate: (patch: Partial<TaskItem>) => void;
-  onToggleDone: () => void;
+  onSave: (patch: Partial<TaskItem>, notify: boolean) => void;
   onDelete: () => void;
   onOpenProject: (projectId: string) => void;
 }) {
   const [mdTab, setMdTab] = useState<'edit' | 'preview'>('preview');
-  const [newSubtask, setNewSubtask] = useState('');
+  const [pending, setPending] = useState<Partial<TaskItem>>({});
+  const task = { ...savedTask, ...pending };
+  const onUpdate = (patch: Partial<TaskItem>) => setPending(previous => ({ ...previous, ...patch }));
+  const [draftDuration, setDraftDuration] = useState<string>();
+  const [editedReminders, setEditedReminders] = useState<ReturnType<typeof reminderDraft>>();
+  const reminders = editedReminders ?? reminderDraft(taskReminders(savedTask));
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const duration = draftDuration ?? String(getTaskDurationMinutes(savedTask));
+
+  function save() {
+    const parsed = parseTaskDuration(duration);
+    const planned = finishReminders(reminders);
+    const error = validateTaskTitle(task.title)
+      ?? (draftDuration !== undefined && parsed === undefined ? 'اكتب مدة من دقيقة واحدة إلى ٤٨٠ دقيقة.'
+        : editedReminders && !planned ? 'كمّل التذكير المخصص.'
+        : planned?.length && !task.dueDate && !task.startDate ? 'حدّد تاريخ المهمة عشان يتحدد وقت التذكير.' : null);
+    if (error) { setSaveError(error); return; }
+    const changedSchedule = Boolean(editedReminders || 'dueDate' in pending || 'startTime' in pending || 'endTime' in pending || 'status' in pending);
+    onSave({ ...pending, ...(pending.title !== undefined ? { title: task.title.trim() } : {}),
+      ...(draftDuration !== undefined ? { durationMinutes: parsed } : {}),
+      ...(editedReminders ? { reminders: planned, reminder: undefined } : {}),
+    }, changedSchedule && task.status !== 'done' && Boolean(planned?.length));
+    setPending({});
+    setDraftDuration(undefined);
+    setEditedReminders(undefined);
+    setSaveError(null);
+  }
   const [newTag, setNewTag] = useState('');
 
   const linkedProject = projects.find((p) => p.id === task.projectId);
   const projectProg = linkedProject ? calculateProjectProgress(linkedProject.id, tasks) : null;
-  const currentDuration = getTaskDurationMinutes(task);
 
   return (
     <div className="space-y-4">
@@ -1195,7 +1244,7 @@ function TaskDetailEditor({
         <div className="flex items-start gap-2.5 flex-1">
           <button
             type="button"
-            onClick={onToggleDone}
+            onClick={() => onUpdate({ status: task.status === 'done' ? 'todo' : 'done' })}
             aria-label={task.status === 'done' ? 'إعادة فتح المهمة' : 'إكمال المهمة'}
             className="mt-1 shrink-0"
           >
@@ -1256,48 +1305,8 @@ function TaskDetailEditor({
           </div>
         </div>
 
-        <div className="space-y-1.5 pt-2 border-t border-slate-200/70 dark:border-slate-800">
-          <div className="flex items-center justify-between">
-            <span className="font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-sky-500" />
-              <span>مدة المهمة المقدّرة</span>
-            </span>
-            <span className="font-mono-num font-bold text-slate-800 dark:text-slate-200">
-              {formatArabicDuration(currentDuration)}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1">
-            {DURATION_PRESETS.map((preset) => {
-              const active = currentDuration === preset.minutes;
-              return (
-                <button
-                  key={preset.minutes}
-                  type="button"
-                  onClick={() => onUpdate({ durationMinutes: preset.minutes })}
-                  className={`px-2 py-1 rounded-lg border font-mono-num text-[11px] font-semibold transition-colors ${
-                    active
-                      ? 'bg-sky-600 text-white border-sky-600'
-                      : 'bg-surface border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              );
-            })}
-            <input
-              type="number"
-              min={5}
-              max={480}
-              step={5}
-              aria-label="مدة المهمة بالدقائق"
-              value={currentDuration}
-              onChange={(e) => {
-                const val = Math.max(5, Math.min(480, Number(e.target.value) || 15));
-                onUpdate({ durationMinutes: val });
-              }}
-              className="w-16 h-7 px-2 rounded-lg bg-surface border border-slate-200 dark:border-slate-700 font-mono-num text-[11px] outline-none"
-            />
-          </div>
+        <div className="border-t border-slate-200/70 pt-2 dark:border-slate-800">
+          <TaskDurationField value={duration} change={setDraftDuration} />
         </div>
       </div>
 
@@ -1418,15 +1427,7 @@ function TaskDetailEditor({
           />
         </label>
 
-        <label className="col-span-2 space-y-1">
-          <span className="text-slate-500">التذكير</span>
-          <input
-            value={task.reminder ?? ''}
-            onChange={(e) => onUpdate({ reminder: e.target.value })}
-            placeholder="مثل: قبل الموعد بـ 15 د"
-            className="w-full h-9 px-2 rounded-lg bg-inset border border-slate-200 dark:border-slate-700"
-          />
-        </label>
+        <div className="col-span-2"><TaskReminderFields rows={reminders} change={setEditedReminders} /></div>
       </div>
 
       {/* Markdown Description */}
@@ -1469,50 +1470,7 @@ function TaskDetailEditor({
         )}
       </div>
 
-      {/* Subtasks */}
-      <div className="space-y-2">
-        <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-          المهام الفرعية ({task.subtasks.filter((s) => s.done).length}/{task.subtasks.length})
-        </div>
-        <div className="space-y-1.5">
-          {task.subtasks.map((st) => (
-            <div key={st.id} className="flex items-center justify-between gap-2">
-              <label className="flex items-center gap-2 text-xs cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={st.done}
-                  onChange={() =>
-                    onUpdate({
-                      subtasks: task.subtasks.map((x) => (x.id === st.id ? { ...x, done: !x.done } : x)),
-                    })
-                  }
-                  className="accent-sky-600"
-                />
-                <span className={st.done ? 'line-through text-slate-400' : ''}>{st.title}</span>
-              </label>
-              <button type="button" aria-label={`حذف المهمة الفرعية ${st.title}`} className="p-1 rounded text-rose-500 hover:bg-rose-500/10"
-                onClick={() => onUpdate({ subtasks: task.subtasks.filter(item => item.id !== st.id) })}><Trash2 className="size-3.5" /></button>
-            </div>
-          ))}
-        </div>
-        <div className="flex items-center gap-1.5">
-          <input
-            value={newSubtask}
-            onChange={(e) => setNewSubtask(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && newSubtask.trim()) {
-                e.preventDefault();
-                onUpdate({
-                  subtasks: [...task.subtasks, { id: `st-${Date.now()}`, title: newSubtask.trim(), done: false }],
-                });
-                setNewSubtask('');
-              }
-            }}
-            placeholder="أضف مهمة فرعية واضغط Enter..."
-            className="flex-1 h-8 px-2.5 rounded-lg bg-inset border border-slate-200 dark:border-slate-700 text-xs outline-none"
-          />
-        </div>
-      </div>
+      <TaskSubtaskFields subtasks={task.subtasks} change={subtasks => onUpdate({ subtasks })} />
 
       {/* Tags & Attachments */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800 text-xs">
@@ -1546,10 +1504,12 @@ function TaskDetailEditor({
           </div>
         )}
       </div>
-      <div className="flex justify-end border-t border-slate-500/20 pt-3">
+      {saveError && <p role="alert" className="text-sm text-rose-500">{saveError}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-500/20 pt-3">
         <button type="button" onClick={onDelete} className="inline-flex items-center gap-2 rounded-lg p-2 text-xs text-rose-500 hover:bg-rose-500/10">
           <Trash2 className="size-4" />نقل المهمة للسلة
         </button>
+        <button type="button" onClick={save} className="min-h-11 rounded-xl bg-sky-600 px-5 text-sm font-semibold text-white">حفظ التعديل</button>
       </div>
     </div>
   );
