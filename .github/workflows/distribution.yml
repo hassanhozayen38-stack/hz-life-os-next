@@ -16,10 +16,12 @@ env:
 jobs:
   package:
     runs-on: ubuntu-latest
-    outputs:
-      tag: ${{ steps.version.outputs.tag }}
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -41,25 +43,11 @@ jobs:
           awk -v target="$runtime" '{ sub(/\r$/, ""); if ($2 == target || $2 == "*" target) print $1 "  " target }' electron-sha256.txt | sha256sum --check -
           python3 scripts/package-web-desktop.py --electron "$runtime"
           (cd artifacts && sha256sum HZ-Life-OS-*.zip > SHA256SUMS)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: HZ-Life-OS-downloads
-          path: artifacts/
-  release:
-    needs: package
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: HZ-Life-OS-downloads
-          path: downloads
       - name: Publish the release on the private repository
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.package.outputs.tag }}
+          TAG: ${{ steps.version.outputs.tag }}
           REF_NAME: ${{ github.ref_name }}
           REF_TYPE: ${{ github.ref_type }}
         run: |
@@ -74,6 +62,6 @@ jobs:
           if [[ -z "$VITE_GOOGLE_BROKER_URL" ]]; then
             flags+=(--prerelease --notes 'Windows preview. Google sign-in requires a configured Cloud Run broker.')
           else
-            flags+=(--generate-notes)
+            flags+=(--generate-notes --latest)
           fi
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "HZ Life OS $TAG" "${flags[@]}" downloads/*
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "HZ Life OS $TAG" "${flags[@]}" artifacts/*
