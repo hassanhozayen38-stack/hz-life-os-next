@@ -1,4 +1,3 @@
-import { TrashRecordButton } from '../components/TrashRecordButton';
 import { FinanceShareDialog } from './FinanceShare';
 import type { TransferFee } from '../vault/financeRecords';
 import React, { useMemo, useState } from 'react';
@@ -111,7 +110,6 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
   const maximumCashflow = Math.max(1, ...cashflow.flatMap(month => [month.inc, month.exp]));
   const transactionActions = (tx: TransactionItem) => readOnly ? null : <div className="flex items-center gap-1 shrink-0">
     <button type="button" className="p-2 rounded-lg hover:bg-raised" title="تعديل المعاملة" aria-label="تعديل المعاملة" onClick={() => setEditing(tx)}><Pencil className="size-4" /></button>
-    <button type="button" className="p-2 rounded-lg text-rose-500 hover:bg-rose-500/10" title="نقل المعاملة إلى السلة" aria-label="نقل المعاملة إلى السلة" onClick={() => setRemoving(tx)}><Trash2 className="size-4" /></button>
   </div>;
 
   const reportRows = useMemo(() => transactions.filter(transaction => period === 'all' ||
@@ -1102,7 +1100,6 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
                       <FinanceCategoryBadge {...vis} size="xs" />
                       <span>{b.category}{!readOnly && <button type="button" onClick={() => setSetup({ type: 'budget', editing: b })} className="mr-2 text-xs text-sky-500">تعديل</button>}</span>
                       <ExpensePriorityEmoji priority={defPrio} size="xs" />
-                      {!readOnly && <TrashRecordButton kind="budgets" id={b.id} label={`ميزانية ${b.category}`} />}
                     </span>
                     <span className="font-mono-num text-slate-500">
                       {formatCurrency(b.spent, hidden)} / {formatCurrency(b.limit, hidden)} ({pct}%)
@@ -1127,7 +1124,7 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
                 <div key={g.id} className="p-3.5 rounded-xl bg-subtle space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold">{g.title}{!readOnly && <button type="button" onClick={() => setSetup({ type: 'goal', editing: g })} className="mr-2 text-xs text-sky-500">تعديل</button>}</span>
-                    <span className="font-mono-num text-sky-500 font-bold">{pct}%{!readOnly && <TrashRecordButton kind="savingsGoals" id={g.id} label={g.title} />}</span>
+                    <span className="font-mono-num text-sky-500 font-bold">{pct}%</span>
                   </div>
                   <div className="h-2 rounded-full bg-strong overflow-hidden">
                     <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: g.color }} />
@@ -1174,7 +1171,6 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
                 </div>
                 <div>
                   <div className="flex items-center justify-between"><h3 className="text-base font-bold">{d.person}</h3>
-                    {!readOnly && <TrashRecordButton kind="debts" id={d.id} label={d.title} />}
                   </div>
                   <p className="text-xs text-slate-500">{d.title}{!readOnly && <button className="mr-2 text-xs text-sky-500" type="button" onClick={() => setSetup({ type: 'debt', editing: d })}>تعديل</button>}</p>
                 </div>
@@ -1202,6 +1198,7 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
       {!readOnly && (showAddModal || editing) && (
         <AddTransactionModal
           existing={editing}
+          onRemove={editing ? () => setRemoving(editing) : undefined}
           linkedFee={editing && transactions.find(row => row.linkedTransferId === editing.id)}
           wallets={wallets}
           prefilled={prefilledCat}
@@ -1214,13 +1211,13 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
         />
       )}
 
-      {!readOnly && removing && <div className="fixed inset-0 z-50 bg-slate-950/60 grid place-items-center p-4">
+      {!readOnly && removing && <div className="fixed inset-0 z-[65] bg-slate-950/60 grid place-items-center p-4">
         <div role="alertdialog" aria-label="نقل المعاملة إلى السلة" className="max-w-md w-full rounded-2xl bg-surface p-5 space-y-4">
           <h2 className="font-bold">نقل المعاملة إلى السلة</h2>
           <p className="text-sm text-slate-500">هيتحدّث رصيد المحفظة، وتقدر تستعيد المعاملة من السلة.</p>
           <div className="flex justify-end gap-2">
             <button type="button" className="px-3 py-2 rounded-lg bg-inset" onClick={() => setRemoving(undefined)}>إلغاء</button>
-            <button type="button" className="px-3 py-2 rounded-lg bg-rose-700 text-white" onClick={() => { deleteTransaction(removing.id); setRemoving(undefined); }}>نقل إلى السلة</button>
+            <button type="button" className="px-3 py-2 rounded-lg bg-rose-700 text-white" onClick={() => { deleteTransaction(removing.id); setEditing(undefined); setRemoving(undefined); }}>نقل إلى السلة</button>
           </div>
         </div>
       </div>}
@@ -1332,8 +1329,10 @@ function AddTransactionModal({
   categoryPriorityOverrides,
   onClose,
   onSave,
+  onRemove,
 }: {
   existing?: TransactionItem;
+  onRemove?: () => void;
   linkedFee?: TransactionItem;
   wallets: ReturnType<typeof useLifeOS>['wallets'];
   prefilled: PrefilledCategory | null;
@@ -1822,7 +1821,8 @@ function AddTransactionModal({
           </select></label>}
         </div>
 
-        <div className="flex justify-end gap-2 pt-1">
+        <div className="flex flex-wrap justify-end gap-2 pt-1">
+          {onRemove && <button type="button" onClick={onRemove} className="inline-flex items-center gap-1 px-3 py-2 rounded-lg text-rose-500 hover:bg-rose-500/10"><Trash2 className="size-4" />نقل للسلة</button>}
           <button
             type="button"
             onClick={onClose}

@@ -1,3 +1,4 @@
+import { RecordEditButton } from '../components/RecordEditButton';
 import { TrashRecordButton } from '../components/TrashRecordButton';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -312,7 +313,7 @@ export function LibraryApp() {
                           >
                             تحديث
                           </button>
-                          <TrashRecordButton kind="books" id={book.id} label={book.title} />
+                          <button type="button" className="p-2 text-xs" onClick={() => setMetadataBook(book)}>تعديل</button>
                         </div>
                       </div>
                     </article>
@@ -702,7 +703,10 @@ function BookReaderView({
                     <Sparkles className="w-3 h-3" />
                     <span>{hl.convertedToCardId ? '✓ أُنشئت بطاقة مراجعة' : 'تحويل لبطاقة مراجعة'}</span>
                   </button>
-                  <TrashRecordButton kind="readingNotes" bookId={book.id} id={hl.id} label="ملاحظة القراءة" />
+                  <RecordEditButton kind="readingNotes" bookId={book.id} id={hl.id} label="ملاحظة القراءة"
+                    fields={[{ name: 'note', label: 'ملاحظتك', value: hl.note ?? '', type: 'textarea' }]}
+                    save={value => onUpdateBook({ highlights: book.highlights.map(row => row.id === hl.id
+                      ? { ...row, note: value('note') || undefined } : row) })} />
                 </div>
               </div>
             ))}
@@ -790,7 +794,10 @@ function BookLookupModal({ initial, onClose, onSave }: {
         <label className="text-xs space-y-1">الصفحات<input className={fieldClass} type="number" min={0} value={pages} onChange={event => setPages(Number(event.target.value) || 0)} /></label>
         <label className="text-xs space-y-1">تذكير القراءة<input className={fieldClass} type="time" value={reminder} onChange={event => setReminder(event.target.value)} /></label>
       </div>
-      <button className={primaryClass} type="submit">حفظ الكتاب</button>
+      <div className="flex flex-wrap gap-2">
+        <button className={primaryClass} type="submit">حفظ الكتاب</button>
+        {initial && <TrashRecordButton kind="books" id={initial.id} label={initial.title} text="نقل للسلة" after={onClose} />}
+      </div>
     </form>
   </div>;
 }

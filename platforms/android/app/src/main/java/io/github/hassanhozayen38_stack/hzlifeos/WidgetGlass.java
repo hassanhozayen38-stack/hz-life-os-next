@@ -6,10 +6,18 @@ import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.graphics.drawable.GradientDrawable;
 
 final class WidgetGlass {
+    static final int BRAND_BLUE = 0xff38bdf8;
+    private static final int BRAND_VIOLET = 0xff8b5cf6;
+
+    private static int[] brand(boolean light) {
+        return light ? new int[]{0xe7eef9ff, 0xe4dee8ff, 0xe8eee6fe}
+            : new int[]{0xd9182c4e, 0xe1172554, 0xe5311d59};
+    }
     static int mix(int base, int tint, float amount) {
         return Color.rgb(Math.round(Color.red(base) * (1 - amount) + Color.red(tint) * amount),
             Math.round(Color.green(base) * (1 - amount) + Color.green(tint) * amount),
@@ -37,8 +45,16 @@ final class WidgetGlass {
         var paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         var bounds = new RectF(.7f, .7f, width - .7f, height - .7f);
         paint.setShader(new LinearGradient(width * .12f, 0, width * .9f, height,
-            palette(tint, light, row), new float[]{0, .52f, 1}, Shader.TileMode.CLAMP));
+            (tint == BRAND_BLUE && !row ? brand(light) : palette(tint, light, row)), new float[]{0, .52f, 1}, Shader.TileMode.CLAMP));
         canvas.drawRoundRect(bounds, radius, radius, paint);
+        if (tint == BRAND_BLUE && !row) {
+            paint.setShader(new RadialGradient(width * .19f, height * .13f, Math.max(width, height) * .79f,
+                alpha(BRAND_BLUE, light ? 47 : 58), Color.TRANSPARENT, Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(bounds, radius, radius, paint);
+            paint.setShader(new RadialGradient(width * .92f, height * .93f, Math.max(width, height) * .62f,
+                alpha(BRAND_VIOLET, light ? 44 : 65), Color.TRANSPARENT, Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(bounds, radius, radius, paint);
+        }
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(1.2f);
         paint.setShader(new LinearGradient(0, 0, width, height,
@@ -49,7 +65,7 @@ final class WidgetGlass {
     }
 
     static GradientDrawable panel(int tint, boolean light, int radius, int stroke) {
-        return rounded(palette(tint, light, false), radius, stroke,
+        return rounded(tint == BRAND_BLUE ? brand(light) : palette(tint, light, false), radius, stroke,
             light ? 0xbaffffff : alpha(mix(0xffbac9ea, tint, .2f), 106));
     }
 

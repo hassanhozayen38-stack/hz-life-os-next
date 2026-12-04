@@ -1,4 +1,4 @@
-import { TrashRecordButton } from '../components/TrashRecordButton';
+import { RecordEditButton } from '../components/RecordEditButton';
 import React, { useEffect, useState } from 'react';
 import { Cake, Calendar, Check, FolderKanban, MessageCircle, Plus, X } from 'lucide-react';
 import { useLifeOS } from '../store/LifeOSContext';
@@ -156,7 +156,10 @@ export function RelationshipsApp() {
                   <Calendar className="w-3.5 h-3.5" />
                   <span>عرض في التقويم</span>
                 </button>
-                <TrashRecordButton kind="people" id={selected.id} label={selected.name} />
+                <RecordEditButton key={selected.id} kind="people" id={selected.id} label={selected.name} afterTrash={() => setSelectedId("")}
+                  fields={[{ name: 'name', label: 'الاسم', value: selected.name, required: true },
+                    { name: 'contact', label: 'رقم الهاتف أو البريد', value: selected.phoneOrEmail ?? '' }]}
+                  save={value => updatePerson(selected.id, { name: value('name'), phoneOrEmail: value('contact') || undefined })} />
               </div>
 
               <div className="grid grid-cols-2 gap-3 text-xs">

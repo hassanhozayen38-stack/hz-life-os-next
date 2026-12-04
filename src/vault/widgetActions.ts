@@ -65,7 +65,7 @@ export function financeWidgetData(wallets: WalletItem[], overrides: Record<strin
   return {
     balances: [...totals].map(([currency, cents]) => ({ currency, amount: cents / 100 })),
     categories,
-    wallets: wallets.map(({ id, name, currency }) => ({ id, name, currency })),
+    wallets: wallets.map(({ id, name, currency, balance }) => ({ id, name, currency, balance })),
   };
 }
 

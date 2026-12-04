@@ -11,6 +11,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import java.text.NumberFormat;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import java.util.Currency;
 import java.util.Locale;
 
@@ -42,24 +44,51 @@ public final class WidgetBalance extends BroadcastReceiver {
         expires = 0;
     }
 
+    private static boolean visible(Context context, String account) {
+        return account.equals(scope) && SystemClock.elapsedRealtime() < expires &&
+            !context.getSystemService(KeyguardManager.class).isDeviceLocked();
+    }
+
+    private static JSONObject data(Context context, String account) throws Exception {
+        var snapshot = Secrets.read(context, "widget-finance");
+        return snapshot != null && account.equals(snapshot.optString("scope")) ? snapshot.getJSONObject("data") : new JSONObject();
+    }
+
+    private static String money(JSONObject value, String key) throws Exception {
+        var format = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("ar-EG"));
+        try { format.setCurrency(Currency.getInstance(value.optString("currency"))); }
+        catch (IllegalArgumentException unknown) { format = NumberFormat.getNumberInstance(Locale.forLanguageTag("ar-EG")); }
+        return format.format(value.getDouble(key));
+    }
+
     static synchronized String display(Context context, String account) {
-        if (!account.equals(scope) || SystemClock.elapsedRealtime() >= expires ||
-            context.getSystemService(KeyguardManager.class).isDeviceLocked()) return null;
+        if (!visible(context, account)) return null;
         try {
-            var snapshot = Secrets.read(context, "widget-finance");
-            if (snapshot == null || !account.equals(snapshot.optString("scope"))) return null;
-            var totals = snapshot.getJSONObject("data").getJSONArray("balances");
+            var totals = data(context, account).optJSONArray("balances");
+            if (totals == null) return null;
             var label = new StringBuilder();
             for (int index = 0; index < totals.length(); index++) {
-                var total = totals.getJSONObject(index);
                 if (index > 0) label.append("\n");
-                var format = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("ar-EG"));
-                try { format.setCurrency(Currency.getInstance(total.getString("currency"))); }
-                catch (IllegalArgumentException unknown) { format = NumberFormat.getNumberInstance(Locale.forLanguageTag("ar-EG")); }
-                label.append(format.format(total.getDouble("amount")));
+                label.append(money(totals.getJSONObject(index), "amount"));
             }
             return label.length() == 0 ? "مفيش محافظ ضمن الإجمالي" : label.toString();
         } catch (Exception error) { return null; }
+    }
+
+    static synchronized JSONArray wallets(Context context, String account, boolean showAmounts) {
+        var result = new JSONArray();
+        try {
+            var wallets = data(context, account).optJSONArray("wallets");
+            if (wallets == null) return result;
+            boolean reveal = showAmounts && visible(context, account);
+            for (int index = 0; index < wallets.length() && index < 3; index++) {
+                var wallet = wallets.getJSONObject(index);
+                var item = new JSONObject().put("name", wallet.optString("name"));
+                if (reveal && wallet.has("balance")) item.put("amount", money(wallet, "balance"));
+                result.put(item);
+            }
+        } catch (Exception ignored) {}
+        return result;
     }
 
     @Override public void onReceive(Context context, Intent intent) {

@@ -22,7 +22,6 @@ import { useLifeOS } from '../store/LifeOSContext';
 import type { AppId } from '../types/lifeos';
 import { TODAY_ISO, validateTaskTitle } from '../utils/lifeOsLogic';
 import { DynamicIcon, HzLogoMark } from './BrandMark';
-import { InstallAppButton } from './InstallAppButton';
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const {
@@ -91,8 +90,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
           {/* Zone 2: Focused Utility Actions (Search, Privacy, Theme, Notifications, Quick Add) */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <InstallAppButton />
-
             {/* Running Focus Mini-Indicator (functional button to jump to Focus or pause) */}
             {focusTimer.running && activeApp !== 'focus' && (
               <button

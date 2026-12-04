@@ -4,7 +4,7 @@ import type {
   BookItem, CalendarEventItem, DebtItem, FlashcardItem, HabitItem, JournalEntry,
   KnowledgeNote, ParaItem, PersonItem, TaskItem,
 } from '../types/lifeos';
-import { TODAY_ISO, shiftIsoDate, isHabitCompletedOnDate } from '../utils/lifeOsLogic';
+import { TODAY_ISO, todayIso, shiftIsoDate, isHabitCompletedOnDate } from '../utils/lifeOsLogic';
 import type { GoogleAccount } from './google';
 import type { Reminder, WidgetSummary } from './platform';
 
@@ -63,12 +63,16 @@ export function buildReminders(input: {
   return reminders.sort((a, b) => a.at - b.at).slice(0, 160);
 }
 
+export function journalWidgetPrompt(date: string) {
+  return ['إيه حاجة صغيرة فرّقت معاك النهارده؟', 'إيه اللي عايز تفتكره من النهارده؟', 'إيه حاجة اتعلمتها النهارده؟'][Number(date.slice(-2)) % 3];
+}
+
 export function buildWidgetSummaries(input: {
   tasks: TaskItem[]; calendarEvents: CalendarEventItem[]; habits: HabitItem[]; paraItems: ParaItem[];
   books: BookItem[]; notes: KnowledgeNote[]; flashcards: FlashcardItem[]; people: PersonItem[];
   debts: DebtItem[]; journalEntries: JournalEntry[]; focusTimer: FocusTimerState; account?: GoogleAccount;
 }): WidgetSummary[] {
-  const date = TODAY_ISO;
+  const date = todayIso();
   const timer = input.focusTimer;
   const tasks = input.tasks.filter(task => !task.deletedAt && (task.dueDate === date || task.startDate === date) && task.status !== 'done')
     .sort((a, b) => (a.startTime ?? '').localeCompare(b.startTime ?? ''));
@@ -77,14 +81,17 @@ export function buildWidgetSummaries(input: {
     .sort((a, b) => Number(b.allDay) - Number(a.allDay) || (a.startTime ?? '').localeCompare(b.startTime ?? ''));
   const people = input.people.filter(person => person.nextFollowUpDate === date && person.lastContactDate !== date);
   const cards = input.flashcards.filter(card => card.dueDate <= date).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-  const lastBook = input.books.filter(book => book.lastReadAt && (book.driveFileId || book.chapters.length))
-    .sort((a, b) => b.lastReadAt!.localeCompare(a.lastReadAt!))[0];
+  const dates = Array.from({ length: 7 }, (_, index) => shiftIsoDate(date, index - 6));
+  const reading = input.books.filter(book => book.lastReadAt && (book.driveFileId || book.chapters.length))
+    .sort((a, b) => b.lastReadAt!.localeCompare(a.lastReadAt!)).slice(0, 8);
+  const lastBook = reading[0];
+  const todayJournal = input.journalEntries.find(entry => entry.date === date);
   const sections: Record<string, Partial<WidgetSummary>> = {
     home: { detail: `${tasks.length} مهام اليوم` },
-    tasks: { detail: 'كل مهام اليوم مكتملة', rows: tasks.map(task => ({ id: task.id, title: task.title, detail: task.startTime })) },
+    tasks: { detail: 'كل مهام اليوم مكتملة', rows: tasks.map(task => ({ id: task.id, title: task.title, detail: task.startTime ?? task.endTime, group: task.startTime || task.endTime ? "بموعد" : "أي وقت" })) },
     calendar: { detail: 'مفيش أحداث اليوم', rows: events.map(event => ({ id: event.id, title: event.title, color: event.color,
       detail: event.allDay ? 'طول اليوم' : [event.startTime, event.endTime].filter(Boolean).join(' – ') })) },
-    habits: { detail: 'مفيش عادات نشطة', rows: habits.map(habit => ({ id: habit.id, title: habit.title, color: habit.color, done: isHabitCompletedOnDate(habit, date),
+    habits: { detail: 'مفيش عادات نشطة', rows: habits.map(habit => ({ id: habit.id, title: habit.title, color: habit.color, done: isHabitCompletedOnDate(habit, date), week: dates.map(day => isHabitCompletedOnDate(habit, day, date)),
       detail: habit.type === 'quantity' ? `${typeof habit.logs[date] === 'number' ? habit.logs[date] : 0} / ${habit.target ?? 1} ${habit.unit ?? ''}` : undefined })) },
     para: { detail: `${input.paraItems.filter(item => item.kind === 'project' && !item.deletedAt).length} مشروعات` },
     focus: { detail: timer.running ? 'جلسة جارية' : 'ابدأ المؤقت', endsAt: timer.running ? timer.endsAt : undefined,
@@ -92,12 +99,15 @@ export function buildWidgetSummaries(input: {
         round: timer.round, focusMinutes: timer.focusMinutes, shortBreakMinutes: timer.shortBreakMinutes, longBreakMinutes: timer.longBreakMinutes,
         roundsBeforeLongBreak: timer.roundsBeforeLongBreak, autoStartNext: timer.autoStartNext, notification: timer.running || Boolean(timer.notificationActive) },
     },
-    library: { detail: lastBook ? lastBook.title + ' · ص ' + lastBook.currentPage : 'افتح المكتبة', item: lastBook?.id },
+    library: { detail: lastBook ? lastBook.title + ' · ص ' + lastBook.currentPage : 'افتح المكتبة', item: lastBook?.id,
+      rows: reading.map(book => ({ id: book.id, title: book.title, page: book.currentPage, total: book.totalPages })) },
     knowledge: { detail: cards.length ? `${cards.length} بطاقات للمراجعة اليوم` : '✓ خلّصت مراجعات اليوم',
       rows: cards.map(card => ({ id: card.id, title: card.front, answer: card.back })) },
     finances: { detail: 'الرصيد مقفول' },
-    relationships: { detail: 'مفيش متابعات اليوم', rows: people.map(person => ({ id: person.id, title: person.name, color: person.color, detail: person.relation })) },
-    journal: { detail: input.journalEntries.some(entry => entry.date === date) ? 'افتح تدوينة اليوم' : 'اكتب تدوينة اليوم' },
+    relationships: { detail: 'مفيش متابعات اليوم', rows: people.map(person => ({ id: person.id, title: person.name, color: person.color, detail: person.relation, group: person.phoneOrEmail?.includes('@') ? 'رسائل' : person.phoneOrEmail ? 'مكالمات' : 'متابعات' })) },
+    journal: { detail: todayJournal?.isDraft ? 'كمّل مسودة اليوم' : todayJournal ? 'افتح تدوينة اليوم' : 'اكتب تدوينة اليوم',
+      item: date, week: dates.map(day => input.journalEntries.some(entry => entry.date === day && !entry.isDraft)),
+      prompt: journalWidgetPrompt(date) },
     settings: { detail: input.account ? 'حساب Google مرتبط' : 'مساحة محلية' },
   };
   return APP_REGISTRY.map(app => ({

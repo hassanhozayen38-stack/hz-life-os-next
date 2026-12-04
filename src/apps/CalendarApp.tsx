@@ -1,4 +1,4 @@
-import { TrashRecordButton } from '../components/TrashRecordButton';
+import { RecordEditButton } from '../components/RecordEditButton';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   Bell,
@@ -67,6 +67,7 @@ export function CalendarApp() {
     updateTask,
     calendarEvents,
     addCalendarEvent,
+    vault,
     debts,
     focusedItemId,
     clearFocusedItem,
@@ -930,7 +931,12 @@ export function CalendarApp() {
           {calendarEvents.filter(event => event.date === selectedDate && event.source === 'event' && !event.readOnly).map(event => (
             <div key={event.id} className="flex items-center justify-between gap-2 rounded-xl bg-raised px-3 text-sm">
               <div dir="auto">{event.title} <span className="text-xs text-slate-500">{event.startTime}</span></div>
-              <TrashRecordButton kind="calendarEvents" id={event.id} label={event.title} />
+              <RecordEditButton kind="calendarEvents" id={event.id} label={event.title}
+                fields={[{ name: 'title', label: 'عنوان الموعد', value: event.title, required: true },
+                  { name: 'date', label: 'التاريخ', value: event.date, type: 'date', required: true },
+                  { name: 'location', label: 'المكان', value: event.location ?? '' }]}
+                save={value => vault.update<typeof event>('calendarEvents', rows => rows.map(row => row.id === event.id
+                  ? { ...row, title: value('title'), date: value('date'), location: value('location') || undefined } : row), [])} />
             </div>
           ))}
         </section>

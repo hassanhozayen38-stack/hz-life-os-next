@@ -21,7 +21,9 @@ export interface WidgetSummary {
     autoStartNext: boolean; notification: boolean;
   };
   item?: string;
-  rows?: { id: string; title: string; detail?: string; done?: boolean; answer?: string; color?: string }[];
+  rows?: { id: string; title: string; detail?: string; done?: boolean; answer?: string; color?: string; week?: boolean[]; group?: string; page?: number; total?: number }[];
+  week?: boolean[];
+  prompt?: string;
   date?: string;
 }
 export interface NativeBridge {

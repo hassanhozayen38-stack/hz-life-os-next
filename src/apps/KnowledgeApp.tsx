@@ -1,4 +1,4 @@
-import { TrashRecordButton } from '../components/TrashRecordButton';
+import { RecordEditButton } from '../components/RecordEditButton';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpRight,
@@ -19,6 +19,7 @@ import { TODAY_ISO } from '../utils/lifeOsLogic';
 export function KnowledgeApp() {
   const {
     inboxCaptures,
+    vault,
     addInboxCapture,
     convertCapture,
     notes,
@@ -269,14 +270,14 @@ export function KnowledgeApp() {
                         </button>
                       ))}
                     </div>
-                    <button
+                    {editorMode === 'edit' && <button
                       type="button"
                       onClick={() => softDeleteNote(selectedNote.id)}
                       aria-label="حذف الملاحظة إلى السلة"
                       className="p-2 rounded-lg text-slate-400 hover:text-rose-500"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    </button>}
                   </div>
                 </div>
 
@@ -475,7 +476,11 @@ export function KnowledgeApp() {
                 {flashcards.filter(card => selectedDeck === 'الكل' || card.deck === selectedDeck).map(card => (
                   <div key={card.id} className="flex items-center justify-between gap-2 rounded-xl px-2 bg-raised">
                     <span className="min-w-0 wrap-anywhere" dir="auto">{card.front}</span>
-                    <TrashRecordButton kind="flashcards" id={card.id} label={card.front} />
+                    <RecordEditButton kind="flashcards" id={card.id} label="بطاقة المراجعة"
+                      fields={[{ name: 'front', label: 'السؤال', value: card.front, type: 'textarea', required: true },
+                        { name: 'back', label: 'الإجابة', value: card.back, type: 'textarea', required: true }]}
+                      save={value => vault.update<typeof card>('flashcards', rows => rows.map(row => row.id === card.id
+                        ? { ...row, front: value('front'), back: value('back') } : row), [])} />
                   </div>
                 ))}
               </div>
@@ -625,12 +630,15 @@ export function KnowledgeApp() {
                       {new Date(cap.createdAt).toLocaleString('ar-EG')}
                     </div>
                   </div>
+                  <RecordEditButton kind="inboxCaptures" id={cap.id} label="الملاحظة السريعة"
+                    fields={[{ name: 'text', label: 'الملاحظة', value: cap.text, type: 'textarea', required: true }]}
+                    save={value => vault.update<typeof cap>('inboxCaptures', rows => rows.map(row => row.id === cap.id
+                      ? { ...row, text: value('text') } : row), [])} />
                   <button
                     type="button"
                     onClick={() => { setCaptureId(cap.id); setCaptureTarget('note'); setCaptureAnswer(''); }}
                     className="px-3 py-2 rounded-lg bg-sky-600 text-white font-semibold text-xs shrink-0"
                   >فتح وتحويل</button>
-                  <TrashRecordButton kind="inboxCaptures" id={cap.id} label="الملاحظة السريعة" />
                 </div>
               ))}
             </div>

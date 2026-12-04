@@ -1,4 +1,4 @@
-import { TrashRecordButton } from '../components/TrashRecordButton';
+import { RecordEditButton } from '../components/RecordEditButton';
 import { downloadText } from '../vault/download';
 import { csvCell } from '../vault/csv';
 import React, { useMemo, useState } from 'react';
@@ -19,6 +19,7 @@ import { TODAY_ISO } from '../utils/lifeOsLogic';
 
 export function FocusApp() {
   const {
+    vault,
     focusTimer,
     setFocusTimer,
     focusSessions,
@@ -401,7 +402,10 @@ export function FocusApp() {
                     <span className="font-mono-num font-bold text-sky-600 dark:text-sky-400 shrink-0">
                       {s.durationMinutes} د
                     </span>
-                    <TrashRecordButton kind="focusSessions" id={s.id} label="جلسة التركيز" />
+                    <RecordEditButton kind="focusSessions" id={s.id} label="جلسة التركيز"
+                      fields={[{ name: 'date', label: 'التاريخ', value: s.date, type: 'date', required: true }]}
+                      save={value => vault.update<typeof s>('focusSessions', rows => rows.map(row => row.id === s.id
+                        ? { ...row, date: value('date') } : row), [])} />
                   </div>
                 );
               })}

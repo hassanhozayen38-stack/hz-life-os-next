@@ -141,7 +141,7 @@ public final class MainActivity extends Activity {
                         runOnUiThread(() -> openExternal(uri)); break;
                     }
                     case "widgets.scope": result = WidgetQueue.scope(this); break;
-                    case "widgets.pending": result = WidgetQueue.pending(this, data.getString("scope")); break;
+                    case "widgets.pending": result = WidgetQueue.deliverable(this, data.getString("scope")); break;
                     case "widgets.acknowledge":
                         WidgetQueue.acknowledge(this, data);
                         runOnUiThread(() -> Widgets.refresh(this));
@@ -232,7 +232,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (WidgetQueue.hasPending(this)) SyncJob.requestWidgets(this);
+        long delay = WidgetQueue.nextDelay(this);
+        if (delay >= 0) SyncJob.requestWidgets(this, delay);
         if (web != null) web.evaluateJavascript("window.dispatchEvent(new Event('focus'))", null);
     }
 

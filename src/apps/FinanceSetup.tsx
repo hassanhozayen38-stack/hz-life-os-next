@@ -57,6 +57,7 @@ export function FinanceSetup({ form, close }: { form: FinanceForm; close: () => 
     close();
   }
   const editing = form.editing;
+  const collection = { wallet: 'wallets', budget: 'budgets', goal: 'savingsGoals', debt: 'debts' } as const;
   const title = form.type === 'wallet' ? form.editing?.name : form.type === 'budget' ? form.editing?.category : form.editing?.title;
   const amount = form.type === 'wallet' ? form.editing?.openingBalance ?? form.editing?.balance
     : form.type === 'budget' ? form.editing?.limit : form.type === 'goal' ? form.editing?.target : form.editing?.totalAmount;
@@ -110,7 +111,7 @@ export function FinanceSetup({ form, close }: { form: FinanceForm; close: () => 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-2"><button type="submit" className="rounded-lg bg-sky-600 text-white px-4 py-2 text-xs">حفظ</button>
           <button type="button" onClick={close} className="text-xs px-2">إلغاء</button></div>
-        {existingWallet && <TrashRecordButton kind="wallets" id={existingWallet.id} label={existingWallet.name} text="نقل للسلة" after={close} />}
+        {editing && <TrashRecordButton kind={collection[form.type]} id={editing.id} label={title ?? names[form.type]} text="نقل للسلة" after={close} />}
       </div>
     </form>
   </div>;

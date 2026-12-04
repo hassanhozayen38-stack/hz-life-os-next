@@ -518,6 +518,8 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
           <textarea className={input} placeholder="تعليق Markdown" value={note} onChange={event => setNote(event.target.value)} />
           <div className="flex flex-wrap gap-2">
             <button className={button} disabled={!readyPage || !quote.trim() && !note.trim() && !crop} onClick={save}>{editId ? 'حفظ التعديل' : crop ? 'حفظ القصاصة والملاحظة' : 'حفظ الملاحظة'}</button>
+            {editId && <TrashRecordButton kind="readingNotes" bookId={book.id} id={editId} label="ملاحظة القراءة" text="نقل للسلة"
+              after={() => { setEditId(undefined); setQuote(''); setNote(''); }} />}
             {editId && <button className={button} aria-label="إلغاء التعديل" onClick={() => { setEditId(undefined); setQuote(''); setNote(''); }}><X className="size-4" /></button>}
           </div>
           {notes.map(item => <article key={item.id} className="space-y-2 p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
@@ -529,9 +531,7 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
               <button className={button} onClick={() => edit(item)}>تعديل</button>
               <button className={button} onClick={() => convertHighlightToNote(book.id, item.id)}>إرسال إلى المعرفة</button>
               <button className={button} onClick={() => convertHighlightToCard(book.id, item.id)}>بطاقة مراجعة</button>
-              <TrashRecordButton kind="readingNotes" bookId={book.id} id={item.id} label="ملاحظة القراءة" after={() => {
-                if (editId === item.id) { setEditId(undefined); setQuote(''); setNote(''); }
-              }} />
+
             </div>
           </article>)}
         </section>}

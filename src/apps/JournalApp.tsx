@@ -1,3 +1,4 @@
+import { journalWidgetPrompt } from '../vault/summaries';
 import { TrashRecordButton } from '../components/TrashRecordButton';
 import { googlePhotosLink, localImage } from '../vault/image';
 import { collectPhotosSelection, googlePhotosPickerAvailable, readJournalPhoto, startPhotosPicker, uploadJournalPhoto, type GoogleAccount, type PhotosSession } from '../vault/google';
@@ -6,7 +7,7 @@ import { Calendar, Image as ImageIcon, Plus, Save, Search, Sparkles, Upload, X }
 import { MarkdownPreview } from '../components/BrandMark';
 import { useLifeOS } from '../store/LifeOSContext';
 import type { JournalEntry, JournalPhoto } from '../types/lifeos';
-import { isHabitCompletedOnDate, shiftIsoDate, TODAY_ISO } from '../utils/lifeOsLogic';
+import { isHabitCompletedOnDate, shiftIsoDate, TODAY_ISO, todayIso } from '../utils/lifeOsLogic';
 
 const MOODS: JournalEntry['mood'][] = ['رائع', 'هادئ', 'مركز', 'مرهق', 'متوتر'];
 
@@ -16,12 +17,13 @@ const emptyDraft = (date: string): JournalEntry => ({
 });
 
 export function JournalApp() {
-  const { account, journalEntries, saveJournalEntry, tasks, habits, books } = useLifeOS();
+  const { account, journalEntries, saveJournalEntry, tasks, habits, books, focusedItemId, clearFocusedItem } = useLifeOS();
 
   const [selectedDate, setSelectedDate] = useState(TODAY_ISO);
   const [searchQuery, setSearchQuery] = useState('');
   const [reviewFilter, setReviewFilter] = useState<'all' | 'daily' | 'weekly' | 'monthly' | 'yearly'>('all');
   const [mode, setMode] = useState<'edit' | 'preview'>('edit');
+  const [widgetPrompt, setWidgetPrompt] = useState<string>();
   const [photoError, setPhotoError] = useState('');
   const [googlePhotosOpen, setGooglePhotosOpen] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -37,10 +39,24 @@ export function JournalApp() {
   const selectDate = (dateIso: string) => {
     if (photoBusy || photosSession) return;
     setPreviewPhoto(undefined);
+    setWidgetPrompt(undefined);
     setSelectedDate(dateIso);
     const found = journalEntries.find((j) => j.date === dateIso);
     setDraft(found ?? emptyDraft(dateIso));
   };
+
+  useEffect(() => {
+    if (!focusedItemId || photoBusy || photosSession) return;
+    const [requested, action] = focusedItemId.split(':');
+    if (requested !== 'today' && !/^\d{4}-\d{2}-\d{2}$/.test(requested)) return;
+    const date = requested === 'today' ? todayIso() : requested;
+    setSelectedDate(date);
+    setMode('edit');
+    setPreviewPhoto(undefined);
+    setDraft(journalEntries.find(entry => entry.date === date) ?? emptyDraft(date));
+    setWidgetPrompt(action === 'prompt' ? journalWidgetPrompt(date) : undefined);
+    clearFocusedItem();
+  }, [focusedItemId, clearFocusedItem, journalEntries, photoBusy, photosSession]);
 
   const recentDates = useMemo(() => Array.from({ length: 14 }, (_, i) => shiftIsoDate(TODAY_ISO, -i)), []);
 
@@ -114,7 +130,6 @@ export function JournalApp() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {existing && <TrashRecordButton kind="journalEntries" id={existing.id} label={existing.title || "التدوينة"} after={() => { setDraft(emptyDraft(selectedDate)); setPreviewPhoto(undefined); }} />}
           <button
             type="button"
             onClick={() => saveJournalEntry({ ...draft, isDraft: true })} disabled={photoBusy || Boolean(photosSession)}
@@ -304,6 +319,8 @@ export function JournalApp() {
             </label>
           </div>
 
+          {widgetPrompt && <p className="rounded-xl border border-sky-500/25 bg-sky-500/10 p-3 text-sm">{widgetPrompt}</p>}
+
           {/* Markdown Body */}
           {mode === 'edit' ? (
             <textarea
@@ -318,6 +335,8 @@ export function JournalApp() {
               <MarkdownPreview content={draft.content || 'لا يوجد نص بعد.'} />
             </div>
           )}
+
+          {existing && mode === 'edit' && <TrashRecordButton kind="journalEntries" id={existing.id} label={existing.title || "التدوينة"} text="نقل للسلة" after={() => { setDraft(emptyDraft(selectedDate)); setPreviewPhoto(undefined); }} />}
 
           {/* Gratitude List */}
           <div className="space-y-2 text-xs">

@@ -297,7 +297,6 @@ export function HabitsApp() {
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
-                    <TrashRecordButton kind="habits" id={h.id} label={h.title} />
 
                     {h.type === 'quantity' && (
                       <button
@@ -888,7 +887,8 @@ function CustomHabitModal({
 
         {error && <p className="text-xs text-rose-500">{error}</p>}
 
-        <div className="flex justify-end gap-2 pt-1">
+        <div className="flex flex-wrap justify-end gap-2 pt-1">
+          {initialHabit && <TrashRecordButton kind="habits" id={initialHabit.id} label={initialHabit.title} text="نقل للسلة" after={onClose} />}
           <button
             type="button"
             onClick={onClose}

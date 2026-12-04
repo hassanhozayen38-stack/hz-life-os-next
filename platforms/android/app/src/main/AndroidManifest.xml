@@ -35,53 +35,101 @@
             android:permission="android.permission.MANAGE_DOCUMENTS">
             <intent-filter><action android:name="android.content.action.DOCUMENTS_PROVIDER"/></intent-filter>
         </provider>
-        <receiver android:name=".Widgets$Home" android:label="مساحتي اليوم" android:exported="false">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_home"/>
-        </receiver>
-        <receiver android:name=".Widgets$Tasks" android:label="المهام" android:exported="false">
+        <receiver android:name=".Widgets$Tasks" android:label="المهام · قائمة اليوم" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_tasks"/>
         </receiver>
-        <receiver android:name=".Widgets$Calendar" android:label="التقويم" android:exported="false">
+        <receiver android:name=".Widgets$TasksB" android:label="المهام · المهمة التالية" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_calendar"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_tasks_b"/>
         </receiver>
-        <receiver android:name=".Widgets$Habits" android:label="العادات" android:exported="false">
+        <receiver android:name=".Widgets$TasksC" android:label="المهام · خطة اليوم" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_tasks_c"/>
+        </receiver>
+        <receiver android:name=".Widgets$Habits" android:label="العادات · بطاقات بألوانها" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_habits"/>
         </receiver>
-        <receiver android:name=".Widgets$Library" android:label="مكتبتي" android:exported="false">
+        <receiver android:name=".Widgets$HabitsB" android:label="العادات · عادة واحدة" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_habits_b"/>
+        </receiver>
+        <receiver android:name=".Widgets$HabitsC" android:label="العادات · شريط الأسبوع" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_habits_c"/>
+        </receiver>
+        <receiver android:name=".Widgets$Library" android:label="الكتب · آخر كتاب" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_library"/>
         </receiver>
-        <receiver android:name=".Widgets$Para" android:label="PARA" android:exported="false">
+        <receiver android:name=".Widgets$LibraryB" android:label="الكتب · رف القراءة" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_para"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_library_b"/>
         </receiver>
-        <receiver android:name=".Widgets$Focus" android:label="التركيز" android:exported="false">
+        <receiver android:name=".Widgets$LibraryC" android:label="الكتب · علامة الصفحة" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_library_c"/>
+        </receiver>
+        <receiver android:name=".Widgets$Focus" android:label="البومودورو · حلقة التركيز" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_focus"/>
         </receiver>
-        <receiver android:name=".Widgets$Knowledge" android:label="المعرفة والمراجعة" android:exported="false">
+        <receiver android:name=".Widgets$FocusB" android:label="البومودورو · لوحة التحكّم" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_focus_b"/>
+        </receiver>
+        <receiver android:name=".Widgets$FocusC" android:label="البومودورو · خريطة الجولات" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_focus_c"/>
+        </receiver>
+        <receiver android:name=".Widgets$Knowledge" android:label="المراجعة · سؤال اليوم" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_knowledge"/>
         </receiver>
-        <receiver android:name=".Widgets$Finances" android:label="الماليات" android:exported="false">
+        <receiver android:name=".Widgets$KnowledgeB" android:label="المراجعة · قائمة المراجعة" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_knowledge_b"/>
+        </receiver>
+        <receiver android:name=".Widgets$KnowledgeC" android:label="المراجعة · جلسة سريعة" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_knowledge_c"/>
+        </receiver>
+        <receiver android:name=".Widgets$Finances" android:label="الماليات · الرصيد المحمي" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_finances"/>
         </receiver>
-        <receiver android:name=".Widgets$Relationships" android:label="العلاقات" android:exported="false">
+        <receiver android:name=".Widgets$FinancesB" android:label="الماليات · معاملة سريعة" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_finances_b"/>
+        </receiver>
+        <receiver android:name=".Widgets$FinancesC" android:label="الماليات · المحافظ بالألوان" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_finances_c"/>
+        </receiver>
+        <receiver android:name=".Widgets$Relationships" android:label="العلاقات · متابعات النهارده" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_relationships"/>
         </receiver>
-        <receiver android:name=".Widgets$Journal" android:label="اليوميات" android:exported="false">
+        <receiver android:name=".Widgets$RelationshipsB" android:label="العلاقات · متابعة واحدة" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_relationships_b"/>
+        </receiver>
+        <receiver android:name=".Widgets$RelationshipsC" android:label="العلاقات · مكالمات ورسائل" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_relationships_c"/>
+        </receiver>
+        <receiver android:name=".Widgets$Journal" android:label="اليوميات · تدوينة اليوم" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_journal"/>
         </receiver>
-        <receiver android:name=".Widgets$Settings" android:label="المزامنة والإعدادات" android:exported="false">
+        <receiver android:name=".Widgets$JournalB" android:label="اليوميات · سؤال للكتابة" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_settings"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_journal_b"/>
+        </receiver>
+        <receiver android:name=".Widgets$JournalC" android:label="اليوميات · أسبوع من الكتابة" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hz_widget_journal_c"/>
         </receiver>
     </application>
 </manifest>

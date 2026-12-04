@@ -1,4 +1,4 @@
-import { TrashRecordButton } from '../components/TrashRecordButton';
+import { RecordEditButton } from '../components/RecordEditButton';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Archive,
@@ -356,7 +356,7 @@ export function ParaApp() {
                         <span>أرشفة</span>
                       </button>
                     )}
-                    <TrashRecordButton kind="paraItems" id={item.id} label={item.title} />
+                    <EditPara item={item} update={patch => updateParaItem(item.id, patch)} />
                   </div>
                 </div>
               </article>
@@ -378,6 +378,13 @@ export function ParaApp() {
       )}
     </div>
   );
+}
+
+function EditPara({ item, update, afterTrash }: { item: ParaItem; update: (patch: Partial<ParaItem>) => void; afterTrash?: () => void }) {
+  return <RecordEditButton kind="paraItems" id={item.id} label={item.title} afterTrash={afterTrash}
+    fields={[{ name: 'title', label: 'العنوان', value: item.title, required: true },
+      { name: 'subtitle', label: 'الوصف', value: item.subtitle ?? '', type: 'textarea' }]}
+    save={value => update({ title: value('title'), subtitle: value('subtitle') })} />;
 }
 
 function ParaDetailView({
@@ -465,7 +472,7 @@ function ParaDetailView({
               أرشفة مع حفظ الروابط
             </button>
           )}
-          <TrashRecordButton kind="paraItems" id={item.id} label={item.title} after={onBack} />
+          <EditPara key={item.id} item={item} update={onUpdate} afterTrash={onBack} />
         </div>
       </div>
 

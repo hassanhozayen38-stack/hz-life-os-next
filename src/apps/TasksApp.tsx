@@ -1213,14 +1213,6 @@ function TaskDetailEditor({
             className="w-full bg-transparent text-base font-bold leading-snug text-slate-900 dark:text-white outline-none focus:underline resize-none"
           />
         </div>
-        <button
-          type="button"
-          onClick={onDelete}
-          aria-label={`نقل ${task.title} إلى السلة`}
-          className="w-8 h-8 rounded-lg hover:bg-rose-500/10 text-slate-400 hover:text-rose-500 flex items-center justify-center shrink-0"
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
       </div>
 
       {/* Importance Flag Selector + Duration (Feeds Weighted Gamification Score) */}
@@ -1553,6 +1545,11 @@ function TaskDetailEditor({
             </span>)}
           </div>
         )}
+      </div>
+      <div className="flex justify-end border-t border-slate-500/20 pt-3">
+        <button type="button" onClick={onDelete} className="inline-flex items-center gap-2 rounded-lg p-2 text-xs text-rose-500 hover:bg-rose-500/10">
+          <Trash2 className="size-4" />نقل المهمة للسلة
+        </button>
       </div>
     </div>
   );

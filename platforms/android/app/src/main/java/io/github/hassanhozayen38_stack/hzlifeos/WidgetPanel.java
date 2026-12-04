@@ -39,23 +39,26 @@ public final class WidgetPanel extends Activity {
     private CancellationSignal biometric;
     private String scope;
     private boolean finance;
-    private boolean addFirst;
     private boolean authenticated;
     private boolean pinAuthenticated;
     private boolean requestingBiometric;
     private boolean financeVisible;
     private boolean light;
     private int panelTint;
+    private String reviewItem;
+    private String habitItem;
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         scope = getIntent().getStringExtra("scope");
         String app = getIntent().getStringExtra("app");
-        if (scope == null || !scope.equals(WidgetQueue.scope(this)) || (!"finances".equals(app) && !"knowledge".equals(app))) { finish(); return; }
+        if (scope == null || !scope.equals(WidgetQueue.scope(this)) || (!"finances".equals(app) && !"knowledge".equals(app) && !"habits".equals(app))) { finish(); return; }
         finance = "finances".equals(app);
-        addFirst = "add".equals(getIntent().getStringExtra("item"));
+        String item = getIntent().getStringExtra("item");
+        if ("knowledge".equals(app) && item != null && !item.equals("view")) reviewItem = item;
+        if ("habits".equals(app)) habitItem = item;
         light = Widgets.light(this);
-        panelTint = finance ? 0xff14b8a6 : 0xffa855f7;
+        panelTint = WidgetGlass.BRAND_BLUE;
         if (Build.VERSION.SDK_INT >= 31 && getSystemService(WindowManager.class).isCrossWindowBlurEnabled()) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
             var attributes = getWindow().getAttributes();
@@ -87,12 +90,14 @@ public final class WidgetPanel extends Activity {
         panel.setScaleX(0.96f);
         panel.setScaleY(0.96f);
         panel.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(210).setInterpolator(new DecelerateInterpolator()).start();
-        if (finance && canUseBiometric()) {
+        if (finance && "add".equals(item)) transaction();
+        else if (finance && canUseBiometric()) {
             start("الماليات");
-            var status = text("استخدم البصمة لفتح الماليات", 15, muted());
+            var status = text("استخدم البصمة لإظهار الرصيد", 15, muted());
             button("إلغاء", false, this::finish);
             root.post(() -> { if (!isFinishing() && !isDestroyed()) biometricPrompt(status, true); });
         } else if (finance) pinScreen(null);
+        else if ("habits".equals(app)) habits(0);
         else review(false);
     }
 
@@ -192,10 +197,53 @@ public final class WidgetPanel extends Activity {
         return spinner;
     }
 
-    private JSONObject financeData() throws Exception {
-        if (!authenticated || !scope.equals(WidgetQueue.scope(this))) throw new IllegalStateException();
+    private JSONObject financeData(boolean balances) throws Exception {
+        if ((balances && !authenticated) || !scope.equals(WidgetQueue.scope(this))) throw new IllegalStateException();
         var saved = Secrets.read(this, "widget-finance");
         return saved != null && scope.equals(saved.optString("scope")) ? saved.getJSONObject("data") : new JSONObject();
+    }
+
+    private void habits(int direction) {
+        start("العادات");
+        var items = Widgets.rows(this, "habits");
+        if (items.length() == 0) { text("مفيش عادات نشطة", 16, muted()); button("إغلاق", false, this::finish); return; }
+        int selected = 0;
+        for (int index = 0; index < items.length(); index++) {
+            if (items.optJSONObject(index).optString("id").equals(habitItem)) { selected = index; break; }
+        }
+        int position = Math.floorMod(selected + direction, items.length());
+        var habit = items.optJSONObject(position);
+        habitItem = habit.optString("id");
+        text((position + 1) + " / " + items.length(), 12, muted());
+        var title = text(habit.optString("title"), 20, ink());
+        title.setTypeface(null, Typeface.BOLD);
+        title.setBackground(WidgetGlass.panel(WidgetRender.habitColor(habit), light, dp(16), dp(1)));
+        title.setPadding(dp(13), dp(18), dp(13), dp(18));
+        var startX = new float[1];
+        title.setOnTouchListener((view, event) -> {
+            if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                startX[0] = event.getX();
+                view.getParent().requestDisallowInterceptTouchEvent(true);
+                return true;
+            }
+            if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP && Math.abs(event.getX() - startX[0]) > dp(42)) {
+                habits(event.getX() > startX[0] ? 1 : -1);
+            }
+            return true;
+        });
+        if (habit.optBoolean("done")) text("✓ مكتملة", 15, light ? 0xff147146 : 0xff72e7ad);
+        else button("تم", true, () -> {
+            try {
+                if (!WidgetQueue.enqueue(this, scope, "habits", habitItem, null)) { finish(); return; }
+                Widgets.refresh(this);
+                habits(0);
+            } catch (Exception error) { text("تعذّر تسجيل العادة", 13, muted()); }
+        });
+        if (items.length() > 1) {
+            button("التالي", false, () -> habits(1));
+            button("السابق", false, () -> habits(-1));
+        }
+        button("إغلاق", false, this::finish);
     }
 
     private void review(boolean revealed) {
@@ -207,7 +255,12 @@ public final class WidgetPanel extends Activity {
             button("إغلاق", true, this::finish);
             return;
         }
-        var card = items.optJSONObject(0);
+        JSONObject chosen = items.optJSONObject(0);
+        if (reviewItem != null) for (int index = 0; index < items.length(); index++) {
+            var candidate = items.optJSONObject(index);
+            if (reviewItem.equals(candidate.optString("id"))) { chosen = candidate; break; }
+        }
+        var card = chosen;
         text(items.length() + " بطاقات متبقية", 12, muted());
         text(card.optString("title"), 19, ink());
         if (revealed) {
@@ -215,6 +268,7 @@ public final class WidgetPanel extends Activity {
             button("تم · البطاقة التالية", true, () -> {
                 try {
                     if (WidgetQueue.enqueue(this, scope, "knowledge", card.optString("id"), null)) {
+                        reviewItem = null;
                         Widgets.refresh(this);
                         review(false);
                     } else finish();
@@ -232,8 +286,7 @@ public final class WidgetPanel extends Activity {
         if (!scope.equals(WidgetQueue.scope(this))) { finish(); return; }
         authenticated = true;
         pinAuthenticated = withPin;
-        if (addFirst) transaction(null);
-        else if (!withPin && WidgetBalance.reveal(this, scope)) finish();
+        if (WidgetBalance.reveal(this, scope)) finish();
         else balance();
     }
 
@@ -315,7 +368,7 @@ public final class WidgetPanel extends Activity {
             button("إعدادات المنبّهات والتذكيرات", false, () -> NotificationSetup.open(this, "alarms"));
         }
         try {
-            var balances = financeData().optJSONArray("balances");
+            var balances = financeData(true).optJSONArray("balances");
             if (balances == null || balances.length() == 0) text("مفيش محافظ مضافة للإجمالي.", 14, muted());
             else for (int index = 0; index < balances.length(); index++) {
                 var row = balances.getJSONObject(index);
@@ -324,7 +377,7 @@ public final class WidgetPanel extends Activity {
                 catch (IllegalArgumentException ignored) { format = NumberFormat.getNumberInstance(Locale.forLanguageTag("ar-EG")); }
                 text(format.format(row.getDouble("amount")), 25, ink()).setTypeface(null, Typeface.BOLD);
             }
-            button("إضافة معاملة", true, () -> transaction(null));
+            button("إضافة معاملة", true, this::transaction);
             if (pinAuthenticated && canUseBiometric()) {
                 var config = WidgetPin.read(this, scope);
                 boolean biometricEnabled = config != null && config.optBoolean("biometric");
@@ -393,12 +446,13 @@ public final class WidgetPanel extends Activity {
         return wrapper;
     }
 
-    private void transaction(String error) {
-        financeVisible = true;
+    private void transaction() {
+        financeVisible = false;
         start("إضافة معاملة");
-        JSONArray wallets;
-        try { wallets = financeData().optJSONArray("wallets"); }
-        catch (Exception failure) { wallets = null; }
+        JSONObject dataSnapshot;
+        try { dataSnapshot = financeData(false); }
+        catch (Exception failure) { dataSnapshot = new JSONObject(); }
+        var wallets = dataSnapshot.optJSONArray("wallets");
         if (wallets == null || wallets.length() == 0) {
             text("أضف محفظة أولًا من التطبيق.", 15, muted());
             button("إغلاق", false, this::finish);
@@ -410,9 +464,14 @@ public final class WidgetPanel extends Activity {
             var wallet = wallets.optJSONObject(i);
             labels[i] = wallet.optString("name") + " · " + wallet.optString("currency");
         }
-        text("المحفظة", 12, muted());
+        var tabs = new LinearLayout(this);
+        tabs.setOrientation(LinearLayout.HORIZONTAL);
+        tabs.setPadding(0, 0, 0, dp(10));
+        body.addView(tabs, new LinearLayout.LayoutParams(-1, -2));
+        var chosenType = new int[]{0};
+        var tabButtons = new Button[3];
+        var sourceLabel = text("المحفظة", 12, muted());
         var wallet = select(labels);
-        var type = select(new String[]{"مصروف", "دخل", "تحويل بين المحافظ"});
         var destination = select(labels);
         destination.setPrompt("إلى محفظة");
         var feeKind = select(new String[]{"رسوم تحويل · اختياري", "رسوم سحب · اختياري"});
@@ -446,13 +505,19 @@ public final class WidgetPanel extends Activity {
             option.setOnClickListener(view -> { priority[0] = selected; markPriority.run(); });
         }
         markPriority.run();
-        JSONArray catalog;
-        try { catalog = financeData().optJSONArray("categories"); }
-        catch (Exception unavailable) { catalog = null; }
+        var catalog = dataSnapshot.optJSONArray("categories");
         final JSONArray categories = catalog == null ? new JSONArray() : catalog;
-        type.setOnItemSelectedListener(selection(() -> {
-            boolean spending = type.getSelectedItemPosition() == 0;
-            boolean transfer = type.getSelectedItemPosition() == 2;
+        Runnable applyTab = () -> {
+            boolean spending = chosenType[0] == 0;
+            boolean transfer = chosenType[0] == 2;
+            sourceLabel.setText(transfer ? "من محفظة" : "المحفظة");
+            for (int index = 0; index < tabButtons.length; index++) {
+                var tab = tabButtons[index];
+                boolean selected = index == chosenType[0];
+                tab.setSelected(selected);
+                tab.setTextColor(selected ? Color.WHITE : ink());
+                tab.setBackground(selected ? shape(0xff1553a4, 11) : inputSurface(false));
+            }
             destination.setVisibility(transfer ? View.VISIBLE : View.GONE);
             feeKind.setVisibility(transfer ? View.VISIBLE : View.GONE);
             fee.setVisibility(transfer ? View.VISIBLE : View.GONE);
@@ -469,7 +534,21 @@ public final class WidgetPanel extends Activity {
                 @Override public View getDropDownView(int position, View view, android.view.ViewGroup parent) { return categoryRow(getItem(position), true); }
             });
             priorities.setVisibility(spending ? View.VISIBLE : View.GONE);
-        }));
+        };
+        String[] types = {"مصروف", "إيداع", "تحويل"};
+        for (int index = 0; index < types.length; index++) {
+            int selected = index;
+            var tab = new Button(this);
+            tab.setAllCaps(false);
+            tab.setText(types[index]);
+            tab.setTextSize(13);
+            var params = new LinearLayout.LayoutParams(0, dp(44), 1);
+            params.setMarginEnd(dp(4));
+            tabs.addView(tab, params);
+            tabButtons[index] = tab;
+            tab.setOnClickListener(view -> { if (chosenType[0] != selected) { chosenType[0] = selected; applyTab.run(); } });
+        }
+        applyTab.run();
         category.setOnItemSelectedListener(selection(() -> {
             if (!(category.getSelectedItem() instanceof JSONObject node)) return;
             priority[0] = java.util.List.of(codes).indexOf(node.optString("priority", "normal"));
@@ -477,9 +556,9 @@ public final class WidgetPanel extends Activity {
             markPriority.run();
         }));
         var note = field("وصف اختياري", InputType.TYPE_CLASS_TEXT, 400);
-        var status = text(error == null ? "" : error, 13, muted());
+        var status = text("", 13, muted());
         button("حفظ المعاملة", true, () -> {
-            if (!authenticated) return;
+            if (!scope.equals(WidgetQueue.scope(this))) { finish(); return; }
             String value = WidgetPin.pinDigits(amount.getText()).trim().replace('٫', '.').replace(',', '.');
             if (!value.matches("(?:[0-9]+(?:\\.[0-9]{0,2})?|\\.[0-9]{1,2})") || new BigDecimal(value).signum() <= 0
                 || new BigDecimal(value).compareTo(new BigDecimal("999999999999")) > 0) {
@@ -487,7 +566,7 @@ public final class WidgetPanel extends Activity {
                 return;
             }
             try {
-                int selected = type.getSelectedItemPosition();
+                int selected = chosenType[0];
                 String source = choices.getJSONObject(wallet.getSelectedItemPosition()).getString("id");
                 var data = new JSONObject().put("amount", value).put("type", selected == 0 ? "expense" : selected == 1 ? "income" : "transfer")
                     .put("note", note.getText().toString());
