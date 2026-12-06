@@ -52,7 +52,7 @@ function hzRpc(operation, account, payload) {
     case 'shared.retireLegacy': return retireLegacyWorkspace_(account);
     case 'shared.broker':
       sharedSession_(account);
-      if (!['/vault/folder', '/picker', '/photos/begin', '/photos/status', '/photos/end', '/photos/selection', '/calendar/birthday'].includes(payload?.path)) {
+      if (!['/vault/folder', '/picker', '/photos/begin', '/photos/status', '/photos/end', '/photos/selection', '/calendar/birthday', '/contacts/list', '/contacts/upsert'].includes(payload?.path)) {
         throw new Error('إجراء ربط غير مدعوم');
       }
       return sharedBroker_(payload.path, payload.data);
