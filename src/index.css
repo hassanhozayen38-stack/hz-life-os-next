@@ -281,6 +281,38 @@ html[data-reduced-motion="true"] *::after {
   user-select: none;
 }
 
+@keyframes hz-cloud-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+
+@keyframes hz-sync-pop {
+  0% {
+    transform: scale(0.72);
+    opacity: 0.45;
+  }
+  60% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.hz-cloud-idle {
+  animation: hz-cloud-float 2.8s ease-in-out infinite;
+}
+
+.hz-cloud-synced {
+  animation: hz-sync-pop 0.36s cubic-bezier(0.22, 1, 0.36, 1) 1, hz-cloud-float 3.6s ease-in-out 0.4s infinite;
+}
+
 html.dark[data-accent]:not([data-accent="sky"]) .bookshelf-ledge {
   background: linear-gradient(180deg, var(--hz-raised) 0%, var(--hz-surface) 52%, var(--hz-inset) 100%);
 }

@@ -22,7 +22,11 @@ export function buildReminders(input: {
   const reminders: Reminder[] = [];
   const add = (app: string, item: string, title: string, date: string, time = '09:00', suffix = '') => {
     const at = dateTime(date, time);
-    if (at > now - (app === 'finances' ? 15 * 60_000 : 60_000)) reminders.push({ id: `${app}:${item}:${date}${suffix}`, app, item, title, at });
+    if (at > now - (app === 'finances' ? 15 * 60_000 : 60_000)) {
+      reminders.push({ id: `${app}:${item}:${date}${suffix}`, app, item, title, at });
+      return true;
+    }
+    return false;
   };
 
   for (const task of input.tasks) {
@@ -49,11 +53,12 @@ export function buildReminders(input: {
     }
   }
   for (const debt of input.debts) {
+    if (debt.deletedAt) continue;
     const installments = debtBalance(debt, input.transactions ?? []).installments;
     const time = debt.paymentPlan ? debt.reminderTime : debt.reminderTime ?? '09:00';
     if (!time) continue;
     for (const row of installments) {
-      if (isDebtDate(row.dueDate)) add('finances', debt.id, 'موعد سداد دين أو قسط', row.dueDate, time, ':installment');
+      if (isDebtDate(row.dueDate) && add('finances', debt.id, 'موعد سداد دين أو قسط', row.dueDate, time, ':installment')) break;
     }
   }
   for (const book of input.books) {

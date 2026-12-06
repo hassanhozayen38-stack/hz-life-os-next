@@ -296,26 +296,71 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   const [uiState, setUiState] = useState<SimulatedUiState>('normal');
 
   const [settings, setSettings] = useVaultValue(vault, 'preferences', DEVICE_SETTINGS);
-  const [sync, setSync] = useState<SyncState>(() => demo ? INITIAL_SYNC : {
+  const [sync, setSync] = useState<SyncState>(() => demo ? { ...INITIAL_SYNC, syncing: false, synced: false } : {
     connected: Boolean(account),
     email: account?.email,
     workspaceName: 'HZ Life OS',
     driveFolder: window.hzGoogle?.shared || window.hzGoogle?.cloud ? 'My Drive / HZ Life OS · المساحة المشتركة' : 'My Drive / HZ Life OS',
     pendingCount: 0,
     offline: !navigator.onLine,
+    syncing: Boolean(account && navigator.onLine),
+    synced: false,
     lastSyncAt: localStorage.getItem('hz-last-sync.' + scope) ?? 'لم تبدأ المزامنة',
     devices: [],
   });
   const [googleEvents, setGoogleEvents] = useState<CalendarEventItem[]>([]);
+  const activeSyncsRef = useRef(0);
   const syncNow = useCallback(async () => {
-    if (!account || demo) return;
+    if (demo) {
+      activeSyncsRef.current += 1;
+      setSync(previous => ({ ...previous, syncing: true, offline: false, syncError: undefined }));
+      try {
+        await new Promise(resolve => window.setTimeout(resolve, 450));
+        const lastSyncAt = new Date().toLocaleString('ar-EG');
+        setSync(previous => ({
+          ...previous,
+          lastSyncAt,
+          pendingCount: 0,
+          offline: false,
+          synced: true,
+          syncError: undefined,
+          syncing: activeSyncsRef.current > 1,
+        }));
+      } finally {
+        activeSyncsRef.current = Math.max(0, activeSyncsRef.current - 1);
+        if (activeSyncsRef.current === 0) setSync(previous => previous.syncing ? { ...previous, syncing: false } : previous);
+      }
+      return;
+    }
+    if (!account) return;
+    if (!navigator.onLine) {
+      setSync(previous => ({ ...previous, offline: true, syncing: false }));
+      return;
+    }
+    activeSyncsRef.current += 1;
+    setSync(previous => ({ ...previous, syncing: true, offline: false }));
     try {
       await vault.sync('drive', googleTarget(account));
       const lastSyncAt = new Date().toLocaleString('ar-EG');
       localStorage.setItem('hz-last-sync.' + scope, lastSyncAt);
-      setSync(previous => ({ ...previous, lastSyncAt, offline: false, syncError: undefined }));
+      setSync(previous => ({
+        ...previous,
+        lastSyncAt,
+        offline: false,
+        synced: true,
+        syncError: undefined,
+        syncing: activeSyncsRef.current > 1,
+      }));
     } catch (error) {
-      setSync(previous => ({ ...previous, offline: !navigator.onLine, syncError: (error as Error).message }));
+      setSync(previous => ({
+        ...previous,
+        offline: !navigator.onLine,
+        syncError: (error as Error).message,
+        syncing: activeSyncsRef.current > 1,
+      }));
+    } finally {
+      activeSyncsRef.current = Math.max(0, activeSyncsRef.current - 1);
+      if (activeSyncsRef.current === 0) setSync(previous => previous.syncing ? { ...previous, syncing: false } : previous);
     }
   }, [account, demo, scope, vault]);
   const reloadFolder = useCallback(async (selected = directory) => {
@@ -382,6 +427,18 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     window.addEventListener('focus', refresh);
     return () => { clearInterval(timer); window.removeEventListener('focus', refresh); };
   }, [demo, directory, reloadFolder]);
+
+  useEffect(() => {
+    if (demo) return;
+    const onOffline = () => setSync(previous => ({ ...previous, offline: true, syncing: false }));
+    const onOnline = () => setSync(previous => ({ ...previous, offline: false }));
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [demo]);
 
   useEffect(() => {
     if (!account) return;
@@ -1455,7 +1512,7 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   const syncView: SyncState = {
     ...sync,
     syncError: vaultSaveError ?? sync.syncError,
-    pendingCount: account ? vault.pendingFor('drive') : 0,
+    pendingCount: account ? vault.pendingFor('drive') : demo ? sync.pendingCount : 0,
     conflictFile: conflict ? {
       path: conflict.local?.path ?? conflict.external?.path ?? conflict.key,
       externalEditor: 'Markdown',

@@ -302,11 +302,12 @@ export function SyncSettingsApp() {
               ) : (
                 <button
                   type="button"
+                  disabled={Boolean(sync.syncing)}
                   onClick={() => void syncNow()}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>مزامنة الآن</span>
+                  <RefreshCw className={`w-3.5 h-3.5 ${sync.syncing ? 'animate-spin' : ''}`} />
+                  <span>{sync.syncing ? 'جارٍ المزامنة...' : 'مزامنة الآن'}</span>
                 </button>
               )}
             </div>

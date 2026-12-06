@@ -102,16 +102,44 @@ test('a widget receipt or payment uses the shared ledger once and keeps contact 
   assert.equal(walletBalances([wallet], vault.read('transactions', []))[0].balance, 989.75);
 });
 
-test('reminders reflect only outstanding installments and auto contact logs do not schedule a new follow-up', () => {
-  const future = '2099-06-05';
-  const conditional: DebtItem = { ...principal, paymentPlan: [{ dueDate: future, amountCents: 290_000 }] };
+test('reminders reflect only the current outstanding installment and auto contact logs do not schedule a new follow-up', () => {
+  const first = '2099-06-05';
+  const second = '2099-07-05';
+  const third = '2099-08-05';
+  const conditional: DebtItem = {
+    ...principal,
+    paymentPlan: [
+      { dueDate: first, amountCents: 100_000 },
+      { dueDate: second, amountCents: 100_000 },
+      { dueDate: third, amountCents: 90_000 },
+    ],
+  };
   const person: PersonItem = { id: 'contact', name: 'Quick contact', relation: 'غير مصنّف',
     color: '#000', lastContactDate: '', nextFollowUpDate: '', logs: [] };
   const base = { tasks: [], events: [], habits: [], people: [person], books: [], flashcards: [],
     timer: { mode: 'focus', running: false } as Parameters<typeof buildReminders>[0]['timer'] };
   const reminders = buildReminders({ ...base, debts: [conditional] });
   assert.equal(reminders.length, 1);
-  assert.equal(reminders[0].at, new Date(future + 'T10:00').valueOf());
+  assert.equal(reminders[0].at, new Date(first + 'T10:00').valueOf());
+  const afterFirstPaid = buildReminders({ ...base, debts: [conditional], transactions: [row(1000)] });
+  assert.equal(afterFirstPaid.length, 1);
+  assert.equal(afterFirstPaid[0].at, new Date(second + 'T10:00').valueOf());
+  const withPastInstallment: DebtItem = {
+    ...conditional,
+    paymentPlan: [
+      { dueDate: '2020-01-05', amountCents: 100_000 },
+      { dueDate: second, amountCents: 100_000 },
+      { dueDate: third, amountCents: 90_000 },
+    ],
+  };
+  const upcomingOnly = buildReminders({ ...base, debts: [withPastInstallment] });
+  assert.equal(upcomingOnly.length, 1);
+  assert.equal(upcomingOnly[0].at, new Date(second + 'T10:00').valueOf());
+  const legacy: DebtItem = { ...principal, paymentPlan: undefined, nextDueDate: first, installmentAmount: 500 };
+  const legacyReminders = buildReminders({ ...base, debts: [legacy] });
+  assert.equal(legacyReminders.length, 1);
+  assert.equal(legacyReminders[0].at, new Date(first + 'T10:00').valueOf());
+  assert.deepEqual(buildReminders({ ...base, debts: [{ ...conditional, deletedAt: 'now' }] }), []);
   assert.deepEqual(buildReminders({ ...base, debts: [conditional], transactions: [row(2900)] }), []);
   assert.deepEqual(buildReminders({ ...base, debts: [{ ...conditional, reminderTime: undefined }] }), []);
   const vault = new MarkdownVault('contacts', false);

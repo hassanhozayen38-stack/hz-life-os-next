@@ -1,6 +1,7 @@
 import { decodeBase64, encodeBase64, isAttachmentPath, decodeRecord, indexFiles, sameFile, type VaultFile } from './markdown';
 import { nativeRequest } from './platform';
 import { webRpc, type GoogleAccount } from './google';
+import { clearDriveCache, readDriveCache, syncDriveEntries, writeDriveCache, type DriveFileMeta } from './driveCache';
 import type { VaultTarget } from './vault';
 
 interface NativeSession {
@@ -11,6 +12,8 @@ interface NativeSession {
 const broker = (import.meta.env.VITE_GOOGLE_BROKER_URL as string | undefined)?.replace(/\/$/, '');
 export const nativeGoogleConfigured = Boolean(broker);
 let access: { account: string; token: string; expires: number } | undefined;
+const tokenInFlight = new Map<string, Promise<string>>();
+const folderCache = new Map<string, string>();
 
 async function brokerRequest<T>(path: string, data: unknown): Promise<T> {
   const shared = window.hzGoogle?.shared && window.hzGoogle.account;
@@ -57,18 +60,24 @@ export async function connectNativeGoogle(): Promise<GoogleAccount | undefined> 
 
 async function tokenFor(account: string) {
   if (access?.account === account && access.expires > Date.now() + 90_000) return access.token;
-  let refreshed: { accessToken: string; expiresIn: number };
-  if (window.hzGoogle?.cloud) {
-    refreshed = await brokerRequest('/web/access', { account });
-  } else if (window.hzGoogle?.shared) {
-    refreshed = await webRpc('shared.access', account);
-  } else {
-    const saved = await readSession();
-    if (!saved || saved.account.id !== account) throw new Error('تغيّر الحساب النشط. أعد فتح المساحة.');
-    refreshed = await brokerRequest('/oauth/refresh', { refreshToken: saved.refreshToken });
-  }
-  access = { account, token: refreshed.accessToken, expires: Date.now() + refreshed.expiresIn * 1000 };
-  return access.token;
+  const existing = tokenInFlight.get(account);
+  if (existing) return existing;
+  const pending = (async () => {
+    let refreshed: { accessToken: string; expiresIn: number };
+    if (window.hzGoogle?.cloud) {
+      refreshed = await brokerRequest('/web/access', { account });
+    } else if (window.hzGoogle?.shared) {
+      refreshed = await webRpc('shared.access', account);
+    } else {
+      const saved = await readSession();
+      if (!saved || saved.account.id !== account) throw new Error('تغيّر الحساب النشط. أعد فتح المساحة.');
+      refreshed = await brokerRequest('/oauth/refresh', { refreshToken: saved.refreshToken });
+    }
+    access = { account, token: refreshed.accessToken, expires: Date.now() + refreshed.expiresIn * 1000 };
+    return access.token;
+  })().finally(() => { tokenInFlight.delete(account); });
+  tokenInFlight.set(account, pending);
+  return pending;
 }
 
 export type UpdatePlatform = 'android' | 'linux' | 'windows';
@@ -116,12 +125,17 @@ const folderMime = 'application/vnd.google-apps.folder';
 const filePath = '/drive/v3/files';
 
 async function folder(account: string) {
+  const cached = folderCache.get(account);
+  if (cached) return cached;
   const matches = await pages<{ id: string }>(account, filePath, {
     q: `trashed = false and mimeType = '${folderMime}' and appProperties has { key='hzRole' and value='${folderRole}' }`,
     fields: 'files(id),nextPageToken', orderBy: 'createdTime',
   }, 'files');
   if (matches.length > 1) throw new Error('يوجد أكثر من مجلد HZ Life OS في Drive. يلزم تسوية المجلدات.');
-  if (matches.length) return matches[0].id;
+  if (matches.length) {
+    folderCache.set(account, matches[0].id);
+    return matches[0].id;
+  }
   const generated = await driveRequest(account, filePath + '/generateIds', { count: '1', space: 'drive', type: 'files' });
   const { ids: [candidate] } = await generated.json();
   const { id } = await brokerRequest<{ id: string }>('/vault/folder', { candidate, accessToken: await tokenFor(account) });
@@ -136,27 +150,42 @@ async function folder(account: string) {
     const metadata = await response.json();
     if (metadata.trashed || metadata.mimeType !== folderMime || metadata.appProperties?.hzRole !== folderRole) throw error;
   }
+  folderCache.set(account, id);
   return id;
 }
 
 async function getFiles(account: string, root: string) {
-  const metadata = await pages<{ id: string; name: string; appProperties?: { hzDirectory?: string; hzRole?: string } }>(account, filePath, {
-    q: `'${root}' in parents and trashed = false`, fields: 'files(id,name,appProperties),nextPageToken', pageSize: '1000',
-  }, 'files');
-  const files: Array<{ file: VaultFile; id: string; etag?: string }> = [];
+  const [metadata, cached] = await Promise.all([
+    pages<{ id: string; name: string; version?: string; md5Checksum?: string; appProperties?: { hzDirectory?: string; hzRole?: string } }>(account, filePath, {
+      q: `'${root}' in parents and trashed = false`,
+      fields: 'files(id,name,appProperties,version,md5Checksum),nextPageToken',
+      pageSize: '1000',
+    }, 'files'),
+    readDriveCache(account),
+  ]);
+  const valid: DriveFileMeta[] = [];
   for (const item of metadata) {
     if (item.appProperties?.hzRole === photoRole) continue;
     const directory = item.appProperties?.hzDirectory;
     const path = directory ? directory + '/' + item.name : item.name;
     const image = isAttachmentPath(path);
     if (!image && !path.endsWith('.md')) continue;
-    const response = await driveRequest(account, filePath + '/' + item.id, { alt: 'media' });
-    files.push({
+    valid.push({
       id: item.id,
-      etag: response.headers.get('etag') ?? undefined,
-      file: { path, text: image ? encodeBase64(await response.arrayBuffer()) : await response.text() },
+      path,
+      version: item.version !== undefined ? String(item.version) : undefined,
+      md5Checksum: item.md5Checksum,
+      image,
     });
   }
+  const { files, entries } = await syncDriveEntries(valid, cached, async item => {
+    const response = await driveRequest(account, filePath + '/' + item.id, { alt: 'media' });
+    return {
+      etag: response.headers.get('etag') ?? undefined,
+      text: item.image ? encodeBase64(await response.arrayBuffer()) : await response.text(),
+    };
+  }, 8);
+  void writeDriveCache(account, entries);
   return files;
 }
 
@@ -178,31 +207,67 @@ export async function nativeGoogleRpc(operation: string, account: string, payloa
     }
     return brokerRequest('/photos/' + operation.slice(7), auth);
   }
-  if (operation === 'drive.list') return (await getFiles(account, await folder(account))).map(result => result.file);
+  if (operation === 'drive.list') {
+    try {
+      return (await getFiles(account, await folder(account))).map(result => result.file);
+    } catch (error) {
+      if ((error as Error & { status?: number }).status === 404 && folderCache.has(account)) {
+        folderCache.delete(account);
+        return (await getFiles(account, await folder(account))).map(result => result.file);
+      }
+      throw error;
+    }
+  }
   if (operation === 'drive.write') {
     const root = await folder(account);
     const current = new Map((await getFiles(account, root)).map(item => [decodeRecord(item.file).key, item]));
     const changes = payload as Parameters<VaultTarget['write']>[0];
     indexFiles(changes.flatMap(change => change.after ? [change.after] : []));
     for (const change of changes) {
-      if (!sameFile(current.get(change.key)?.file, change.before)) throw new Error('تغيّر ملف Drive أثناء المزامنة. ستُعاد المحاولة.');
-    }
-    for (const { key, after } of changes) {
-      const existing = current.get(key);
-      const headers = new Headers();
-      if (existing?.etag) headers.set('If-Match', existing.etag);
-      if (!after) {
-        headers.set('Content-Type', 'application/json');
-        await driveRequest(account, filePath + '/' + existing!.id, {}, { method: 'PATCH', headers, body: '{"trashed":true}' });
-        continue;
+      if (!sameFile(current.get(change.key)?.file, change.before)) {
+        clearDriveCache(account);
+        throw new Error('تغيّر ملف Drive أثناء المزامنة. ستُعاد المحاولة.');
       }
-      const parts = after.path.split('/');
-      const name = parts.pop()!;
-      const image = isAttachmentPath(after.path);
-      const mimeType = image ? 'image/jpeg' : 'text/markdown';
-      const meta = { name, mimeType, appProperties: { hzDirectory: parts.join('/') || null }, ...(existing ? {} : { parents: [root] }) };
-      await driveRequest(account, '/upload' + filePath + (existing ? '/' + existing.id : ''), { uploadType: 'multipart' },
-        { method: existing ? 'PATCH' : 'POST', ...multipartFile(meta, mimeType, image ? decodeBase64(after.text) : after.text, headers) });
+    }
+    const entries = { ...(await readDriveCache(account)) };
+    try {
+      for (const { key, after } of changes) {
+        const existing = current.get(key);
+        const headers = new Headers();
+        if (existing?.etag) headers.set('If-Match', existing.etag);
+        if (!after) {
+          headers.set('Content-Type', 'application/json');
+          await driveRequest(account, filePath + '/' + existing!.id, {}, { method: 'PATCH', headers, body: '{"trashed":true}' });
+          delete entries[existing!.id];
+          continue;
+        }
+        const parts = after.path.split('/');
+        const name = parts.pop()!;
+        const image = isAttachmentPath(after.path);
+        const mimeType = image ? 'image/jpeg' : 'text/markdown';
+        const meta = { name, mimeType, appProperties: { hzDirectory: parts.join('/') || null }, ...(existing ? {} : { parents: [root] }) };
+        const response = await driveRequest(account, '/upload' + filePath + (existing ? '/' + existing.id : ''),
+          { uploadType: 'multipart', fields: 'id,version,md5Checksum' },
+          { method: existing ? 'PATCH' : 'POST', ...multipartFile(meta, mimeType, image ? decodeBase64(after.text) : after.text, headers) });
+        const saved = await response.json() as { id?: string; version?: string | number; md5Checksum?: string };
+        const id = saved.id ?? existing?.id;
+        if (id && saved.version !== undefined) {
+          entries[id] = {
+            id,
+            path: after.path,
+            version: String(saved.version),
+            md5Checksum: saved.md5Checksum,
+            etag: response.headers.get('etag') ?? undefined,
+            text: after.text,
+          };
+        } else if (id) {
+          delete entries[id];
+        }
+      }
+      void writeDriveCache(account, entries);
+    } catch (error) {
+      clearDriveCache(account);
+      throw error;
     }
     return true;
   }

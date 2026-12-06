@@ -310,6 +310,7 @@ export interface DebtItem {
   paymentPlan?: DebtInstallment[];
   planPaymentIds?: string[];
   reminderTime?: string;
+  deletedAt?: string;
 }
 
 export interface PersonContactLog {
@@ -381,6 +382,8 @@ export interface SyncState {
   lastSyncAt: string;
   pendingCount: number;
   offline: boolean;
+  syncing?: boolean;
+  synced?: boolean;
   syncError?: string;
   conflictFile?: {
     path: string;

@@ -6,11 +6,16 @@ import {
   AlertTriangle,
   Bell,
   Clock,
+  Cloud,
+  CloudAlert,
+  CloudCheck,
+  CloudOff,
   Command,
   Eye,
   EyeOff,
   Grid2x2,
   Keyboard,
+  Loader2,
   Moon,
   Plus,
   Search,
@@ -59,11 +64,56 @@ export function Shell({ children }: { children: React.ReactNode }) {
     addInboxCapture,
     focusTimer,
     startPauseFocus,
+    sync,
+    syncNow,
   } = useLifeOS();
 
+  const [manualSyncing, setManualSyncing] = useState(false);
   const currentMeta = getAppMeta(activeApp);
   const unreadNotifCount = notifications.filter((n) => n.status === 'upcoming').length;
   const dockApps = APP_REGISTRY.filter((a) => a.dockFavorite);
+
+  const isOffline = sync.offline || uiState === 'offline';
+  const hasSyncError = Boolean((sync.connected && (sync.syncError || sync.conflictFile)) || uiState === 'error');
+  const isSyncing = Boolean(manualSyncing || sync.syncing);
+  const isSynced = Boolean(sync.connected && !isOffline && !hasSyncError && !isSyncing && sync.pendingCount === 0 && sync.synced);
+
+  const handleHeaderSyncClick = async () => {
+    if (!sync.connected) {
+      navigateToApp('settings');
+      return;
+    }
+    if (sync.conflictFile) {
+      navigateToApp('settings');
+      return;
+    }
+    if (isSyncing) return;
+    setManualSyncing(true);
+    try {
+      await Promise.all([
+        syncNow(),
+        new Promise(resolve => window.setTimeout(resolve, 420)),
+      ]);
+    } finally {
+      setManualSyncing(false);
+    }
+  };
+
+  const syncTitle = isSyncing
+    ? 'جارٍ المزامنة الآن...'
+    : !sync.connected
+      ? 'المزامنة السحابية غير مرتبطة — افتح إعدادات المزامنة'
+      : isOffline
+        ? 'غير متصل بالإنترنت — تعديلاتك محفوظة محليًا'
+        : sync.conflictFile
+          ? 'يوجد تعارض مزامنة — افتح الإعدادات للمراجعة'
+          : hasSyncError
+            ? `تعذّر إكمال المزامنة — اضغط لإعادة المحاولة`
+            : sync.pendingCount > 0
+              ? `توجد ${sync.pendingCount} تعديلات بانتظار المزامنة — اضغط للمزامنة الآن`
+              : isSynced
+                ? `متزامن · آخر مزامنة: ${sync.lastSyncAt} — اضغط للمزامنة الآن`
+                : 'اضغط للمزامنة مع Google Drive الآن';
 
   return (
     <div className="min-h-screen flex flex-col overflow-x-clip bg-canvas text-slate-900 dark:text-slate-100">
@@ -109,6 +159,39 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => void handleHeaderSyncClick()}
+              aria-label={syncTitle}
+              aria-busy={isSyncing}
+              title={syncTitle}
+              data-sync-state={isSyncing ? 'syncing' : !sync.connected ? 'local' : isOffline ? 'offline' : hasSyncError ? 'error' : isSynced ? 'synced' : 'pending'}
+              className={`relative h-9 w-9 rounded-lg border flex items-center justify-center transition-colors shrink-0 ${
+                isSyncing
+                  ? 'border-slate-300 dark:border-slate-700 bg-subtle text-slate-400 dark:text-slate-400'
+                  : isSynced
+                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/15'
+                    : hasSyncError
+                      ? 'border-rose-500/35 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15'
+                      : 'border-slate-200 dark:border-slate-800 hover:bg-muted dark:hover:bg-strong/80 text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              {isSyncing ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : !sync.connected || isOffline ? (
+                <CloudOff className="w-4 h-4" />
+              ) : hasSyncError ? (
+                <CloudAlert className="w-4 h-4" />
+              ) : isSynced ? (
+                <CloudCheck className="w-4 h-4 hz-cloud-synced" />
+              ) : (
+                <Cloud className="w-4 h-4 hz-cloud-idle" />
+              )}
+              {!isSyncing && sync.connected && !isOffline && !hasSyncError && sync.pendingCount > 0 && (
+                <span className="absolute -top-0.5 -left-0.5 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-surface" aria-hidden="true" />
+              )}
+            </button>
 
             <button
               type="button"

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ChevronLeft, ContactRound, Plus, Trash2, Wallet, X } from 'lucide-react';
+import { ChevronLeft, ContactRound, Plus, Wallet, X } from 'lucide-react';
 import { DateField, TimeField } from '../components/DateTimePicker';
 import { ContactFields, useContactForm } from '../components/ContactFields';
 import { ThemedSelect } from '../components/Picker';
@@ -35,12 +35,7 @@ export function DebtBoard({ readOnly, hidden, add, pay, focused }: {
         </button>)}
         <button type="button" className={secondary} onClick={() => setProfileEditor('new')}>إضافة ملف شخص</button>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={secondary} onClick={() => navigateToApp('settings', { focusItemId: 'trash-debts' })}>
-          <Trash2 className="me-1 inline size-4" />سلة الديون
-        </button>
-        <button type="button" className={primary} onClick={add}><Plus className="me-1 inline size-4" />إضافة دين</button>
-      </div>
+      <button type="button" className={primary} onClick={add}><Plus className="me-1 inline size-4" />إضافة دين</button>
     </div>}
     {!debts.length && <p className="rounded-2xl bg-surface p-5 text-sm text-slate-500">مفيش خطط ديون مسجلة.</p>}
     {(['owed_to_me', 'i_owe'] as const).map(direction => {
