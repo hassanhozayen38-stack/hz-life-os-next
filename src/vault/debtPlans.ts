@@ -1,4 +1,4 @@
-import { contactPhone, contactRelations, findExistingContact, type ContactDetails } from '../utils/contacts';
+import { contactEmails, contactPhone, contactPhones, contactRelations, dedupeEmails, dedupePhones, findExistingContact, type ContactDetails } from '../utils/contacts';
 import type { DebtInstallment, DebtItem, DebtProfile, PersonItem, TransactionItem } from '../types/lifeos';
 import type { MarkdownVault } from './vault';
 
@@ -156,10 +156,17 @@ export function saveDebtContact(vault: MarkdownVault, identity: DebtContactInput
   if (match && !selected) {
     // A matching name and number can reuse an existing contact without wiping fields omitted in a new form.
     const relations = [...new Set([...contactRelations(match), ...(details.relations ?? [])])];
+    const mergedPhones = dedupePhones([...contactPhones(match), ...contactPhones(details)]);
+    const mergedEmails = dedupeEmails([...contactEmails(match), ...contactEmails(details)]);
     Object.assign(person, { color: match.color, lastContactDate: match.lastContactDate,
       nextFollowUpDate: match.nextFollowUpDate, followUpDays: match.followUpDays,
       relations, relation: details.relations?.length ? details.relation : match.relation,
-      email: details.email ?? match.email, photo: details.photo ?? match.photo });
+      phone: mergedPhones[0]?.value, phones: mergedPhones.length ? mergedPhones : undefined,
+      email: mergedEmails[0]?.value, emails: mergedEmails.length ? mergedEmails : undefined,
+      phoneOrEmail: mergedPhones[0]?.value ?? mergedEmails[0]?.value,
+      photo: details.photo ?? match.photo,
+      googleContactResourceName: details.googleContactResourceName ?? match.googleContactResourceName,
+      googleContactSyncedAt: details.googleContactSyncedAt ?? match.googleContactSyncedAt });
     if (!details.birthday) {
       person.birthday = match.birthday;
       person.birthYear = match.birthYear;

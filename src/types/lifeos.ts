@@ -322,6 +322,16 @@ export interface PersonContactLog {
 
 export type ContactRelation = 'صديق' | 'قريب' | 'زميل عمل' | 'عميل' | 'عائلة' | 'صديق مقرب' | 'عمل' | 'مرشد';
 
+export interface ContactPhone {
+  value: string;
+  label?: string;
+}
+
+export interface ContactEmail {
+  value: string;
+  label?: string;
+}
+
 export interface PersonItem {
   id: string;
   name: string;
@@ -337,8 +347,13 @@ export interface PersonItem {
   birthdayTracked?: boolean;
   phoneOrEmail?: string;
   phone?: string;
+  phones?: ContactPhone[];
   email?: string;
+  emails?: ContactEmail[];
   photo?: string;
+  googleContactResourceName?: string;
+  googleContactSyncedAt?: string;
+  syncToGoogleContacts?: boolean;
   linkedProjectId?: string;
   linkedTaskId?: string;
   logs: PersonContactLog[];

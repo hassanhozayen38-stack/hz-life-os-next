@@ -46,7 +46,7 @@ export function buildReminders(input: {
     }
   }
   for (const person of input.people) {
-    add('relationships', person.id, 'موعد متابعة', person.nextFollowUpDate);
+    if (person.nextFollowUpDate) add('relationships', person.id, 'موعد متابعة', person.nextFollowUpDate);
     if (person.birthday) {
       const date = birthdayOnOrAfter(person.birthday, TODAY_ISO);
       if (date) add('relationships', person.id, 'عيد ميلاد', date, '09:00', ':birthday');

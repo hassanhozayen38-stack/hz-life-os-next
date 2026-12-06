@@ -291,6 +291,12 @@ export async function nativeGoogleRpc(operation: string, account: string, payloa
   if (operation === 'calendar.birthday') {
     return brokerRequest('/calendar/birthday', { accessToken: await tokenFor(account), contact: payload });
   }
+  if (operation === 'contacts.list') {
+    return brokerRequest('/contacts/list', { accessToken: await tokenFor(account) });
+  }
+  if (operation === 'contacts.upsert') {
+    return brokerRequest('/contacts/upsert', { accessToken: await tokenFor(account), contact: payload });
+  }
   if (operation === 'calendar.list') {
     const { start, end } = payload as { start: string; end: string };
     return pages(account, '/calendar/v3/calendars/primary/events', {

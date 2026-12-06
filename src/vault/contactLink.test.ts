@@ -32,7 +32,7 @@ test('a matching name and normalized phone reuse the existing record and preserv
   const previous: PersonItem = { ...details, id: 'person-existing', color: '#f43f5e', nextFollowUpDate: '2027-04-20',
     followUpDays: 12, birthYear: 2000, logs: [{ id: 'log-old', date: '2026-11-02', note: 'Call', channel: 'phone' }] };
   vault.seed({ people: [previous] });
-  const next = finishContact({ ...contactDraft(), name: '  SYNTHETIC PERSON  ', phone: '٠١٠٠٠٠١٢٣٤٥', relations: ['صديق'] });
+  const next = finishContact({ ...contactDraft(), name: '  SYNTHETIC PERSON  ', phones: [{ value: '٠١٠٠٠٠١٢٣٤٥', label: 'جوال' }], relations: ['صديق'] });
   assert.ok(typeof next !== 'string');
   saveDebtContact(vault, { details: next }, plan);
   const contacts = vault.active<PersonItem>('people');

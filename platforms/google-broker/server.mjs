@@ -7,6 +7,7 @@ import { Firestore } from '@google-cloud/firestore';
 import { GoogleAuth } from 'google-auth-library';
 import { createNativeUpdates } from './native-updates.mjs';
 import { birthdayScope, createBirthdayCalendar } from './birthdays.mjs';
+import { contactsScope, createGoogleContacts } from './contacts.mjs';
 import { stringify } from 'yaml';
 
 const {
@@ -26,6 +27,7 @@ const nativeUpdates = createNativeUpdates({
   auth: new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] }),
 });
 const syncBirthday = createBirthdayCalendar({ db });
+const googleContacts = createGoogleContacts();
 const tickets = db.collection('hzOAuthTickets');
 const sessions = db.collection('hzWebSessions');
 const workspaces = db.collection('hzDriveWorkspaces');
@@ -214,7 +216,7 @@ async function startLogin(mode) {
   await tickets.doc(ticket).create({ mode, secret: sign(secret), verifier: seal(verifier), status: 'pending', expiresAt: new Date(Date.now() + 6 * 60_000) });
   const authorizationUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
   authorizationUrl.search = new URLSearchParams({
-    client_id: GOOGLE_CLIENT_ID, redirect_uri: redirectUri, response_type: 'code', scope: [...scopes, birthdayScope].join(' '),
+    client_id: GOOGLE_CLIENT_ID, redirect_uri: redirectUri, response_type: 'code', scope: [...scopes, birthdayScope, contactsScope].join(' '),
     access_type: 'offline', prompt: 'select_account consent', state: ticket,
     code_challenge: digest(verifier).toString('base64url'), code_challenge_method: 'S256',
   });
@@ -379,6 +381,14 @@ createServer(async (request, response) => {
     if (url.pathname === '/calendar/birthday') {
       const account = await googleIdentity(body.accessToken);
       return send(response, 200, await syncBirthday(account, body.accessToken, body.contact));
+    }
+    if (url.pathname === '/contacts/list') {
+      await googleIdentity(body.accessToken);
+      return send(response, 200, { contacts: await googleContacts.list(body.accessToken) });
+    }
+    if (url.pathname === '/contacts/upsert') {
+      await googleIdentity(body.accessToken);
+      return send(response, 200, { contact: await googleContacts.upsert(body.accessToken, body.contact) });
     }
     if (url.pathname === '/native/updates/check' || url.pathname === '/native/updates/download') {
       await googleIdentity(body.accessToken);

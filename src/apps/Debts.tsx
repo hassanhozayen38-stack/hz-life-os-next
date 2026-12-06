@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ChevronLeft, ContactRound, Plus, Wallet, X } from 'lucide-react';
+import { ChevronLeft, ContactRound, Link2, Plus, Wallet, X } from 'lucide-react';
 import { DateField, TimeField } from '../components/DateTimePicker';
 import { ContactFields, useContactForm } from '../components/ContactFields';
 import { ThemedSelect } from '../components/Picker';
@@ -9,7 +9,7 @@ import { useLifeOS } from '../store/LifeOSContext';
 import type { DebtItem, DebtProfile } from '../types/lifeos';
 import { formatCurrency, parseTransactionAmount, todayIso } from '../utils/lifeOsLogic';
 import { wholeNumber } from '../utils/taskReminders';
-import { contactDraft, finishContact } from '../utils/contacts';
+import { contactDraft, contactPhones, finishContact } from '../utils/contacts';
 import { debtBalance, isDebtDate, maxDebtInstallments, moneyCents, monthlyDebtDates,
   splitDebtCents, summarizeDebtPlans, validateDebtSchedule, type DebtTerms } from '../vault/debtPlans';
 
@@ -75,9 +75,18 @@ export function DebtBoard({ readOnly, hidden, add, pay, focused }: {
                     className={`rounded-2xl border bg-surface p-4 space-y-3 ${focused === debt.id ? 'border-sky-500' : 'border-slate-300/65 dark:border-slate-700'}`}>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="font-bold">{profile?.name ?? debt.person}</h3>
+                        <h3 className="flex items-center gap-1.5 font-bold">
+                          <span>{profile?.name ?? debt.person}</span>
+                          {!readOnly && contact?.googleContactResourceName && (
+                            <span title="مرتبط بـ Google Contacts" className="inline-flex items-center text-emerald-600 dark:text-emerald-400">
+                              <Link2 className="size-3.5" />
+                            </span>
+                          )}
+                        </h3>
                         <p className="text-sm text-slate-500">{debt.title}</p>
-                        {!readOnly && profile?.phone && <bdi className="text-xs text-slate-500">{profile.phone}</bdi>}
+                        {!readOnly && (contact ? contactPhones(contact).map((item, idx) => (
+                          <bdi key={item.value + idx} className="block text-xs text-slate-500">{item.value}{item.label ? ` · ${item.label}` : ''}</bdi>
+                        )) : profile?.phone ? <bdi className="text-xs text-slate-500">{profile.phone}</bdi> : null)}
                       </div>
                       {!readOnly && <button type="button" className={secondary} onClick={() => setEditing(debt)}>تعديل الخطة</button>}
                     </div>

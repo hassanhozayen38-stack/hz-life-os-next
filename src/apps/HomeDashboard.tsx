@@ -1,4 +1,4 @@
-import { contactRelations } from '../utils/contacts';
+import { contactRelations, isFollowUpDue } from '../utils/contacts';
 import React, { useMemo, useState } from 'react';
 import {
   ArrowUpLeft,
@@ -123,7 +123,7 @@ export function HomeDashboard() {
     [focusSessions]
   );
   const todayJournal = journalEntries.find((j) => j.date === TODAY_ISO);
-  const dueFollowups = people.filter((p) => p.nextFollowUpDate <= TODAY_ISO);
+  const dueFollowups = people.filter((p) => isFollowUpDue(p, TODAY_ISO));
   const upcomingNotifs = notifications.filter((n) => n.status === 'upcoming').length;
 
   const handleQuickAdd = (e: React.FormEvent) => {

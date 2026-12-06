@@ -1,4 +1,5 @@
 import { useGoogleBirthdays, type BirthdaySyncStatus } from '../vault/googleBirthdays';
+import { googleContactToDetails, matchLegacyDebtsToGoogleContacts, useGoogleContacts, type GoogleContactEntry, type GoogleContactsApi } from '../vault/googleContacts';
 import { debtPaymentError, debtProfilesFrom, saveAdditionalDebtPlan, saveDebtContact, saveDebtPlan, type DebtContactInput, type DebtProfilePreference, type DebtTerms } from '../vault/debtPlans';
 import { sendWebNotification } from '../components/NotificationGuide';
 import { accruedTransactions, activeTransactions, saveTransactionRecord, transferRecords, type TransferFee } from '../vault/financeRecords';
@@ -219,6 +220,7 @@ interface LifeOSContextValue {
 
   people: PersonItem[];
   birthdaySync: { status: BirthdaySyncStatus; retry: () => void };
+  googleContacts: GoogleContactsApi;
   logContactToday: (personId: string, note?: string) => void;
   updatePerson: (personId: string, patch: Partial<PersonItem>) => void;
   addPerson: (person: Omit<PersonItem, 'id' | 'logs'>) => string;
@@ -502,6 +504,36 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   const debtProfiles = useMemo(() => debtProfilesFrom(financePrefs as unknown as DebtProfilePreference[], people), [financePrefs, people]);
   const [allPeople] = useRecords<PersonItem>(vault, 'people');
   const birthdaySync = useGoogleBirthdays(allPeople, account, scope, demo);
+  const applyGoogleContactLinks = useCallback((updates: PersonItem[], allContacts: GoogleContactEntry[]) => {
+    for (const person of updates) {
+      saveDebtPlan(vault, undefined, undefined, person);
+    }
+    const activeDebts = vault.active<DebtItem>('debts');
+    const activePeople = vault.active<PersonItem>('people');
+    const profiles = debtProfilesFrom(vault.read('preferences', []), activePeople);
+    for (const item of matchLegacyDebtsToGoogleContacts(activeDebts, profiles, activePeople, allContacts)) {
+      saveDebtContact(vault, { profileId: item.profileId, details: googleContactToDetails(item.contact) }, undefined, item.debtId);
+    }
+  }, [vault]);
+  const googleContacts = useGoogleContacts(people, account, scope, demo, applyGoogleContactLinks);
+  const pushPersonToGoogle = useCallback((personId: string | undefined) => {
+    if (!personId) return;
+    const person = vault.active<PersonItem>('people').find(item => item.id === personId);
+    if (!person) return;
+    if (person.syncToGoogleContacts === false && !person.googleContactResourceName) return;
+    void googleContacts.syncPerson(person).then(saved => {
+      if (!saved) return;
+      const latest = vault.active<PersonItem>('people').find(item => item.id === personId);
+      if (!latest) return;
+      const nowIso = new Date().toISOString();
+      if (latest.googleContactResourceName === saved.resourceName && latest.googleContactSyncedAt) return;
+      saveDebtPlan(vault, undefined, undefined, {
+        ...latest,
+        googleContactResourceName: saved.resourceName,
+        googleContactSyncedAt: nowIso,
+      });
+    });
+  }, [googleContacts, vault]);
   const [journalEntries, setJournalEntries] = useActiveRecords<JournalEntry>(vault, 'journalEntries');
   const [savedNotifications, setNotifications] = useActiveRecords<NotificationItem>(vault, 'notifications');
 
@@ -1342,11 +1374,28 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   };
   const saveBudget = (value: Omit<BudgetItem, 'id'>, id?: string) => saveFinanceRecord(setBudgets, 'bud', value, id);
   const saveSavingsGoal = (value: Omit<SavingsGoalItem, 'id'>, id?: string) => saveFinanceRecord(setSavingsGoals, 'goal', value, id);
-  const saveDebt = (value: DebtTerms, contact: DebtContactInput, id = 'debt-' + crypto.randomUUID()) =>
-    saveDebtContact(vault, contact, { ...value, id })!;
-  const addDebtInstallment = (sourceId: string, value: DebtTerms, contact?: DebtContactInput) =>
-    saveAdditionalDebtPlan(vault, sourceId, { ...value, id: 'debt-' + crypto.randomUUID() }, contact);
-  const saveDebtProfile = (contact: DebtContactInput) => { saveDebtContact(vault, contact); };
+  const saveDebt = (value: DebtTerms, contact: DebtContactInput, id = 'debt-' + crypto.randomUUID()) => {
+    const saved = saveDebtContact(vault, contact, { ...value, id })!;
+    const personId = debtProfilesFrom(vault.read('preferences', [])).find(profile => profile.id === saved.profileId)?.personId;
+    pushPersonToGoogle(personId);
+    return saved;
+  };
+  const addDebtInstallment = (sourceId: string, value: DebtTerms, contact?: DebtContactInput) => {
+    const saved = saveAdditionalDebtPlan(vault, sourceId, { ...value, id: 'debt-' + crypto.randomUUID() }, contact);
+    if (saved && contact) {
+      const personId = debtProfilesFrom(vault.read('preferences', [])).find(profile => profile.id === saved.profileId)?.personId;
+      pushPersonToGoogle(personId);
+    }
+    return saved;
+  };
+  const saveDebtProfile = (contact: DebtContactInput) => {
+    saveDebtContact(vault, contact);
+    const profiles = debtProfilesFrom(vault.read('preferences', []));
+    const personId = contact.personId
+      ?? profiles.find(profile => profile.id === contact.profileId)?.personId
+      ?? vault.active<PersonItem>('people').find(person => person.name === contact.details.name)?.id;
+    pushPersonToGoogle(personId);
+  };
 
   const addTransaction = useCallback(
     (tx: Omit<TransactionItem, 'id'>, fee?: TransferFee) => {
@@ -1456,16 +1505,20 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     if (!previous) return;
     const person = { ...previous, ...patch, id: personId };
     saveDebtPlan(vault, undefined, undefined, person);
-  }, [vault]);
+    const contactChanged = (['name', 'phone', 'phones', 'email', 'emails', 'birthday', 'birthYear', 'googleContactResourceName', 'syncToGoogleContacts'] as const)
+      .some(key => key in patch);
+    if (contactChanged) pushPersonToGoogle(personId);
+  }, [vault, pushPersonToGoogle]);
 
   const addPerson = useCallback(
     (person: Omit<PersonItem, 'id' | 'logs'>) => {
       const id = `per-${crypto.randomUUID()}`;
       setPeople((prev) => [{ ...person, id, logs: [] }, ...prev]);
       pushToast({ message: `تمت إضافة ${person.name} إلى العلاقات`, tone: 'success' });
+      pushPersonToGoogle(id);
       return id;
     },
-    [pushToast]
+    [pushToast, pushPersonToGoogle]
   );
 
   const saveJournalEntry = useCallback(
@@ -1618,6 +1671,7 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     debtProfiles,
     people,
     birthdaySync,
+    googleContacts,
     logContactToday,
     updatePerson,
     addPerson,
