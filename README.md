@@ -28,9 +28,13 @@
        - **Linux Flatpak:** بناء وتثبيت `0.10.3` محليًا، واختبار إشعار فعلي من داخل Flatpak إلى KDE Plasma 6.8.3 (`uint32 18`) واختبار Electron المباشر (`ELECTRON_NOTIFICATION_SUPPORTED=true`, `ELECTRON_NOTIFICATION_SHOWN=true`).
        - **Android:** بناء وتوقيع APK/AAB `0.10.3` (`versionCode 26`)، واجتياز `apksigner verify` وفحص `aapt2` (تأكيد `POST_NOTIFICATIONS` و`MY_PACKAGE_REPLACED` و`hz_notification_icon`).
        - **Windows:** التحقق من منطق المجدول المشترك (`reminders.cjs`) واختباراته وتضمينه في حزمة `package-web-desktop.py` (التشغيل الفعلي لملف `.exe` يتطلب نظام Windows).
-  - **ما يجري الآن:** رفع commit `0.10.3` إلى `origin/main` ونشر GitHub Release `v0.10.3` بجميع الحزم الـ 9 والتحقق من `native-updates.yml`.
-  - **ما بقي:** إتمام `distribution.yml` ورفع الحزم إلى Release `v0.10.3` وتأكيد `native-updates.yml`.
-  - **الخطوة التالية الدقيقة:** دفع `main` وانتظار اكتمال `distribution.yml` ثم رفع الحزم وتحديث `README.md` بالحالة النهائية.
+  - **ما يجري الآن (`0.10.3` / Android `versionCode 26` — مكتمل ومنشور بالكامل):** لا يوجد عمل مفتوح حاليًا؛ اكتمل النشر والتحقق عبر **جميع النسخ**:
+    - **Google Cloud Run الحي:** المراجعة **`hz-life-os-sync-0103`** بـ 100% من المرور، وتم التحقق من `GET /` (`200`) و`GET /hz-notifications.js` (`200`) و`GET /assets/index-B0gvzuf4.js` (`200`).
+    - **Google Apps Script الحي:** النشر `@24` على الرابط المعتاد (`AKfycbwcUwddtT6TjVE97dAIrmhg8tn9M3AHp_kgBYSXoIbKC2TOx9Hb7GV2xfVSzqwJBE9M`).
+    - **GitHub Releases (`latest`):** إصدار **`v0.10.3`** (`1b1ffc6`) بجميع الحزم الـ 9 (`uploaded`) ونجاح `native-updates.yml` (`48403246312`).
+    - **Linux Flatpak المحلي:** محدّث إلى `0.10.3`.
+  - **ما بقي:** لا شيء؛ على جهاز العمل فقط عمل **Refresh** لصفحة Apps Script مرة واحدة لاستلام النشر `@24` وجلسة جديدة، وعلى هاتف Android تحديث التطبيق إلى **`0.10.3`** (سواء عبر التحديث التلقائي داخل التطبيق أو من Release `v0.10.3`) والسماح بالإشعارات + «المنبّهات والتذكيرات» عند الطلب ثم تجربة **«إشعار تجريبي»** من مركز التنبيهات.
+  - **الخطوة التالية الدقيقة:** انتظار طلب التطوير التالي من المستخدم، مع الالتزام بالسايكل الكاملة الموثّقة في `AGENTS.md`.
 - **آخر ما أُنجز سابقًا (`0.10.0` – `0.10.2` — 6 ديسمبر 2026):**
   - إصلاح استحقاق المتابعة للأشخاص بلا خطة (`isFollowUpDue`)، ودعم الأرقام والإيميلات المتعددة في العلاقات والمديونيات، وإضافة تكامل **Google Contacts** الثنائي (`platforms/google-broker/contacts.mjs`, `src/vault/googleContacts.ts`) مع تفعيل `people.googleapis.com`.
   - نشر `0.10.2` (`versionCode 25`) على Cloud Run (`hz-life-os-contacts-0102`) وApps Script (`@23`) وGitHub Releases (`v0.10.2` بجميع الحزم الـ 9 ونجاح `native-updates.yml`) وتحديث Linux Flatpak المحلي.
