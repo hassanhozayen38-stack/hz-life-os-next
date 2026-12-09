@@ -8,7 +8,7 @@ import type {
   BookItem, CalendarEventItem, DebtItem, FlashcardItem, HabitItem, JournalEntry,
   KnowledgeNote, ParaItem, PersonItem, TaskItem, TransactionItem,
 } from '../types/lifeos';
-import { TODAY_ISO, todayIso, shiftIsoDate, isHabitCompletedOnDate } from '../utils/lifeOsLogic';
+import { todayIso, shiftIsoDate, isHabitCompletedOnDate } from '../utils/lifeOsLogic';
 import type { GoogleAccount } from './google';
 import type { Reminder, WidgetSummary } from './platform';
 
@@ -19,6 +19,7 @@ export function buildReminders(input: {
   debts: DebtItem[]; transactions?: TransactionItem[]; books: BookItem[]; flashcards: FlashcardItem[]; timer: FocusTimerState;
 }): Reminder[] {
   const now = Date.now();
+  const today = todayIso();
   const reminders: Reminder[] = [];
   const add = (app: string, item: string, title: string, date: string, time = '09:00', suffix = '') => {
     const at = dateTime(date, time);
@@ -41,14 +42,14 @@ export function buildReminders(input: {
   for (const habit of input.habits) {
     if (habit.deletedAt || !habit.reminderTime) continue;
     for (let offset = 0; offset < 7; offset++) {
-      const date = shiftIsoDate(TODAY_ISO, offset);
+      const date = shiftIsoDate(today, offset);
       if (habit.logs[date] === undefined) add('habits', habit.id, 'موعد تسجيل عادة', date, habit.reminderTime);
     }
   }
   for (const person of input.people) {
     if (person.nextFollowUpDate) add('relationships', person.id, 'موعد متابعة', person.nextFollowUpDate);
     if (person.birthday) {
-      const date = birthdayOnOrAfter(person.birthday, TODAY_ISO);
+      const date = birthdayOnOrAfter(person.birthday, today);
       if (date) add('relationships', person.id, 'عيد ميلاد', date, '09:00', ':birthday');
     }
   }
@@ -64,11 +65,11 @@ export function buildReminders(input: {
   for (const book of input.books) {
     if (book.readingReminder && book.status === 'reading') {
       for (let offset = 0; offset < 7; offset++) {
-        add('library', book.id, 'وقت القراءة', shiftIsoDate(TODAY_ISO, offset), book.readingReminder);
+        add('library', book.id, 'وقت القراءة', shiftIsoDate(today, offset), book.readingReminder);
       }
     }
   }
-  const nextReview = input.flashcards.map(card => card.dueDate).filter(date => date >= TODAY_ISO).sort()[0];
+  const nextReview = input.flashcards.map(card => card.dueDate).filter(date => date >= today).sort()[0];
   if (nextReview) add('knowledge', 'review', 'بطاقات جاهزة للمراجعة', nextReview);
   if (input.timer.running && input.timer.endsAt && input.timer.endsAt > now - 60_000) {
     reminders.push({ id: 'focus:' + input.timer.endsAt, title: 'انتهت مدة المؤقت', app: 'focus', at: input.timer.endsAt });

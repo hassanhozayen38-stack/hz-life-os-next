@@ -37,7 +37,7 @@ if args.electron:
                 name = "HZ Life OS.exe" if item.filename == "electron.exe" else item.filename
                 archive.writestr(prefix + name, runtime.read(item))
         desktop = prefix + "resources/app/"
-        for name in ["main.cjs", "preload.cjs", "native-update.cjs", "windows-update-runner.cjs", "package.json"]:
+        for name in ["main.cjs", "preload.cjs", "native-update.cjs", "reminders.cjs", "windows-update-runner.cjs", "package.json"]:
             archive.write(root / "platforms/linux" / name, desktop + name)
         archive.write(root / "platforms/android/app/src/main/res/drawable/hz_logo.png", desktop + "hz-logo.png")
         add_tree(archive, dist, desktop + "web/")

@@ -55,9 +55,14 @@ public final class SyncJob extends JobService {
         String scope = data.getString("scope");
         var finance = data.optJSONObject("finance");
         if (finance != null) {
-            var snapshot = Secrets.read(context, "widget-finance");
-            if (snapshot == null || !scope.equals(snapshot.optString("scope")) || !finance.toString().equals(snapshot.optJSONObject("data").toString())) {
-                Secrets.save(context, "widget-finance", new JSONObject().put("scope", scope).put("data", finance));
+            try {
+                var snapshot = Secrets.read(context, "widget-finance");
+                var priorData = snapshot == null ? null : snapshot.optJSONObject("data");
+                if (snapshot == null || !scope.equals(snapshot.optString("scope")) || priorData == null || !finance.toString().equals(priorData.toString())) {
+                    Secrets.save(context, "widget-finance", new JSONObject().put("scope", scope).put("data", finance));
+                }
+            } catch (Exception error) {
+                android.util.Log.w("HZSyncJob", "Could not update encrypted widget finance snapshot", error);
             }
         }
         var prefs = context.getSharedPreferences("hz_system", 0);

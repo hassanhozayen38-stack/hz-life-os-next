@@ -1,7 +1,7 @@
 import { DateField } from './DateTimePicker';
-import { openNotificationGuide, taskNotificationHint } from './NotificationGuide';
+import { notificationStatus, openNotificationGuide, sendWebNotification, taskNotificationHint, type NotificationStatus } from './NotificationGuide';
 import { finishReminders, parseTaskDuration, reminderDraft, TaskDurationField, TaskReminderFields, TaskSubtaskFields } from './TaskPlanningFields';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Bell,
@@ -18,6 +18,7 @@ import {
   Loader2,
   Moon,
   Plus,
+  RefreshCw,
   Search,
   Smartphone,
   Sun,
@@ -29,6 +30,8 @@ import { APP_REGISTRY, getAppMeta } from '../data/appRegistry';
 import { useLifeOS } from '../store/LifeOSContext';
 import type { AppId, Subtask, TaskItem } from '../types/lifeos';
 import { todayIso, validateTaskTitle } from '../utils/lifeOsLogic';
+import { reloadWebSession, relinkWebSession } from '../vault/google';
+import { nativeRequest, platform } from '../vault/platform';
 import { DynamicIcon, HzLogoMark } from './BrandMark';
 
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -69,14 +72,42 @@ export function Shell({ children }: { children: React.ReactNode }) {
   } = useLifeOS();
 
   const [manualSyncing, setManualSyncing] = useState(false);
+  const [notifStatus, setNotifStatus] = useState<NotificationStatus>({});
   const currentMeta = getAppMeta(activeApp);
   const unreadNotifCount = notifications.filter((n) => n.status === 'upcoming').length;
   const dockApps = APP_REGISTRY.filter((a) => a.dockFavorite);
+
+  useEffect(() => {
+    if (!notificationsOpen) return;
+    let active = true;
+    const refresh = () => void notificationStatus().then(status => { if (active) setNotifStatus(status); });
+    refresh();
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [notificationsOpen]);
 
   const isOffline = sync.offline || uiState === 'offline';
   const hasSyncError = Boolean((sync.connected && (sync.syncError || sync.conflictFile)) || uiState === 'error');
   const isSyncing = Boolean(manualSyncing || sync.syncing);
   const isSynced = Boolean(sync.connected && !isOffline && !hasSyncError && !isSyncing && sync.pendingCount === 0 && sync.synced);
+
+  const handleSyncRecoveryAction = (action?: 'reload' | 'relink') => {
+    if (action === 'reload') {
+      reloadWebSession();
+      return;
+    }
+    if (action === 'relink') {
+      if (platform === 'Web') relinkWebSession();
+      else navigateToApp('settings');
+      return;
+    }
+    navigateToApp('settings');
+  };
 
   const handleHeaderSyncClick = async () => {
     if (!sync.connected) {
@@ -90,10 +121,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
     if (isSyncing) return;
     setManualSyncing(true);
     try {
-      await Promise.all([
+      const [result] = await Promise.all([
         syncNow(),
         new Promise(resolve => window.setTimeout(resolve, 420)),
       ]);
+      if (!result.ok && result.error) {
+        pushToast({
+          message: result.error,
+          tone: 'error',
+          undoLabel: result.action === 'reload' ? 'تحديث الجلسة' : result.action === 'relink' ? 'تجديد الربط' : undefined,
+          onUndo: result.action ? () => handleSyncRecoveryAction(result.action) : undefined,
+        });
+      }
     } finally {
       setManualSyncing(false);
     }
@@ -108,7 +147,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         : sync.conflictFile
           ? 'يوجد تعارض مزامنة — افتح الإعدادات للمراجعة'
           : hasSyncError
-            ? `تعذّر إكمال المزامنة — اضغط لإعادة المحاولة`
+            ? (sync.syncError || 'تعذّر إكمال المزامنة — اضغط لإعادة المحاولة')
             : sync.pendingCount > 0
               ? `توجد ${sync.pendingCount} تعديلات بانتظار المزامنة — اضغط للمزامنة الآن`
               : isSynced
@@ -279,6 +318,51 @@ export function Shell({ children }: { children: React.ReactNode }) {
           >
             إعادة المحاولة
           </button>
+        </div>
+      )}
+
+      {uiState === 'normal' && sync.connected && !isOffline && sync.syncError && (
+        <div
+          role="alert"
+          className="bg-rose-500/15 border-b border-rose-500/30 px-4 py-2.5 text-xs text-rose-800 dark:text-rose-200 flex flex-wrap items-center justify-between gap-2.5"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span className="leading-snug">{sync.syncError}</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {sync.syncErrorAction === 'reload' && (
+              <button
+                type="button"
+                onClick={() => handleSyncRecoveryAction('reload')}
+                className="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-semibold flex items-center gap-1 whitespace-nowrap"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>تحديث الجلسة</span>
+              </button>
+            )}
+            {sync.syncErrorAction === 'relink' && (
+              <button
+                type="button"
+                onClick={() => handleSyncRecoveryAction('relink')}
+                className="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-semibold whitespace-nowrap"
+              >
+                تجديد الربط
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={isSyncing}
+              onClick={() => void handleHeaderSyncClick()}
+              className={`px-2.5 py-1 rounded-md font-semibold whitespace-nowrap ${
+                sync.syncErrorAction
+                  ? 'border border-rose-500/40 text-rose-700 dark:text-rose-200 hover:bg-rose-500/15'
+                  : 'bg-rose-600 hover:bg-rose-700 text-white'
+              }`}
+            >
+              إعادة المحاولة
+            </button>
+          </div>
         </div>
       )}
 
@@ -492,53 +576,153 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
 
-            {/* Platform states: Android Permissions & Linux Tray */}
+            {/* Platform states: real Android / Linux / Web Notification status */}
             <div className="grid grid-cols-1 gap-2.5 my-4">
-              <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-subtle flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Smartphone className="w-4 h-4 text-emerald-500 shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-slate-900 dark:text-white">
-                      أذونات إشعارات Android
-                    </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {settings.androidNotificationsGranted ? 'ممنوحة · التنبيهات الدقيقة مفعّلة' : 'موقوفة — يتطلب السماح من النظام'}
+              {platform === 'Android' ? (
+                <div className={`p-3 rounded-xl border space-y-2.5 ${
+                  notifStatus.enabled === false
+                    ? 'border-rose-500/35 bg-rose-500/10'
+                    : notifStatus.exact === false
+                      ? 'border-amber-500/35 bg-amber-500/10'
+                      : 'border-slate-200 dark:border-slate-800 bg-subtle'
+                }`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Smartphone className={`w-4 h-4 shrink-0 ${
+                        notifStatus.enabled === false ? 'text-rose-500' : notifStatus.exact === false ? 'text-amber-500' : 'text-emerald-500'
+                      }`} />
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                          إشعارات نظام Android
+                        </div>
+                        <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                          {notifStatus.enabled === false
+                            ? 'موقوفة من النظام — اضغط «تفعيل الإذن» لتظهر إشعارات التطبيق'
+                            : notifStatus.exact === false
+                              ? 'مفعّلة · لكن إذن المنبّهات الدقيقة موقوف (قد تتأخر التنبيهات)'
+                              : 'ممنوحة · التنبيهات الدقيقة مفعّلة على النظام'}
+                        </div>
+                      </div>
                     </div>
                   </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    {notifStatus.enabled === false ? (
+                      <button
+                        type="button"
+                        onClick={() => void nativeRequest('notifications.open', { step: 'notifications' }).catch(() => openNotificationGuide())}
+                        className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-semibold"
+                      >
+                        تفعيل الإذن
+                      </button>
+                    ) : notifStatus.exact === false ? (
+                      <button
+                        type="button"
+                        onClick={() => void nativeRequest('notifications.open', { step: 'alarms' }).catch(() => openNotificationGuide())}
+                        className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold"
+                      >
+                        تفعيل المنبّهات الدقيقة
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void nativeRequest('notifications.test')
+                          .then(() => pushToast({ message: 'تم إرسال إشعار تجريبي إلى نظام Android.', tone: 'success' }))
+                          .catch((err: Error) => pushToast({ message: err.message || 'تعذر إرسال الإشعار التجريبي', tone: 'error', undoLabel: 'إعداد الإشعارات', onUndo: openNotificationGuide }));
+                      }}
+                      className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-muted dark:hover:bg-strong text-slate-700 dark:text-slate-200 font-medium"
+                    >
+                      إشعار تجريبي
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotificationsOpen(false);
+                        openNotificationGuide();
+                      }}
+                      className="mr-auto text-sky-600 dark:text-sky-400 font-medium hover:underline"
+                    >
+                      إعداد الإشعارات
+                    </button>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateSettings({ androidNotificationsGranted: !settings.androidNotificationsGranted })
-                  }
-                  className="text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline shrink-0"
-                >
-                  {settings.androidNotificationsGranted ? 'محاكاة المنع' : 'تفعيل الإذن'}
-                </button>
-              </div>
+              ) : (
+                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-subtle space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Bell className={`w-4 h-4 shrink-0 ${notifStatus.enabled ? 'text-emerald-500' : 'text-sky-500'}`} />
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                          إشعارات {platform === 'Web' ? 'المتصفح' : 'النظام'}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {platform === 'Web' && window.top !== window
+                            ? 'التنبيهات تظهر داخل التطبيق في نسخة Apps Script'
+                            : notifStatus.enabled
+                              ? 'مفعّلة وجاهزة لإرسال التذكيرات'
+                              : 'اضغط لضبط وتجربة إشعارات النظام'}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (platform !== 'Web') {
+                          void nativeRequest('notifications.test')
+                            .then(() => pushToast({ message: `تم إرسال إشعار تجريبي إلى نظام ${platform}.`, tone: 'success' }))
+                            .catch((err: Error) => pushToast({ message: err.message || 'تعذر إرسال الإشعار التجريبي', tone: 'error', undoLabel: 'إعداد الإشعارات', onUndo: openNotificationGuide }));
+                        } else if (window.top !== window) {
+                          pushToast({ message: 'إشعار تجريبي داخل التطبيق (نسخة Apps Script تعرض التنبيهات داخل الصفحة).', tone: 'info' });
+                        } else {
+                          void sendWebNotification('إشعار تجريبي من HZ Life OS', 'test')
+                            .then(() => pushToast({ message: 'تم إرسال إشعار تجريبي إلى المتصفح.', tone: 'success' }))
+                            .catch((err: Error) => pushToast({ message: err.message || 'اسمح بإشعارات المتصفح أولًا.', tone: 'error', undoLabel: 'إعداد الإشعارات', onUndo: openNotificationGuide }));
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-muted dark:hover:bg-strong text-slate-700 dark:text-slate-200 font-medium"
+                    >
+                      إشعار تجريبي
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotificationsOpen(false);
+                        openNotificationGuide();
+                      }}
+                      className="mr-auto text-sky-600 dark:text-sky-400 font-medium hover:underline shrink-0"
+                    >
+                      إعداد الإشعارات
+                    </button>
+                  </div>
+                </div>
+              )}
 
-              <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-subtle flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Command className="w-4 h-4 text-sky-500 shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-slate-900 dark:text-white">
-                      خلفية Linux System Tray
-                    </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {settings.linuxTrayEnabled
-                        ? 'مستمر في الخلفية حتى بعد إغلاق النافذة'
-                        : 'متوقف — ستتوقف التنبيهات عند إغلاق التطبيق'}
+              {platform === 'Linux' && (
+                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-subtle flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Command className="w-4 h-4 text-sky-500 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                        خلفية Linux System Tray
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {settings.linuxTrayEnabled
+                          ? 'مستمر في الخلفية حتى بعد إغلاق النافذة'
+                          : 'متوقف — ستتوقف التنبيهات عند إغلاق التطبيق'}
+                      </div>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => updateSettings({ linuxTrayEnabled: !settings.linuxTrayEnabled })}
+                    className="text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline shrink-0"
+                  >
+                    {settings.linuxTrayEnabled ? 'إيقاف' : 'تفعيل'}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => updateSettings({ linuxTrayEnabled: !settings.linuxTrayEnabled })}
-                  className="text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline shrink-0"
-                >
-                  {settings.linuxTrayEnabled ? 'إيقاف' : 'تفعيل'}
-                </button>
-              </div>
+              )}
             </div>
 
             <div className="space-y-2.5 flex-1">

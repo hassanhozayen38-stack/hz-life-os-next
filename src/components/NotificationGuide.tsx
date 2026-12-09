@@ -4,11 +4,11 @@ import { nativeRequest, platform } from '../vault/platform';
 
 const guideKey = 'hz.notifications.setup.v2';
 export const openNotificationGuide = () => window.dispatchEvent(new Event('hz-notification-guide'));
-type Status = { enabled?: boolean; exact?: boolean; unrestricted?: boolean };
+export type NotificationStatus = { enabled?: boolean; exact?: boolean; unrestricted?: boolean };
 
-async function notificationStatus(): Promise<Status> {
+export async function notificationStatus(): Promise<NotificationStatus> {
   if (platform === 'Web') return { enabled: window.top === window && typeof Notification !== 'undefined' && Notification.permission === 'granted' };
-  return nativeRequest<Status>('notifications.status').catch(() => ({}));
+  return nativeRequest<NotificationStatus>('notifications.status').catch(() => ({}));
 }
 
 export async function taskNotificationHint() {
@@ -23,7 +23,7 @@ export async function taskNotificationHint() {
 
 export function NotificationGuide() {
   const [open, setOpen] = useState(() => !localStorage.getItem(guideKey) && !new URLSearchParams(location.search).has('demo'));
-  const [status, setStatus] = useState<Status>({});
+  const [status, setStatus] = useState<NotificationStatus>({});
   const [message, setMessage] = useState('');
   const refresh = useCallback(async () => {
     setStatus(await notificationStatus());
@@ -51,7 +51,14 @@ export function NotificationGuide() {
       else if (step === 'notifications' && typeof Notification !== 'undefined' && window.top === window) {
         const permission = await Notification.requestPermission();
         if (permission !== 'granted') throw new Error('اسمح بالإشعارات من إعدادات الموقع في المتصفح.');
-      } else if (step === 'test') await sendWebNotification('إشعار تجريبي من HZ Life OS', 'test');
+      } else if (step === 'test') {
+        if (window.top !== window) {
+          setMessage('نسخة Apps Script تعمل داخل إطار Google، لذلك تظهر التذكيرات كتنبيهات داخل التطبيق أثناء فتحه. لإشعارات النظام استخدم نسخة Cloud Run أو تطبيق الجهاز.');
+          await refresh();
+          return;
+        }
+        await sendWebNotification('إشعار تجريبي من HZ Life OS', 'test');
+      }
       else throw new Error('المتصفح بيقيّد إذن الإشعارات هنا. افتح نسخة Cloud Run في تبويب مستقل أو استخدم تطبيق الجهاز.');
       if (step === 'test') setMessage('تم إرسال الإشعار التجريبي.');
       await refresh();
@@ -97,5 +104,8 @@ export async function sendWebNotification(title: string, tag: string) {
   const registration = 'serviceWorker' in navigator && window.top === window
     ? await navigator.serviceWorker.getRegistration().catch(() => undefined) : undefined;
   if (registration?.active) await registration.showNotification(title, { body: 'HZ Life OS', tag, dir: 'rtl' });
-  else new Notification(title, { body: 'HZ Life OS', tag, dir: 'rtl' });
+  else {
+    const notification = new Notification(title, { body: 'HZ Life OS', tag, dir: 'rtl' });
+    notification.onclick = () => { window.focus(); notification.close(); };
+  }
 }

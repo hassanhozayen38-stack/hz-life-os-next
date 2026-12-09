@@ -66,6 +66,15 @@ public final class MainActivity extends Activity {
         waitingItem = getIntent();
         runtime.load(false);
         Reminders.channel(this);
+        NotificationSetup.requestPermissionIfNeeded(this);
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 103) {
+            Reminders.rescheduleAll(this);
+            if (web != null) web.evaluateJavascript("window.dispatchEvent(new Event('focus'))", null);
+        }
     }
 
     @Override protected void onNewIntent(Intent intent) {

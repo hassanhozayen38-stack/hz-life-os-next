@@ -82,8 +82,16 @@ function sharedBroker_(path, data) {
     method: 'post', contentType: 'application/json', payload: JSON.stringify(data),
     muteHttpExceptions: true, followRedirects: false,
   });
-  const result = JSON.parse(response.getContentText() || '{}');
-  if (response.getResponseCode() !== 200) throw new Error(result.error || 'تعذر الاتصال بمساحة Cloud Run');
+  const code = response.getResponseCode();
+  const body = response.getContentText() || '';
+  let result = {};
+  if (body) {
+    try { result = JSON.parse(body); }
+    catch (_) {
+      throw new Error('تعذر الاتصال بمساحة Cloud Run (' + code + '). أعد المحاولة بعد لحظات.');
+    }
+  }
+  if (code !== 200) throw new Error(result.error || 'تعذر الاتصال بمساحة Cloud Run (' + code + ')');
   return result;
 }
 

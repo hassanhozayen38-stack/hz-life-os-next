@@ -67,7 +67,8 @@ import {
 } from '../utils/lifeOsLogic';
 import { playLifeOsSound } from '../utils/sound';
 import { isActiveRecord, MarkdownVault, useActiveRecords, useRecords, useVaultValue } from '../vault/vault';
-import { googleCalendar, googleConfigured, googleTarget, googleWorkspaceScope, type GoogleAccount } from '../vault/google';
+import { googleCalendar, googleConfigured, googleTarget, googleWorkspaceScope, isAppsScriptWeb, type GoogleAccount } from '../vault/google';
+import { classifySyncError, type SyncRecoveryAction } from '../vault/syncErrors';
 import { directoryVault, nativeRequest, nativeVault, platform, storeDirectory } from '../vault/platform';
 import { APP_REGISTRY } from '../data/appRegistry';
 import { sendFocusWebhook, startBackgroundSound } from '../vault/focus';
@@ -79,6 +80,12 @@ export interface ToastItem {
   tone: 'success' | 'info' | 'error';
   undoLabel?: string;
   onUndo?: () => void;
+}
+
+export interface SyncNowResult {
+  ok: boolean;
+  error?: string;
+  action?: SyncRecoveryAction;
 }
 
 export type SimulatedUiState = 'normal' | 'loading' | 'offline' | 'error';
@@ -138,7 +145,7 @@ interface LifeOSContextValue {
   setSync: React.Dispatch<React.SetStateAction<SyncState>>;
   account?: GoogleAccount;
   connectAccount: () => Promise<void>;
-  syncNow: () => Promise<void>;
+  syncNow: () => Promise<SyncNowResult>;
   vault: MarkdownVault;
   attachFolder: () => Promise<void>;
   reloadFolder: () => Promise<void>;
@@ -312,10 +319,10 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   });
   const [googleEvents, setGoogleEvents] = useState<CalendarEventItem[]>([]);
   const activeSyncsRef = useRef(0);
-  const syncNow = useCallback(async () => {
+  const syncNow = useCallback(async (): Promise<SyncNowResult> => {
     if (demo) {
       activeSyncsRef.current += 1;
-      setSync(previous => ({ ...previous, syncing: true, offline: false, syncError: undefined }));
+      setSync(previous => ({ ...previous, syncing: true, offline: false, syncError: undefined, syncErrorAction: undefined }));
       try {
         await new Promise(resolve => window.setTimeout(resolve, 450));
         const lastSyncAt = new Date().toLocaleString('ar-EG');
@@ -326,18 +333,19 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
           offline: false,
           synced: true,
           syncError: undefined,
+          syncErrorAction: undefined,
           syncing: activeSyncsRef.current > 1,
         }));
+        return { ok: true };
       } finally {
         activeSyncsRef.current = Math.max(0, activeSyncsRef.current - 1);
         if (activeSyncsRef.current === 0) setSync(previous => previous.syncing ? { ...previous, syncing: false } : previous);
       }
-      return;
     }
-    if (!account) return;
+    if (!account) return { ok: false, error: 'اربط حساب Google أولًا للمزامنة.' };
     if (!navigator.onLine) {
       setSync(previous => ({ ...previous, offline: true, syncing: false }));
-      return;
+      return { ok: false, error: 'أنت غير متصل بالإنترنت حاليًا. تعديلاتك محفوظة محليًا.' };
     }
     activeSyncsRef.current += 1;
     setSync(previous => ({ ...previous, syncing: true, offline: false }));
@@ -351,15 +359,24 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
         offline: false,
         synced: true,
         syncError: undefined,
+        syncErrorAction: undefined,
         syncing: activeSyncsRef.current > 1,
       }));
+      return { ok: true };
     } catch (error) {
+      const classified = classifySyncError(error, {
+        isAppsScript: isAppsScriptWeb(),
+        isCloudWeb: Boolean(window.hzGoogle?.cloud),
+        hasSharedLink: Boolean(window.hzGoogle?.sharedAvailable),
+      });
       setSync(previous => ({
         ...previous,
         offline: !navigator.onLine,
-        syncError: (error as Error).message,
+        syncError: classified.message,
+        syncErrorAction: classified.action,
         syncing: activeSyncsRef.current > 1,
       }));
+      return { ok: false, error: classified.message, action: classified.action };
     } finally {
       activeSyncsRef.current = Math.max(0, activeSyncsRef.current - 1);
       if (activeSyncsRef.current === 0) setSync(previous => previous.syncing ? { ...previous, syncing: false } : previous);
@@ -444,7 +461,9 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
 
   useEffect(() => {
     if (!account) return;
+    let lastRefreshAt = 0;
     const refresh = () => {
+      lastRefreshAt = Date.now();
       void syncNow();
       const now = new Date();
       const start = new Date(now.getFullYear(), now.getMonth() - 3, 1);
@@ -454,12 +473,22 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
           if (platform === 'Android') saveWidgetCalendar(scope, events);
           setGoogleEvents(events);
         })
-        .catch(error => setSync(previous => ({ ...previous, syncError: error.message })));
+        .catch(() => {
+          // Keep Drive sync status independent from transient Google Calendar errors.
+        });
+    };
+    const onResume = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastRefreshAt > 30_000) refresh();
     };
     refresh();
     const timer = window.setInterval(refresh, 45_000);
     window.addEventListener('online', refresh);
-    return () => { clearInterval(timer); window.removeEventListener('online', refresh); };
+    document.addEventListener('visibilitychange', onResume);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('online', refresh);
+      document.removeEventListener('visibilitychange', onResume);
+    };
   }, [account, scope, syncNow]);
 
   useEffect(() => {
@@ -495,9 +524,12 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   }, [setFinancePrefs]);
   const wallets = useMemo(() => walletBalances(storedWallets, transactions), [storedWallets, transactions]);
   const [storedBudgets, setBudgets] = useActiveRecords<BudgetItem>(vault, 'budgets');
-  const budgets = useMemo(() => storedBudgets.map(budget => ({ ...budget, spent: transactions.filter(tx =>
-    tx.type === 'expense' && tx.category === budget.category && tx.date.startsWith(TODAY_ISO.slice(0, 7))
-  ).reduce((total, tx) => total + Math.round(tx.amount * 100), 0) / 100 })), [storedBudgets, transactions]);
+  const budgets = useMemo(() => {
+    const currentMonth = todayIso().slice(0, 7);
+    return storedBudgets.map(budget => ({ ...budget, spent: transactions.filter(tx =>
+      tx.type === 'expense' && tx.category === budget.category && tx.date.startsWith(currentMonth)
+    ).reduce((total, tx) => total + Math.round(tx.amount * 100), 0) / 100 }));
+  }, [storedBudgets, transactions]);
   const [savingsGoals, setSavingsGoals] = useActiveRecords<SavingsGoalItem>(vault, 'savingsGoals');
   const [debts] = useActiveRecords<DebtItem>(vault, 'debts');
   const [people, setPeople] = useActiveRecords<PersonItem>(vault, 'people');
@@ -592,17 +624,20 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     const poll = () => {
       const now = Date.now();
       for (const item of reminders) {
-        const inApp = item.app === 'tasks' || item.app === 'finances';
-        if (item.at > now || now - item.at > (inApp ? 15 * 60_000 : 60_000)) continue;
+        const longGrace = item.app === 'tasks' || item.app === 'finances';
+        if (item.at > now || now - item.at > (longGrace ? 15 * 60_000 : 60_000)) continue;
         const key = 'hz.notification.' + scope + '.' + item.id + '.' + item.at;
         if (notified.has(key) || localStorage.getItem(key)) continue;
-        if (!canNotify() && (!inApp || document.visibilityState === 'hidden')) continue;
+        if (!canNotify() && document.visibilityState === 'hidden') continue;
         notified.add(key);
         localStorage.setItem(key, String(now));
         if (canNotify()) void sendWebNotification(item.title, item.id).catch(() => {
-          if (inApp) pushToast({ message: item.title, tone: 'info' });
+          pushToast({ message: item.title, tone: 'info' });
         });
-        else pushToast({ message: item.title, tone: 'info' });
+        else {
+          playLifeOsSound('complete', soundRef.current);
+          pushToast({ message: item.title, tone: 'info' });
+        }
       }
     };
     poll();

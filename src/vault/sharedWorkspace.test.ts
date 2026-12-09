@@ -104,3 +104,23 @@ test('Apps Script keeps its original workspace until the same-account Cloud Run 
   assert.equal(doGet({ parameter: { workspace: 'legacy' } }).legacyClosed, true);
   assert.throws(() => hzRpc('drive.list', owner, null), /مجلد Apps Script القديم موجود في سلة/);
 });
+
+test('Apps Script sharedBroker_ reports non-JSON Cloud Run gateway errors cleanly', () => {
+  const owner = 'owner@example.test';
+  const properties = new Map<string, string>([
+    ['hzSharedSession', JSON.stringify({ account: { id: owner }, refreshToken: 'token' })],
+  ]);
+  const context = {
+    SHARED_BROKER: 'https://broker.example.test',
+    PropertiesService: { getUserProperties: () => ({
+      getProperty: properties.get.bind(properties),
+      setProperty: properties.set.bind(properties),
+      deleteProperty: properties.delete.bind(properties),
+    }) },
+    Session: { getActiveUser: () => ({ getEmail: () => owner }) },
+    UrlFetchApp: { fetch: () => ({ getResponseCode: () => 502, getContentText: () => '<html>Bad Gateway</html>' }) },
+  };
+  const code = readFileSync(new URL('../../platforms/apps-script/Code.gs', import.meta.url), 'utf8');
+  const { hzRpc } = runInNewContext(code + '\n;({ hzRpc })', context);
+  assert.throws(() => hzRpc('shared.access', owner, null), /تعذر الاتصال بمساحة Cloud Run \(502\)/);
+});

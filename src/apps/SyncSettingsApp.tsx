@@ -29,7 +29,7 @@ import { nativeRequest, platform } from '../vault/platform';
 import { downloadText } from '../vault/download';
 import { trashedRecord, trashRecordTitles, type TrashCollection } from '../vault/vault';
 import { FinanceShareDialog } from './FinanceShare';
-import { appsScriptWorkspaceUrl, googleTarget, readJournalPhoto, uploadJournalPhoto, webRpc } from '../vault/google';
+import { appsScriptWorkspaceUrl, googleTarget, readJournalPhoto, reloadWebSession, relinkWebSession, uploadJournalPhoto, webRpc } from '../vault/google';
 import { parseWorkspaceBackup, replaceWorkspacePhotos, workspacePhotoReferences, type BackupPhoto } from '../vault/workspaceBackup';
 
 const collectionApps: Record<ReturnType<typeof decodeRecord>['kind'], AppId> = {
@@ -328,7 +328,29 @@ export function SyncSettingsApp() {
               </div>
             </div>
 
-            {sync.syncError && <p role="alert" className="text-xs text-amber-600 dark:text-amber-300">{sync.syncError}</p>}
+            {sync.syncError && (
+              <div role="alert" className="p-3 rounded-xl border border-rose-500/35 bg-rose-500/10 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-700 dark:text-rose-200">
+                <span>{sync.syncError}</span>
+                {sync.syncErrorAction === 'reload' && (
+                  <button
+                    type="button"
+                    onClick={reloadWebSession}
+                    className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold shrink-0"
+                  >
+                    تحديث الجلسة
+                  </button>
+                )}
+                {sync.syncErrorAction === 'relink' && platform === 'Web' && (
+                  <button
+                    type="button"
+                    onClick={relinkWebSession}
+                    className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold shrink-0"
+                  >
+                    تجديد الربط
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Conflict Resolution Preview */}
             {sync.conflictFile && (

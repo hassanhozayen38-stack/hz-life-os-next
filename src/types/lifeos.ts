@@ -400,6 +400,7 @@ export interface SyncState {
   syncing?: boolean;
   synced?: boolean;
   syncError?: string;
+  syncErrorAction?: 'reload' | 'relink';
   conflictFile?: {
     path: string;
     localSnippet: string;

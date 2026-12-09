@@ -1,35 +1,40 @@
 # HZ Life OS
 
-## ملخص التسليم للنموذج التالي — 6 ديسمبر 2026
+## ملخص التسليم للنموذج التالي — 9 ديسمبر 2026
 
 - **عن المشروع:** تطبيق عربي لإدارة الحياة الشخصية، مبني بواجهة مشتركة للويب وWindows وLinux وAndroid. يشمل المهام والعادات والكتب والمعرفة والعلاقات واليوميات والماليات والتقويم والمزامنة.
-- **الطلب الحالي المعتمد من المستخدم (6 ديسمبر 2026 — دفعة العلاقات وGoogle Contacts):**
-  1. ربط **Google Contacts** تلقائيًا عند تسجيل الدخول بحساب Google، وإتاحة ربط أي شخص يُضاف أو يُعدّل بجهة اتصال موجودة في Google Contacts، وبالعكس إنشاء/تحديث جهة الاتصال في Google Contacts تلقائيًا إذا لم تكن موجودة.
-  2. دعم حفظ نفس البيانات في التطبيق وفي Google Contacts (إضافة عدة أرقام هاتف مع تصنيفاتها، وإضافة البريد الإلكتروني أو عدة عناوين، وتاريخ الميلاد) ومزامنتها ثنائيًا.
-  3. إصلاح خطأ ظهور الأشخاص غير المضبوطة لهم خطة متابعة في الصفحة الرئيسية كـ«متابعة مستحقة»، بحيث لا يظهر تذكير التواصل إلا للأشخاص المفعّلة لهم خطة متابعة فقط.
-  4. توفير ربط تلقائي للأشخاص الحاليين بجهات اتصالهم الصحيحة في Google Contacts فور الربط (مع إمكانية المراجعة والربط اليدوي داخل التطبيق دون تعديل ملفات Vault الخاصة بالمستخدم يدويًا من خارج التطبيق).
-- **الخطة المعتمدة (الإصدار `0.10.0` / Android `versionCode 23`):**
-  1. إصلاح منطق استحقاق المتابعة (`isFollowUpDue`) في `src/utils/contacts.ts` و`src/apps/HomeDashboard.tsx` و`src/apps/RelationshipsApp.tsx` و`src/vault/summaries.ts` بحيث يُستبعد أي شخص بلا `nextFollowUpDate`.
-  2. توسيع نموذج `PersonItem` في `src/types/lifeos.ts` و`src/utils/contacts.ts` لدعم `phones` متعددة و`emails` متعددة و`googleContactResourceName` و`googleContactSyncedAt` مع الحفاظ الكامل على التوافق الخلفي مع `phone` و`email` و`phoneOrEmail` والديون والـ Widgets.
-  3. إضافة `platforms/google-broker/contacts.mjs` (نطاق `https://www.googleapis.com/auth/contacts` + قراءة وإنشاء وتحديث جهات الاتصال عبر Google People API) واختباراته `contacts.test.mjs`، وتحديث `platforms/google-broker/server.mjs` و`scripts/package-web-desktop.py` و`src/vault/nativeGoogle.ts`.
-  4. بناء محرك المطابقة والربط التلقائي والمزامنة الثنائية في `src/vault/googleContacts.ts` واختباراته `googleContacts.test.ts`، ودمجه في `src/store/LifeOSContext.tsx` و`src/components/ContactFields.tsx` و`src/apps/RelationshipsApp.tsx`.
-  5. تشغيل `tsc --noEmit` وكافة الاختبارات، التحقق المرئي والتفاعلي في المتصفح المحلي، ثم رفع الإصدار إلى `0.10.0` (`versionCode 23`) وبناء ونشر حزم GitHub Release `v0.10.0` وتحديث Flatpak المحلي (مع توضيح خطوة تفعيل `people.googleapis.com` ونشر Cloud Run لتفعيل الصلاحية على الويب الحي).
+- **الطلب الحالي المعتمد من المستخدم (9 ديسمبر 2026 — إصلاح مزامنة Apps Script وإشعارات Android):**
+  1. إصلاح فشل المزامنة مع رسالة الخطأ الحمراء في نسخة **Google Apps Script** (خصوصًا عند بقاء تبويب المتصفح مفتوحًا لأيام على كمبيوتر العمل ثم العودة إليه).
+  2. إصلاح عمل **إشعارات تطبيق Android** على نظام إشعارات أندرويد نفسه.
+  3. الالتزام بالسايكل الكاملة المعتمدة: تطبيق الإصلاحات على جميع النسخ، اختبار الكل، ونشر الإصدار **`0.10.3`** (`versionCode 26`) على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي.
+- **الخطة المعتمدة (الإصدار `0.10.3` / Android `versionCode 26`):**
+  1. **مزامنة Apps Script واستقرار الجلسات الطويلة:**
+     - إضافة مهلة أمان وتصنيف واضح لأخطاء انتهاء جلسة `google.script.run` / `401` (`src/vault/syncErrors.ts`, `src/vault/google.ts`) مع إعادة المحاولة تلقائيًا مرة واحدة عند `401` بتجديد رمز الدخول (`src/vault/nativeGoogle.ts`) وحماية قراءة JSON في `Code.gs` و`nativeGoogle.ts`.
+     - إظهار سبب خطأ المزامنة الفعلي في الشريط العلوي (`src/components/Shell.tsx`) والإعدادات (`src/apps/SyncSettingsApp.tsx`) مع زر **«تحديث الجلسة»** (`target="_top"` لرابط Apps Script) لتجديد الجلسة بنقرة واحدة، وفصل أخطاء التقويم الثانوية عن حالة سحابة Drive (`src/store/LifeOSContext.tsx`)، واستخدام `todayIso()` الحي بدل `TODAY_ISO` الثابت في التذكيرات والميزانيات.
+  2. **إشعارات نظام Android:**
+     - ترقية قناة التنبيهات إلى `hz-reminders-v2` بأهمية `IMPORTANCE_HIGH` مع الاهتزاز والشارة، واستبدال أيقونة الإشعار الصغيرة بمتجه أحادي اللون (`hz_notification_icon.xml`)، وإضافة `MY_PACKAGE_REPLACED` وإعادة جدولة جميع التنبيهات غير المرسلة تلقائيًا مع منع التكرار (`Reminders.java`, `AndroidManifest.xml`).
+     - طلب إذن `POST_NOTIFICATIONS` تلقائيًا على Android 13+ عند الإطلاق وعند التفعيل، ومعالجة `onRequestPermissionsResult` في `MainActivity.java`، وحماية `SyncJob.updateSystem` من أي فشل جانبي في مخزن الأسرار.
+     - استبدال الزر الوهمي «أذونات إشعارات Android / محاكاة المنع» في مركز التنبيهات (`src/components/Shell.tsx`) بحالة أذونات النظام الحقيقية مع أزرار التفعيل وإرسال إشعار تجريبي مباشر.
+  3. **التحقق والنشر الشامل:** اختبارات TypeScript والوحدات، التحقق المحلي، ثم البناء والتوقيع والنشر على Cloud Run وApps Script وGitHub Releases (`v0.10.3`) وLinux Flatpak المحلي.
 - **الحالة الجارية:**
-  - **آخر ما أُنجز (الإصدار `0.10.0` / Android `versionCode 23` — 6 ديسمبر 2026):**
-    1. إصلاح خطأ ظهور الأشخاص غير المضبوطة لهم خطة متابعة في الصفحة الرئيسية (`isFollowUpDue` في `src/utils/contacts.ts` و`src/apps/HomeDashboard.tsx` و`src/vault/summaries.ts`)، وإخفاء صف المتابعة وزر «تواصلت اليوم» من بطاقات الأشخاص الذين بلا خطة متابعة في `src/apps/RelationshipsApp.tsx`.
-    2. دعم عدة أرقام هاتف وعدة عناوين بريد إلكتروني وربط Google Contacts في نموذج `PersonItem` (`src/types/lifeos.ts`، `src/utils/contacts.ts`، `src/components/ContactFields.tsx`، `src/vault/debtPlans.ts`، `src/apps/Debts.tsx`) بحيث تُحفظ وتُعرض في العلاقات والمديونيات مع الحفاظ على التوافق الخلفي.
-    3. إضافة تكامل **Google Contacts** (نطاق `https://www.googleapis.com/auth/contacts` وواجهات Google People API في `platforms/google-broker/contacts.mjs` و`server.mjs` و`scripts/package-web-desktop.py` و`src/vault/nativeGoogle.ts`) مع اختبارات `platforms/google-broker/contacts.test.mjs`.
-    4. بناء محرك المطابقة والربط التلقائي والمزامنة الثنائية في `src/vault/googleContactsMatch.ts` و`src/vault/googleContacts.ts` واختباراته `src/vault/googleContacts.test.ts`، ودمجه في `src/store/LifeOSContext.tsx` و`src/apps/RelationshipsApp.tsx` و`src/components/ContactFields.tsx` و`src/apps/Debts.tsx` (ربط تلقائي للأشخاص الحاليين بما يشمل أشخاص المديونيات، واختيار/استيراد من Google Contacts، وإنشاء وتحديث جهات الاتصال تلقائيًا على Google Contacts عند الحفظ).
-    5. **التحقق والبناء المنفذ فعليًا:** اجتياز `tsc --noEmit` و`57/57` اختبارًا في `src/**/*.test.ts` و`15/15` اختبارًا في `platforms/`؛ والتحقق المرئي والتفاعلي في المتصفح المحلي (`127.0.0.1:3000`) من الأرقام والإيميلات المتعددة في العلاقات والمديونيات واختفاء طلب المتابعة للأشخاص غير المضبوطة لهم خطة من الرئيسية والعلاقات؛ وبناء وتوقيع حزم `0.10.0` (الويب وCloud Run وApps Script وLinux Flatpak وAndroid APK/AAB الموقّع والمتحقق منه بـ `apksigner`) وتحديث Flatpak المحلي إلى `0.10.0`.
-  - **القاعدة الدائمة المعتمدة من المستخدم (6 ديسمبر 2026):** كل تعديل يُطبّق افتراضيًا على **جميع النسخ** (الويب: Cloud Run وApps Script، ولينكس وويندوز وأندرويد) إلا إذا حُددت نسخة بعينها، ثم يُختبر الكل، ثم يُنشر على نسختَي الويب الحيتين + GitHub Releases + Linux Flatpak المحلي (موثّق أيضًا في `AGENTS.md`).
-  - **ما يجري الآن (`0.10.2` / Android `versionCode 25`):** لا يوجد عمل مفتوح حاليًا؛ اكتمل النشر والتحقق عبر **جميع النسخ**:
-    - **Google Cloud Run الحي:** تفعيل `people.googleapis.com` ونشر المراجعة **`hz-life-os-contacts-0102`** بـ 100% من المرور والتحقق من `GET /` (`200`) و`GET /assets/index-DjDgvVfL.js` (`200`).
-    - **Google Apps Script الحي:** النشر `@23` على الرابط المعتاد (`AKfycbwcUwddtT6TjVE97dAIrmhg8tn9M3AHp_kgBYSXoIbKC2TOx9Hb7GV2xfVSzqwJBE9M`).
-    - **GitHub Releases (`latest`):** إصدار **`v0.10.2`** بجميع الحزم الـ 9 (`uploaded`) ونجاح `native-updates.yml` (`47705842221`).
-    - **Linux Flatpak المحلي:** محدّث إلى `0.10.2`.
-  - **ما بقي:** لا شيء في هذه الدفعة؛ فقط على المستخدم عمل **Refresh** لصفحة الويب والضغط على **«ربط Google Contacts»** مرة واحدة في شاشة العلاقات لمنح صلاحية Google Contacts وبدء الربط التلقائي للأشخاص الحاليين وأشخاص المديونيات.
-  - **الخطوة التالية الدقيقة:** انتظار طلب التطوير التالي من المستخدم، مع الالتزام بالسايكل الكاملة الموثّقة في `AGENTS.md`.
-- **آخر ما أُنجز سابقًا:** الإصدار **`v0.9.5`** (`1738f2c` / `d10fa18` بتاريخ 6 ديسمبر 2026) نُشر على GitHub Releases بجميع الحزم الـ 9 وتُحدّث Flatpak المحلي إلى `0.9.5` (إصلاح إشعارات الديون للدفعة الحالية فقط، إخفاء زر سلة الديون، تسريع المزامنة بكاش Drive والتنزيل المتوازي، وأيقونة السحابة المتحركة بجانب البحث). يصف `docs/acceptance.md` اختبارات أقدم وحدود قبول ما تزال مفتوحة.
+  - **آخر خطوة مكتملة (الإصدار `0.10.3` / Android `versionCode 26` — 9 ديسمبر 2026):**
+    1. **مزامنة Google Apps Script واستقرار الجلسات الطويلة:** إضافة `src/vault/syncErrors.ts` واختباراته `src/vault/syncErrors.test.ts`، ومهلة 45 ثانية وتصنيف انتهاء جلسة `google.script.run` في `src/vault/google.ts`، وإعادة المحاولة التلقائية مرة واحدة عند `401` وتجديد التوكن وقراءة JSON الآمنة في `src/vault/nativeGoogle.ts` و`platforms/apps-script/Code.gs`، وشريط استعادة الجلسة مع زر **«تحديث الجلسة»** (`target="_top"`) في `src/components/Shell.tsx` و`src/apps/SyncSettingsApp.tsx`، وفصل أخطاء التقويم الثانوية عن سحابة Drive واستخدام `todayIso()` الحي في `src/store/LifeOSContext.tsx` و`src/vault/summaries.ts`.
+    2. **إشعارات نظام Android وكل المنصات:** ترقية قناة Android إلى `hz-reminders-v2` بأهمية `IMPORTANCE_HIGH` وأيقونة `hz_notification_icon.xml`، وإضافة `MY_PACKAGE_REPLACED` وإعادة جدولة المنبّهات غير المرسلة مع منع التكرار وتنبيه انتهاء جلسة التركيز في `Reminders.java` و`FocusWidget.java` و`AndroidManifest.xml`، وطلب إذن `POST_NOTIFICATIONS` تلقائيًا على Android 13+ ومعالجة النتيجة في `MainActivity.java` و`NotificationSetup.java`، وحماية `SyncJob.updateSystem`؛ واستبدال الزر الوهمي «محاكاة المنع» في `Shell.tsx` بحالة أذونات النظام الحقيقية وزر «إشعار تجريبي» لكل المنصات؛ وإضافة `platforms/linux/reminders.cjs` (+ `reminders.test.cjs`) لإعادة المزامنة بعد السكون/فتح الشاشة في **Linux وWindows** وتوسيع التنبيهات داخل التطبيق في **Apps Script/Web** لتشمل جميع أنواع التذكيرات.
+    3. **التحقق والاختبار الفعلي المنفذ:**
+       - `tsc --noEmit`: نجاح بدون أخطاء.
+       - اختبارات الوحدات: `62/62` في `src/**/*.test.ts` و`17/17` في `platforms/` (بما يشمل `reminders.test.cjs` و`syncErrors.test.ts` و`sharedWorkspace.test.ts`).
+       - **الويب (Cloud Run / المتصفح):** التحقق الحي في المتصفح المحلي (`127.0.0.1:3000`) من `/hz-notifications.js` (`200`)، ومركز التنبيهات، ونجاح «إشعار تجريبي» للمتصفح؛ والتحقق الحي من Cloud Run `hz-life-os-sync-0103` (`GET /` و`GET /hz-notifications.js` و`GET /assets/index-B0gvzuf4.js` كلها `200`).
+       - **Apps Script:** النشر الحي `@24` على `AKfycbwcUwddtT6TjVE97dAIrmhg8tn9M3AHp_kgBYSXoIbKC2TOx9Hb7GV2xfVSzqwJBE9M`، وتوسيع التنبيهات داخل التطبيق لكل التذكيرات.
+       - **Linux Flatpak:** بناء وتثبيت `0.10.3` محليًا، واختبار إشعار فعلي من داخل Flatpak إلى KDE Plasma 6.8.3 (`uint32 18`) واختبار Electron المباشر (`ELECTRON_NOTIFICATION_SUPPORTED=true`, `ELECTRON_NOTIFICATION_SHOWN=true`).
+       - **Android:** بناء وتوقيع APK/AAB `0.10.3` (`versionCode 26`)، واجتياز `apksigner verify` وفحص `aapt2` (تأكيد `POST_NOTIFICATIONS` و`MY_PACKAGE_REPLACED` و`hz_notification_icon`).
+       - **Windows:** التحقق من منطق المجدول المشترك (`reminders.cjs`) واختباراته وتضمينه في حزمة `package-web-desktop.py` (التشغيل الفعلي لملف `.exe` يتطلب نظام Windows).
+  - **ما يجري الآن:** رفع commit `0.10.3` إلى `origin/main` ونشر GitHub Release `v0.10.3` بجميع الحزم الـ 9 والتحقق من `native-updates.yml`.
+  - **ما بقي:** إتمام `distribution.yml` ورفع الحزم إلى Release `v0.10.3` وتأكيد `native-updates.yml`.
+  - **الخطوة التالية الدقيقة:** دفع `main` وانتظار اكتمال `distribution.yml` ثم رفع الحزم وتحديث `README.md` بالحالة النهائية.
+- **آخر ما أُنجز سابقًا (`0.10.0` – `0.10.2` — 6 ديسمبر 2026):**
+  - إصلاح استحقاق المتابعة للأشخاص بلا خطة (`isFollowUpDue`)، ودعم الأرقام والإيميلات المتعددة في العلاقات والمديونيات، وإضافة تكامل **Google Contacts** الثنائي (`platforms/google-broker/contacts.mjs`, `src/vault/googleContacts.ts`) مع تفعيل `people.googleapis.com`.
+  - نشر `0.10.2` (`versionCode 25`) على Cloud Run (`hz-life-os-contacts-0102`) وApps Script (`@23`) وGitHub Releases (`v0.10.2` بجميع الحزم الـ 9 ونجاح `native-updates.yml`) وتحديث Linux Flatpak المحلي.
+  - القاعدة الدائمة المعتمدة من المستخدم وموثّقة في `AGENTS.md`: كل تعديل يُطبّق افتراضيًا على جميع النسخ ثم يُختبر ثم يُنشر على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي.
 
 ### بنية بيانات المستخدم وتعديل ملفات Markdown
 

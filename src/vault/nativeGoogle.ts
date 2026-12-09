@@ -15,6 +15,10 @@ let access: { account: string; token: string; expires: number } | undefined;
 const tokenInFlight = new Map<string, Promise<string>>();
 const folderCache = new Map<string, string>();
 
+export function invalidateAccessToken(account?: string) {
+  if (!account || access?.account === account) access = undefined;
+}
+
 async function brokerRequest<T>(path: string, data: unknown): Promise<T> {
   const shared = window.hzGoogle?.shared && window.hzGoogle.account;
   if (shared) return webRpc<T>('shared.broker', shared.id, { path, data });
@@ -23,9 +27,30 @@ async function brokerRequest<T>(path: string, data: unknown): Promise<T> {
   const response = await fetch(endpoint + path, {
     method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
   });
-  const result = await response.json();
-  if (!response.ok) throw Object.assign(new Error(result.error || 'تعذر تفويض Google'), { status: response.status });
-  return result as T;
+  const text = await response.text();
+  let result: { error?: string } | undefined;
+  if (text) {
+    try { result = JSON.parse(text); } catch { result = undefined; }
+  }
+  if (!response.ok) {
+    const message = result?.error || (response.status === 401
+      ? 'انتهت جلسة تسجيل الدخول. أعد فتح التطبيق أو جدّد الربط.'
+      : 'تعذر تفويض Google (' + response.status + ')');
+    throw Object.assign(new Error(message), { status: response.status });
+  }
+  return (result ?? {}) as T;
+}
+
+async function authedBrokerRequest<T>(account: string, path: string, data: Record<string, unknown>, retried = false): Promise<T> {
+  try {
+    return await brokerRequest<T>(path, { ...data, accessToken: await tokenFor(account) });
+  } catch (error) {
+    if (!retried && (error as Error & { status?: number }).status === 401) {
+      invalidateAccessToken(account);
+      return authedBrokerRequest<T>(account, path, data, true);
+    }
+    throw error;
+  }
 }
 
 const readSession = () => nativeRequest<NativeSession | null>('google.session.get');
@@ -90,18 +115,22 @@ export interface NativeRelease {
 }
 
 export async function nativeUpdate(account: string, platform: UpdatePlatform, version: string, target?: string) {
-  return brokerRequest<{ update: NativeRelease | null }>(target ? '/native/updates/download' : '/native/updates/check', {
-    platform, version, target, accessToken: await tokenFor(account),
+  return authedBrokerRequest<{ update: NativeRelease | null }>(account, target ? '/native/updates/download' : '/native/updates/check', {
+    platform, version, target,
   });
 }
 
-async function driveRequest(account: string, path: string, query?: Record<string, string>, options?: RequestInit) {
+async function driveRequest(account: string, path: string, query?: Record<string, string>, options?: RequestInit, retried = false): Promise<Response> {
   const url = new URL('https://www.googleapis.com' + path);
   for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value);
   const token = await tokenFor(account);
   const headers = new Headers(options?.headers);
   headers.set('Authorization', 'Bearer ' + token);
   const response = await fetch(url, { ...options, headers });
+  if (response.status === 401 && !retried) {
+    invalidateAccessToken(account);
+    return driveRequest(account, path, query, options, true);
+  }
   if (response.status === 412) throw new Error('تغيّر ملف Drive أثناء المزامنة. ستُعاد المحاولة.');
   if (!response.ok) throw Object.assign(new Error('تعذر تنفيذ طلب Google (' + response.status + ')'), { status: response.status });
   return response;
@@ -138,7 +167,7 @@ async function folder(account: string) {
   }
   const generated = await driveRequest(account, filePath + '/generateIds', { count: '1', space: 'drive', type: 'files' });
   const { ids: [candidate] } = await generated.json();
-  const { id } = await brokerRequest<{ id: string }>('/vault/folder', { candidate, accessToken: await tokenFor(account) });
+  const { id } = await authedBrokerRequest<{ id: string }>(account, '/vault/folder', { candidate });
   try {
     await driveRequest(account, filePath, { fields: 'id' }, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -199,13 +228,12 @@ function multipartFile(metadata: object, mime: string, value: BlobPart, headers 
 
 export async function nativeGoogleRpc(operation: string, account: string, payload: unknown, signal?: AbortSignal): Promise<unknown> {
   if (operation === 'photos.begin' || operation === 'photos.status' || operation === 'photos.end' || operation === 'photos.import') {
-    const auth = { accessToken: await tokenFor(account), sessionId: payload };
     if (operation === 'photos.import') {
-      const image = await brokerRequest<{ name: string; mime: string; data: string }>('/photos/selection', auth);
+      const image = await authedBrokerRequest<{ name: string; mime: string; data: string }>(account, '/photos/selection', { sessionId: payload });
       const driveFileId = await nativeGoogleRpc('drive.photo.upload', account, image);
       return { driveFileId, label: image.name };
     }
-    return brokerRequest('/photos/' + operation.slice(7), auth);
+    return authedBrokerRequest(account, '/photos/' + operation.slice(7), { sessionId: payload });
   }
   if (operation === 'drive.list') {
     try {
@@ -289,13 +317,13 @@ export async function nativeGoogleRpc(operation: string, account: string, payloa
     return new Blob([await response.arrayBuffer()], { type: metadata.mimeType });
   }
   if (operation === 'calendar.birthday') {
-    return brokerRequest('/calendar/birthday', { accessToken: await tokenFor(account), contact: payload });
+    return authedBrokerRequest(account, '/calendar/birthday', { contact: payload });
   }
   if (operation === 'contacts.list') {
-    return brokerRequest('/contacts/list', { accessToken: await tokenFor(account) });
+    return authedBrokerRequest(account, '/contacts/list', {});
   }
   if (operation === 'contacts.upsert') {
-    return brokerRequest('/contacts/upsert', { accessToken: await tokenFor(account), contact: payload });
+    return authedBrokerRequest(account, '/contacts/upsert', { contact: payload });
   }
   if (operation === 'calendar.list') {
     const { start, end } = payload as { start: string; end: string };
@@ -329,13 +357,12 @@ export async function nativeGoogleRpc(operation: string, account: string, payloa
     return new Uint8Array(await response.arrayBuffer());
   }
   if (operation === 'drive.picker') {
-    const token = await tokenFor(account);
-    const config = await brokerRequest<{ projectNumber: string; developerKey: string }>('/picker', { accessToken: token });
-    return { token, ...config };
+    const config = await authedBrokerRequest<{ projectNumber: string; developerKey: string }>(account, '/picker', {});
+    return { token: await tokenFor(account), ...config };
   }
   if (operation === 'covers.search' || operation === 'covers.select') {
-    return brokerRequest(operation === 'covers.search' ? '/covers/search' : '/covers/select', {
-      value: payload, accessToken: await tokenFor(account),
+    return authedBrokerRequest(account, operation === 'covers.search' ? '/covers/search' : '/covers/select', {
+      value: payload,
     });
   }
   throw new Error('إجراء Google غير مدعوم');

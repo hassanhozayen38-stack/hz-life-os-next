@@ -13,7 +13,7 @@ flatpak build-init "$stage" "$app_id" org.freedesktop.Platform org.freedesktop.P
 mkdir -p "$stage/files/lib/hz-life-os/resources/app/web" "$stage/files/bin" "$stage/files/share/applications" \
   "$stage/files/share/icons/hicolor/scalable/apps"
 cp -a "$electron_runtime/." "$stage/files/lib/hz-life-os/"
-cp platforms/linux/{main.cjs,preload.cjs,native-update.cjs,package.json} "$stage/files/lib/hz-life-os/resources/app/"
+cp platforms/linux/{main.cjs,preload.cjs,native-update.cjs,reminders.cjs,package.json} "$stage/files/lib/hz-life-os/resources/app/"
 cp -a dist/. "$stage/files/lib/hz-life-os/resources/app/web/"
 cp platforms/android/app/src/main/res/drawable/hz_logo.png "$stage/files/lib/hz-life-os/resources/app/hz-logo.png"
 cp assets/hz-logo.svg "$stage/files/share/icons/hicolor/scalable/apps/$app_id.svg"

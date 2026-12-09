@@ -2,6 +2,7 @@ import type { CalendarEventItem } from '../types/lifeos';
 import { decodeBase64, type VaultFile } from './markdown';
 import { platform } from './platform';
 import { connectNativeGoogle, nativeGoogleAccount, nativeGoogleConfigured, nativeGoogleRpc } from './nativeGoogle';
+import { isAppsScriptTransportError } from './syncErrors';
 import type { VaultTarget } from './vault';
 
 export interface GoogleAccount {
@@ -51,13 +52,73 @@ export const appsScriptWorkspaceUrl = (workspace: 'connect' | 'shared' | 'legacy
 };
 export const googlePhotosPickerAvailable = () => platform === 'Web' ? Boolean(window.hzGoogle?.photosPicker) : nativeGoogleConfigured;
 
+export const isAppsScriptWeb = () => platform === 'Web' && Boolean(window.hzGoogle?.deploymentUrl && !window.hzGoogle?.cloud);
+
+export function openTopUrl(url: string) {
+  const link = document.createElement('a');
+  link.href = url;
+  link.target = '_top';
+  link.rel = 'noreferrer';
+  link.click();
+}
+
+export function reloadWebSession() {
+  if (isAppsScriptWeb() && window.hzGoogle?.deploymentUrl) {
+    openTopUrl(window.hzGoogle.deploymentUrl);
+    return;
+  }
+  window.location.reload();
+}
+
+export function relinkWebSession() {
+  const connectUrl = appsScriptWorkspaceUrl('connect');
+  if (connectUrl) {
+    openTopUrl(connectUrl);
+    return;
+  }
+  if (window.hzGoogle?.cloud) {
+    window.location.assign('/web/start');
+    return;
+  }
+  reloadWebSession();
+}
+
+const WEB_RPC_TIMEOUT_MS = 45_000;
+
 export function webRpc<T>(operation: string, account: string, payload: unknown = null): Promise<T> {
   const runner = window.google?.script?.run;
   if (!runner) return Promise.reject(new Error('افتح رابط النشر على Google Apps Script لربط الحساب'));
   return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(Object.assign(
+        new Error('انتهت مهلة الاتصال بجلسة Google Apps Script. اضغط «تحديث الجلسة» لإعادة فتح الصفحة.'),
+        { appsScriptSessionExpired: true },
+      ));
+    }, WEB_RPC_TIMEOUT_MS);
     runner
-      .withSuccessHandler(value => resolve(value as T))
-      .withFailureHandler(error => reject(new Error(error.message)))
+      .withSuccessHandler(value => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(value as T);
+      })
+      .withFailureHandler(error => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        const raw = typeof error?.message === 'string' ? error.message.trim() : '';
+        if (isAppsScriptTransportError(raw)) {
+          reject(Object.assign(
+            new Error('انتهت جلسة Google Apps Script بعد بقاء التبويب مفتوحًا. اضغط «تحديث الجلسة» لإعادة فتح الصفحة واستئناف المزامنة.'),
+            { appsScriptSessionExpired: true },
+          ));
+          return;
+        }
+        reject(new Error(raw || 'تعذر تنفيذ طلب Google Apps Script'));
+      })
       .hzRpc(operation, account, payload);
   });
 }

@@ -57,6 +57,7 @@ final class FocusWidget {
             .put("notification", next.notification()).put("previousDeadline", clock.deadline());
         if (!WidgetQueue.enqueue(context, scope, command, clock.token(), patch, uid, now)) return;
         show(context, scope, next);
+        if ("focus-end".equals(command)) Reminders.notifyFocusEnded(context, scope, clock.mode());
         var widgets = AppWidgetManager.getInstance(context);
         new Widgets.Focus().onUpdate(context, widgets, widgets.getAppWidgetIds(new ComponentName(context, Widgets.Focus.class)));
     }

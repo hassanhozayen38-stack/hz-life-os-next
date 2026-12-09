@@ -1,22 +1,23 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, protocol, safeStorage, shell, Tray } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, powerMonitor, protocol, safeStorage, shell, Tray } = require('electron');
 const { createHash, randomUUID } = require('node:crypto');
 const fs = require('node:fs/promises');
 const { resolve, join, dirname, basename, sep } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const nativeUpdate = require('./native-update.cjs');
+const { createReminderScheduler } = require('./reminders.cjs');
 
 const appId = 'io.github.hassanhozayen38_stack.HZLifeOS';
 const origin = 'hzlife://app';
 const webRoot = join(__dirname, 'web');
 const icon = join(__dirname, 'hz-logo.png');
-const alarms = new Map();
-let active = 'local';
+const liveNotifications = new Set();
 let win;
 let tray;
 let keepInTray = true;
 let quitting = false;
 let serial = Promise.resolve();
 let deepLink;
+let watchdog;
 const appNames = new Set(['home', 'tasks', 'calendar', 'para', 'habits', 'focus', 'library', 'knowledge', 'finances', 'relationships', 'journal', 'settings']);
 
 protocol.registerSchemesAsPrivileged([{
@@ -126,35 +127,26 @@ function openItem(appName, item) {
   win.webContents.send('hz.open-item', appName, item);
 }
 
-function schedule(item) {
-  const remaining = item.at - Date.now();
-  if (remaining < -60_000) return {};
-  const timer = setTimeout(() => {
-    if (item.at > Date.now() + 1000) {
-      alarms.set(item.id, { item, ...schedule(item) });
-      return;
-    }
-    if (!Notification.isSupported()) return;
-    const notification = new Notification({ title: item.title, body: 'HZ Life OS', icon });
-    notification.on('click', () => openItem(item.app, item.item));
-    notification.show();
-    alarms.set(item.id, { item, notification });
-  }, Math.min(2_147_000_000, Math.max(0, remaining)));
-  return { timer };
+function showSystemNotification(title, body, onClick) {
+  if (!Notification.isSupported()) return undefined;
+  const notification = new Notification({ title, body, icon });
+  liveNotifications.add(notification);
+  const release = () => liveNotifications.delete(notification);
+  notification.on('close', release);
+  notification.on('click', () => {
+    release();
+    onClick?.();
+  });
+  notification.show();
+  return notification;
 }
 
+const reminderScheduler = createReminderScheduler({
+  deliver: item => showSystemNotification(item.title, 'HZ Life OS', () => openItem(item.app, item.item)),
+});
+
 function applyReminders(scope, reminders) {
-  const next = new Map(reminders.map(reminder => [reminder.id, reminder]));
-  for (const [id, alarm] of alarms) {
-    const fresh = next.get(id);
-    if (scope !== active || !fresh || fresh.at !== alarm.item.at) {
-      clearTimeout(alarm.timer);
-      alarm.notification?.close();
-      alarms.delete(id);
-    }
-  }
-  active = scope;
-  for (const reminder of reminders) if (!alarms.has(reminder.id)) alarms.set(reminder.id, { item: reminder, ...schedule(reminder) });
+  reminderScheduler.apply(scope, reminders);
 }
 
 function makeTray() {
@@ -235,7 +227,7 @@ async function handle(operation, payload) {
     case 'notifications.status': return { enabled: Notification.isSupported() };
     case 'notifications.test':
       if (!Notification.isSupported()) throw new Error('إشعارات النظام غير متاحة');
-      new Notification({ title: 'إشعار تجريبي من HZ Life OS', body: 'تنبيهات التطبيق شغّالة على الجهاز', icon }).show();
+      showSystemNotification('إشعار تجريبي من HZ Life OS', 'تنبيهات التطبيق شغّالة على الجهاز', showWindow);
       return;
     case 'system.clear': return applyReminders('local', []);
     case 'system.fullscreen': win?.setFullScreen(Boolean(payload.active)); return;
@@ -259,10 +251,16 @@ async function handle(operation, payload) {
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', showWindow);
-  app.on('before-quit', () => { quitting = true; });
+  app.on('before-quit', () => {
+    quitting = true;
+    if (watchdog) clearInterval(watchdog);
+  });
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(async () => {
     if (process.platform === 'win32') await registerWindowsNotifications().catch(error => console.warn(error.message));
+    powerMonitor.on('resume', () => reminderScheduler.resync());
+    powerMonitor.on('unlock-screen', () => reminderScheduler.resync());
+    watchdog = setInterval(() => reminderScheduler.resync(), 60_000);
     protocol.handle('hzlife', async request => {
       const url = new URL(request.url);
       if (url.hostname !== 'app') return new Response('Not found', { status: 404 });
