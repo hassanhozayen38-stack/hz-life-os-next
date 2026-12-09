@@ -17,9 +17,15 @@
     1. دعم تعدد المستخدمين (`ALLOWED_GOOGLE_EMAILS=*`) وصفحتَي **سياسة الخصوصية (`/privacy`)** و**شروط الاستخدام (`/terms`)** باللغتين الإنجليزية والعربية شاملةً إقرار Google API Services User Data Policy (Limited Use) وجميع نطاقات OAuth في `platforms/google-broker/legal.mjs` و`server.mjs` و`Dockerfile` و`scripts/package-web-desktop.py` مع اختبارات `legal.test.mjs`.
     2. تحديث الصفحة الرئيسية العامة `WelcomeScreen.tsx` و`welcome.css` و`scripts/build-welcome.mts` لإظهار وصف التطبيق وروابط `/privacy` و`/terms`، وإضافة دليل التقديم الكامل `docs/google-oauth-verification.md`.
     3. **التحقق والنشر المنفذ فعليًا:** اجتياز `tsc --noEmit` و`62/62` في `src/` و`19/19` في `platforms/`؛ ونشر **Cloud Run `hz-life-os-oauth-0104`** (100% مرور مع `ALLOWED_GOOGLE_EMAILS=*` والتحقق من `GET /`, `/privacy`, `/terms`, `/hz-notifications.js` = `200`)؛ ونشر **Apps Script `@25`**؛ وبناء وتوقيع **Android `0.10.4`** (`versionCode 27`).
-  - **ما يجري الآن:** إتمام Linux Flatpak المحلي ورفع Release `v0.10.4` بجميع الحزم الـ 9 ومزامنة `native-updates.yml`.
-  - **ما بقي:** رفع الحزم إلى `v0.10.4` وتأكيد `native-updates.yml`، ثم على المستخدم الضغط على **Publish App** (وتقديم Verification) في Google Cloud Console وفق `docs/google-oauth-verification.md`.
-  - **الخطوة التالية الدقيقة:** دفع `main` وانتظار `distribution.yml` ثم رفع الحزم الأصلية إلى `v0.10.4` وتحديث `README.md`.
+  - **ما يجري الآن (`0.10.4` / Android `versionCode 27` — مكتمل ومنشور بالكامل):** لا يوجد عمل مفتوح حاليًا؛ اكتمل النشر والتحقق عبر **جميع النسخ**:
+    - **Google Cloud Run الحي:** المراجعة **`hz-life-os-oauth-0104`** بـ 100% من المرور مع **`ALLOWED_GOOGLE_EMAILS=*`**، وتم التحقق من `GET /` (`200` ويحوي روابط `/privacy` و`/terms`) و`GET /privacy` (`200`) و`GET /terms` (`200`) و`GET /hz-notifications.js` (`200`).
+    - **Google Apps Script الحي:** النشر `@25` على الرابط المعتاد (`AKfycbwcUwddtT6TjVE97dAIrmhg8tn9M3AHp_kgBYSXoIbKC2TOx9Hb7GV2xfVSzqwJBE9M`).
+    - **GitHub Releases (`latest`):** إصدار **`v0.10.4`** (`4e8a5eb`) بجميع الحزم الـ 9 (`uploaded`) ونجاح `native-updates.yml` (`48407115799`).
+    - **Linux Flatpak المحلي:** محدّث إلى `0.10.4`.
+  - **ما بقي (خطوة المستخدم في Google Cloud Console):**
+    1. فتح `https://console.cloud.google.com/auth/audience?project=hz-life-os-next` والضغط على **Publish App** (يحل خطأ `403: access_denied` فورًا عن أي حساب Google ويلغي انتهاء الجلسة كل 7 أيام).
+    2. تعبئة روابط `/privacy` و`/terms` و`/` في `Branding` وتقديم مراجعة Google (`Verification Center`) وفق الدليل المفصّل في `docs/google-oauth-verification.md` لإخفاء شاشة التحذير نهائيًا.
+  - **الخطوة التالية الدقيقة:** انتظار طلب التطوير التالي من المستخدم (أو تمرير كود `GOOGLE_SITE_VERIFICATION` إن احتاج إثبات ملكية Search Console).
 - **آخر ما أُنجز سابقًا (`0.10.3` / Android `versionCode 26` — 9 ديسمبر 2026):**
   - إصلاح مزامنة Apps Script بعد بقاء التبويب مفتوحًا لأيام (`src/vault/syncErrors.ts`, `google.ts`, `nativeGoogle.ts`, `Code.gs`, `Shell.tsx`, `SyncSettingsApp.tsx`).
   - إصلاح إشعارات نظام Android بالكامل (`hz-reminders-v2` `IMPORTANCE_HIGH`, `hz_notification_icon.xml`, `MY_PACKAGE_REPLACED`, طلب `POST_NOTIFICATIONS` تلقائيًا، واستبدال الزر الوهمي في مركز التنبيهات) + إصلاح مجدول Linux/Windows بعد السكون (`platforms/linux/reminders.cjs`) وتوسيع تنبيهات Apps Script داخل التطبيق.
