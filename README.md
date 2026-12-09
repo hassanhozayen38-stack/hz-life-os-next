@@ -17,15 +17,17 @@
     1. دعم تعدد المستخدمين (`ALLOWED_GOOGLE_EMAILS=*`) وصفحتَي **سياسة الخصوصية (`/privacy`)** و**شروط الاستخدام (`/terms`)** باللغتين الإنجليزية والعربية شاملةً إقرار Google API Services User Data Policy (Limited Use) وجميع نطاقات OAuth في `platforms/google-broker/legal.mjs` و`server.mjs` و`Dockerfile` و`scripts/package-web-desktop.py` مع اختبارات `legal.test.mjs`.
     2. تحديث الصفحة الرئيسية العامة `WelcomeScreen.tsx` و`welcome.css` و`scripts/build-welcome.mts` لإظهار وصف التطبيق وروابط `/privacy` و`/terms`، وإضافة دليل التقديم الكامل `docs/google-oauth-verification.md`.
     3. **التحقق والنشر المنفذ فعليًا:** اجتياز `tsc --noEmit` و`62/62` في `src/` و`19/19` في `platforms/`؛ ونشر **Cloud Run `hz-life-os-oauth-0104`** (100% مرور مع `ALLOWED_GOOGLE_EMAILS=*` والتحقق من `GET /`, `/privacy`, `/terms`, `/hz-notifications.js` = `200`)؛ ونشر **Apps Script `@25`**؛ وبناء وتوقيع **Android `0.10.4`** (`versionCode 27`).
-  - **ما يجري الآن (`0.10.4` / Android `versionCode 27` — مكتمل ومنشور بالكامل):** لا يوجد عمل مفتوح حاليًا؛ اكتمل النشر والتحقق عبر **جميع النسخ**:
-    - **Google Cloud Run الحي:** المراجعة **`hz-life-os-oauth-0104`** بـ 100% من المرور مع **`ALLOWED_GOOGLE_EMAILS=*`**، وتم التحقق من `GET /` (`200` ويحوي روابط `/privacy` و`/terms`) و`GET /privacy` (`200`) و`GET /terms` (`200`) و`GET /hz-notifications.js` (`200`).
+  - **ما يجري الآن (`0.10.4` / Android `versionCode 27` — مكتمل ومنشور بالكامل):** لا يوجد عمل مفتوح حاليًا؛ اكتمل النشر والتحقق عبر **جميع النسخ** وإعداد **Google Cloud OAuth & Search Console**:
+    - **Google Cloud Run الحي:** المراجعة **`hz-life-os-gsc-0104`** بـ 100% من المرور مع **`ALLOWED_GOOGLE_EMAILS=*`** ووسم التحقق `GOOGLE_SITE_VERIFICATION`، وتم التحقق من `GET /` (`200` ويحوي روابط `/privacy` و`/terms` ووسم التحقق) و`GET /privacy` (`200`) و`GET /terms` (`200`) و`GET /hz-notifications.js` (`200`).
+    - **Google Cloud Console (OAuth Auth Platform):** تم تحويل **Audience** إلى **`In production`** (فُكّ حظر `403: access_denied` عن جميع حسابات Google وتوقف انتهاء الـ Refresh Token كل 7 أيام)، وحفظ روابط الهوية (`/`, `/privacy`, `/terms`) في **Branding**، وإضافة وحفظ جميع النطاقات الـ 7 ومبررات الصلاحيات الحساسة الـ 3 (`calendar.events.readonly`, `contacts`, `photospicker.mediaitems.readonly`) في **Data Access**.
+    - **Google Search Console:** تم إثبات ملكية `https://hz-life-os-992900006219.us-central1.run.app/` بنجاح عبر `HTML tag` (`Ownership verified`).
     - **Google Apps Script الحي:** النشر `@25` على الرابط المعتاد (`AKfycbwcUwddtT6TjVE97dAIrmhg8tn9M3AHp_kgBYSXoIbKC2TOx9Hb7GV2xfVSzqwJBE9M`).
     - **GitHub Releases (`latest`):** إصدار **`v0.10.4`** (`4e8a5eb`) بجميع الحزم الـ 9 (`uploaded`) ونجاح `native-updates.yml` (`48407115799`).
     - **Linux Flatpak المحلي:** محدّث إلى `0.10.4`.
-  - **ما بقي (خطوة المستخدم في Google Cloud Console):**
-    1. فتح `https://console.cloud.google.com/auth/audience?project=hz-life-os-next` والضغط على **Publish App** (يحل خطأ `403: access_denied` فورًا عن أي حساب Google ويلغي انتهاء الجلسة كل 7 أيام).
-    2. تعبئة روابط `/privacy` و`/terms` و`/` في `Branding` وتقديم مراجعة Google (`Verification Center`) وفق الدليل المفصّل في `docs/google-oauth-verification.md` لإخفاء شاشة التحذير نهائيًا.
-  - **الخطوة التالية الدقيقة:** انتظار طلب التطوير التالي من المستخدم (أو تمرير كود `GOOGLE_SITE_VERIFICATION` إن احتاج إثبات ملكية Search Console).
+  - **ما بقي (لإزالة شاشة التحذير نهائيًا عند Google):**
+    1. بعد مرور حتى 24 ساعة لتزامن Search Console مع Google Auth Platform: الضغط على **Verify branding** في `Branding` (ورفع الشعار `hz_logo.png` يدويًا إن رغبت).
+    2. تسجيل فيديو توضيحي قصير (1–2 دقيقة) ورفعه كـ YouTube Unlisted ووضعه في حقل **YouTube link** داخل **Data Access**، ثم الضغط على **Prepare for verification -> Submit** في **Verification Center**.
+  - **الخطوة التالية الدقيقة:** انتظار طلب التطوير التالي من المستخدم أو إكمال خطوة `Verify branding` + رابط فيديو YouTube بعد مزامنة Search Console.
 - **آخر ما أُنجز سابقًا (`0.10.3` / Android `versionCode 26` — 9 ديسمبر 2026):**
   - إصلاح مزامنة Apps Script بعد بقاء التبويب مفتوحًا لأيام (`src/vault/syncErrors.ts`, `google.ts`, `nativeGoogle.ts`, `Code.gs`, `Shell.tsx`, `SyncSettingsApp.tsx`).
   - إصلاح إشعارات نظام Android بالكامل (`hz-reminders-v2` `IMPORTANCE_HIGH`, `hz_notification_icon.xml`, `MY_PACKAGE_REPLACED`, طلب `POST_NOTIFICATIONS` تلقائيًا، واستبدال الزر الوهمي في مركز التنبيهات) + إصلاح مجدول Linux/Windows بعد السكون (`platforms/linux/reminders.cjs`) وتوسيع تنبيهات Apps Script داخل التطبيق.
