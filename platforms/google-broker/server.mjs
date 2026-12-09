@@ -8,19 +8,23 @@ import { GoogleAuth } from 'google-auth-library';
 import { createNativeUpdates } from './native-updates.mjs';
 import { birthdayScope, createBirthdayCalendar } from './birthdays.mjs';
 import { contactsScope, createGoogleContacts } from './contacts.mjs';
+import { isAllowedGoogleEmail, parseAllowedEmails, privacyPolicyHtml, termsOfServiceHtml } from './legal.mjs';
 import { stringify } from 'yaml';
 
 const {
   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, PUBLIC_ORIGIN, TICKET_ENCRYPTION_KEY,
-  GOOGLE_PROJECT_NUMBER, GOOGLE_PICKER_KEY, UNSPLASH_ACCESS_KEY, ALLOWED_ORIGINS = '', ALLOWED_GOOGLE_EMAILS = '', WEB_ROOT,
+  GOOGLE_PROJECT_NUMBER, GOOGLE_PICKER_KEY, UNSPLASH_ACCESS_KEY, ALLOWED_ORIGINS = '', ALLOWED_GOOGLE_EMAILS = '',
+  WEB_ROOT, CONTACT_EMAIL = 'hassanhozayen38@gmail.com', GOOGLE_SITE_VERIFICATION = '',
 } = process.env;
 const encryptionKey = Buffer.from(TICKET_ENCRYPTION_KEY ?? '', 'base64');
 if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET || !PUBLIC_ORIGIN?.startsWith('https://') || encryptionKey.length !== 32) {
   throw new Error('Configure the Google broker client, HTTPS origin, and 32-byte ticket encryption key');
 }
 const origins = new Set(ALLOWED_ORIGINS.split(',').filter(Boolean));
-const allowedEmails = new Set(ALLOWED_GOOGLE_EMAILS.split(',').map(email => email.trim().toLowerCase()).filter(Boolean));
-if (!allowedEmails.size) throw new Error('Configure at least one permitted Google account');
+const allowedEmails = parseAllowedEmails(ALLOWED_GOOGLE_EMAILS);
+if (!allowedEmails.size) throw new Error('Configure at least one permitted Google account (or * for any verified Google account)');
+const siteVerificationMeta = /^[A-Za-z0-9._-]{10,128}$/.test(GOOGLE_SITE_VERIFICATION.trim())
+  ? `<meta name="google-site-verification" content="${GOOGLE_SITE_VERIFICATION.trim()}">` : '';
 const db = new Firestore();
 const nativeUpdates = createNativeUpdates({
   bucket: process.env.NATIVE_UPDATES_BUCKET,
@@ -79,7 +83,7 @@ async function googleIdentity(accessToken) {
   const { email, email_verified: verified } = await profile.json();
   if (!verified || typeof email !== 'string') throw new Error('يلزم حساب Google بعنوان بريد مؤكد');
   const id = email.toLowerCase();
-  if (!allowedEmails.has(id)) throw Object.assign(new Error('الحساب خارج قائمة الوصول الخاصة.'), { statusCode: 403 });
+  if (!isAllowedGoogleEmail(id, allowedEmails)) throw Object.assign(new Error('الحساب خارج قائمة الوصول الخاصة.'), { statusCode: 403 });
   return { id, email };
 }
 
@@ -94,7 +98,7 @@ async function storedWebSession(key) {
   const session = doc.data();
   if (!session || session.expiresAt.toMillis() <= Date.now()) return;
   const result = unseal(session.value);
-  return allowedEmails.has(result.account.id) ? { ...result, session: key, expires: session.expiresAt.toMillis() } : undefined;
+  return isAllowedGoogleEmail(result.account.id, allowedEmails) ? { ...result, session: key, expires: session.expiresAt.toMillis() } : undefined;
 }
 
 async function webSession(request) {
@@ -229,6 +233,20 @@ const pwaHead = '<link rel="icon" type="image/png" href="/assets/hz-icon-192.png
   '<meta name="theme-color" content="#0f172a"><script src="/assets/hz-install.js"></script>';
 
 async function serveWeb(request, response, url) {
+  if (url.pathname === '/privacy' || url.pathname === '/privacy/') {
+    response.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+    });
+    return response.end(privacyPolicyHtml({ origin: PUBLIC_ORIGIN, contactEmail: CONTACT_EMAIL }));
+  }
+  if (url.pathname === '/terms' || url.pathname === '/terms/') {
+    response.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+    });
+    return response.end(termsOfServiceHtml({ origin: PUBLIC_ORIGIN, contactEmail: CONTACT_EMAIL }));
+  }
   if (url.pathname === '/web/start') {
     const login = await startLogin('web');
     response.setHeader('Set-Cookie', cookie('hz-login', login.secret, 360));
@@ -244,7 +262,7 @@ async function serveWeb(request, response, url) {
         ? welcome.replace('<main class="hz-welcome" dir="rtl"', `<main class="hz-welcome" dir="rtl" data-theme="${appearance[1]}" data-welcome-accent="${appearance[2]}"`)
         : welcome;
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; font-src data:; base-uri 'none'; frame-ancestors 'none'" });
-      return response.end(html.replace('<head>', '<head>' + pwaHead));
+      return response.end(html.replace('<head>', '<head>' + siteVerificationMeta + pwaHead));
     }
     const bootstrap = JSON.stringify({ deploymentUrl: PUBLIC_ORIGIN, cloud: true, account: session.account, photosPicker: true }).replace(/</g, '\\u003c');
     const html = await readFile(resolve(root, 'index.html'), 'utf8');

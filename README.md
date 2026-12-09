@@ -3,41 +3,27 @@
 ## ملخص التسليم للنموذج التالي — 9 ديسمبر 2026
 
 - **عن المشروع:** تطبيق عربي لإدارة الحياة الشخصية، مبني بواجهة مشتركة للويب وWindows وLinux وAndroid. يشمل المهام والعادات والكتب والمعرفة والعلاقات واليوميات والماليات والتقويم والمزامنة.
-- **الطلب الحالي المعتمد من المستخدم (9 ديسمبر 2026 — إصلاح مزامنة Apps Script وإشعارات Android):**
-  1. إصلاح فشل المزامنة مع رسالة الخطأ الحمراء في نسخة **Google Apps Script** (خصوصًا عند بقاء تبويب المتصفح مفتوحًا لأيام على كمبيوتر العمل ثم العودة إليه).
-  2. إصلاح عمل **إشعارات تطبيق Android** على نظام إشعارات أندرويد نفسه.
-  3. الالتزام بالسايكل الكاملة المعتمدة: تطبيق الإصلاحات على جميع النسخ، اختبار الكل، ونشر الإصدار **`0.10.3`** (`versionCode 26`) على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي.
-- **الخطة المعتمدة (الإصدار `0.10.3` / Android `versionCode 26`):**
-  1. **مزامنة Apps Script واستقرار الجلسات الطويلة:**
-     - إضافة مهلة أمان وتصنيف واضح لأخطاء انتهاء جلسة `google.script.run` / `401` (`src/vault/syncErrors.ts`, `src/vault/google.ts`) مع إعادة المحاولة تلقائيًا مرة واحدة عند `401` بتجديد رمز الدخول (`src/vault/nativeGoogle.ts`) وحماية قراءة JSON في `Code.gs` و`nativeGoogle.ts`.
-     - إظهار سبب خطأ المزامنة الفعلي في الشريط العلوي (`src/components/Shell.tsx`) والإعدادات (`src/apps/SyncSettingsApp.tsx`) مع زر **«تحديث الجلسة»** (`target="_top"` لرابط Apps Script) لتجديد الجلسة بنقرة واحدة، وفصل أخطاء التقويم الثانوية عن حالة سحابة Drive (`src/store/LifeOSContext.tsx`)، واستخدام `todayIso()` الحي بدل `TODAY_ISO` الثابت في التذكيرات والميزانيات.
-  2. **إشعارات نظام Android:**
-     - ترقية قناة التنبيهات إلى `hz-reminders-v2` بأهمية `IMPORTANCE_HIGH` مع الاهتزاز والشارة، واستبدال أيقونة الإشعار الصغيرة بمتجه أحادي اللون (`hz_notification_icon.xml`)، وإضافة `MY_PACKAGE_REPLACED` وإعادة جدولة جميع التنبيهات غير المرسلة تلقائيًا مع منع التكرار (`Reminders.java`, `AndroidManifest.xml`).
-     - طلب إذن `POST_NOTIFICATIONS` تلقائيًا على Android 13+ عند الإطلاق وعند التفعيل، ومعالجة `onRequestPermissionsResult` في `MainActivity.java`، وحماية `SyncJob.updateSystem` من أي فشل جانبي في مخزن الأسرار.
-     - استبدال الزر الوهمي «أذونات إشعارات Android / محاكاة المنع» في مركز التنبيهات (`src/components/Shell.tsx`) بحالة أذونات النظام الحقيقية مع أزرار التفعيل وإرسال إشعار تجريبي مباشر.
-  3. **التحقق والنشر الشامل:** اختبارات TypeScript والوحدات، التحقق المحلي، ثم البناء والتوقيع والنشر على Cloud Run وApps Script وGitHub Releases (`v0.10.3`) وLinux Flatpak المحلي.
+- **الطلب الحالي المعتمد من المستخدم (9 ديسمبر 2026 — فتح الدخول لأي حساب Google وتجهيز Google OAuth Verification):**
+  1. فتح تسجيل الدخول على Cloud Run لأي حساب Google مؤكد (`ALLOWED_GOOGLE_EMAILS=*`) مع بقاء بيانات كل مستخدم معزولة تمامًا في Google Drive وتقويمه وجهات اتصاله الخاصة.
+  2. تجهيز ونشر صفحات **سياسة الخصوصية (`/privacy`)** و**شروط الاستخدام (`/terms`)** وتحديث الصفحة الرئيسية (`welcome.html`) ودليل التقديم على **Google OAuth Verification** (`docs/google-oauth-verification.md`) لإزالة شاشة «لم يخضع هذا التطبيق لمراجعة Google» ومنع خطأ `403: access_denied` عن المستخدمين الجدد.
+  3. الالتزام بالسايكل الكاملة: اختبار الكل، بناء ونشر الإصدار **`0.10.4`** (`versionCode 27`) على Cloud Run (مع `ALLOWED_GOOGLE_EMAILS=*`) وApps Script وGitHub Releases وLinux Flatpak المحلي.
+- **الخطة المعتمدة (الإصدار `0.10.4` / Android `versionCode 27`):**
+  1. إنشاء `platforms/google-broker/legal.mjs` واختباراته `legal.test.mjs` لدعم `ALLOWED_GOOGLE_EMAILS=*` وتقديم صفحتَي `/privacy` و`/terms` باللغتين الإنجليزية والعربية شاملةً كل نطاقات Google OAuth وإقرار Google API Services User Data Policy (Limited Use).
+  2. تحديث `platforms/google-broker/server.mjs` و`Dockerfile` و`scripts/package-web-desktop.py` لخدمة `/privacy` و`/terms` ودعم `ALLOWED_GOOGLE_EMAILS=*` و`GOOGLE_SITE_VERIFICATION`، وتحديث `src/components/WelcomeScreen.tsx` و`welcome.css` و`scripts/build-welcome.mts` لإظهار وصف التطبيق وروابط `/privacy` و`/terms` على الصفحة الرئيسية العامة.
+  3. إضافة `docs/google-oauth-verification.md` بجميع الخطوات والقيم الجاهزة للنسخ في Google Cloud Console لتحويل التطبيق إلى `Production` والتقديم للمراجعة الرسمية.
+  4. تشغيل الاختبارات الكاملة، وبناء ونشر الإصدار `0.10.4` عبر جميع المنصات مع تحديث `ALLOWED_GOOGLE_EMAILS=*` على Cloud Run والتحقق الحي من `/` و`/privacy` و`/terms`.
 - **الحالة الجارية:**
-  - **آخر خطوة مكتملة (الإصدار `0.10.3` / Android `versionCode 26` — 9 ديسمبر 2026):**
-    1. **مزامنة Google Apps Script واستقرار الجلسات الطويلة:** إضافة `src/vault/syncErrors.ts` واختباراته `src/vault/syncErrors.test.ts`، ومهلة 45 ثانية وتصنيف انتهاء جلسة `google.script.run` في `src/vault/google.ts`، وإعادة المحاولة التلقائية مرة واحدة عند `401` وتجديد التوكن وقراءة JSON الآمنة في `src/vault/nativeGoogle.ts` و`platforms/apps-script/Code.gs`، وشريط استعادة الجلسة مع زر **«تحديث الجلسة»** (`target="_top"`) في `src/components/Shell.tsx` و`src/apps/SyncSettingsApp.tsx`، وفصل أخطاء التقويم الثانوية عن سحابة Drive واستخدام `todayIso()` الحي في `src/store/LifeOSContext.tsx` و`src/vault/summaries.ts`.
-    2. **إشعارات نظام Android وكل المنصات:** ترقية قناة Android إلى `hz-reminders-v2` بأهمية `IMPORTANCE_HIGH` وأيقونة `hz_notification_icon.xml`، وإضافة `MY_PACKAGE_REPLACED` وإعادة جدولة المنبّهات غير المرسلة مع منع التكرار وتنبيه انتهاء جلسة التركيز في `Reminders.java` و`FocusWidget.java` و`AndroidManifest.xml`، وطلب إذن `POST_NOTIFICATIONS` تلقائيًا على Android 13+ ومعالجة النتيجة في `MainActivity.java` و`NotificationSetup.java`، وحماية `SyncJob.updateSystem`؛ واستبدال الزر الوهمي «محاكاة المنع» في `Shell.tsx` بحالة أذونات النظام الحقيقية وزر «إشعار تجريبي» لكل المنصات؛ وإضافة `platforms/linux/reminders.cjs` (+ `reminders.test.cjs`) لإعادة المزامنة بعد السكون/فتح الشاشة في **Linux وWindows** وتوسيع التنبيهات داخل التطبيق في **Apps Script/Web** لتشمل جميع أنواع التذكيرات.
-    3. **التحقق والاختبار الفعلي المنفذ:**
-       - `tsc --noEmit`: نجاح بدون أخطاء.
-       - اختبارات الوحدات: `62/62` في `src/**/*.test.ts` و`17/17` في `platforms/` (بما يشمل `reminders.test.cjs` و`syncErrors.test.ts` و`sharedWorkspace.test.ts`).
-       - **الويب (Cloud Run / المتصفح):** التحقق الحي في المتصفح المحلي (`127.0.0.1:3000`) من `/hz-notifications.js` (`200`)، ومركز التنبيهات، ونجاح «إشعار تجريبي» للمتصفح؛ والتحقق الحي من Cloud Run `hz-life-os-sync-0103` (`GET /` و`GET /hz-notifications.js` و`GET /assets/index-B0gvzuf4.js` كلها `200`).
-       - **Apps Script:** النشر الحي `@24` على `AKfycbwcUwddtT6TjVE97dAIrmhg8tn9M3AHp_kgBYSXoIbKC2TOx9Hb7GV2xfVSzqwJBE9M`، وتوسيع التنبيهات داخل التطبيق لكل التذكيرات.
-       - **Linux Flatpak:** بناء وتثبيت `0.10.3` محليًا، واختبار إشعار فعلي من داخل Flatpak إلى KDE Plasma 6.8.3 (`uint32 18`) واختبار Electron المباشر (`ELECTRON_NOTIFICATION_SUPPORTED=true`, `ELECTRON_NOTIFICATION_SHOWN=true`).
-       - **Android:** بناء وتوقيع APK/AAB `0.10.3` (`versionCode 26`)، واجتياز `apksigner verify` وفحص `aapt2` (تأكيد `POST_NOTIFICATIONS` و`MY_PACKAGE_REPLACED` و`hz_notification_icon`).
-       - **Windows:** التحقق من منطق المجدول المشترك (`reminders.cjs`) واختباراته وتضمينه في حزمة `package-web-desktop.py` (التشغيل الفعلي لملف `.exe` يتطلب نظام Windows).
-  - **ما يجري الآن (`0.10.3` / Android `versionCode 26` — مكتمل ومنشور بالكامل):** لا يوجد عمل مفتوح حاليًا؛ اكتمل النشر والتحقق عبر **جميع النسخ**:
-    - **Google Cloud Run الحي:** المراجعة **`hz-life-os-sync-0103`** بـ 100% من المرور، وتم التحقق من `GET /` (`200`) و`GET /hz-notifications.js` (`200`) و`GET /assets/index-B0gvzuf4.js` (`200`).
-    - **Google Apps Script الحي:** النشر `@24` على الرابط المعتاد (`AKfycbwcUwddtT6TjVE97dAIrmhg8tn9M3AHp_kgBYSXoIbKC2TOx9Hb7GV2xfVSzqwJBE9M`).
-    - **GitHub Releases (`latest`):** إصدار **`v0.10.3`** (`1b1ffc6`) بجميع الحزم الـ 9 (`uploaded`) ونجاح `native-updates.yml` (`48403246312`).
-    - **Linux Flatpak المحلي:** محدّث إلى `0.10.3`.
-  - **ما بقي:** لا شيء؛ على جهاز العمل فقط عمل **Refresh** لصفحة Apps Script مرة واحدة لاستلام النشر `@24` وجلسة جديدة، وعلى هاتف Android تحديث التطبيق إلى **`0.10.3`** (سواء عبر التحديث التلقائي داخل التطبيق أو من Release `v0.10.3`) والسماح بالإشعارات + «المنبّهات والتذكيرات» عند الطلب ثم تجربة **«إشعار تجريبي»** من مركز التنبيهات.
-  - **الخطوة التالية الدقيقة:** انتظار طلب التطوير التالي من المستخدم، مع الالتزام بالسايكل الكاملة الموثّقة في `AGENTS.md`.
-- **آخر ما أُنجز سابقًا (`0.10.0` – `0.10.2` — 6 ديسمبر 2026):**
-  - إصلاح استحقاق المتابعة للأشخاص بلا خطة (`isFollowUpDue`)، ودعم الأرقام والإيميلات المتعددة في العلاقات والمديونيات، وإضافة تكامل **Google Contacts** الثنائي (`platforms/google-broker/contacts.mjs`, `src/vault/googleContacts.ts`) مع تفعيل `people.googleapis.com`.
-  - نشر `0.10.2` (`versionCode 25`) على Cloud Run (`hz-life-os-contacts-0102`) وApps Script (`@23`) وGitHub Releases (`v0.10.2` بجميع الحزم الـ 9 ونجاح `native-updates.yml`) وتحديث Linux Flatpak المحلي.
+  - **آخر خطوة مكتملة (الإصدار `0.10.4` / Android `versionCode 27` — 9 ديسمبر 2026):**
+    1. دعم تعدد المستخدمين (`ALLOWED_GOOGLE_EMAILS=*`) وصفحتَي **سياسة الخصوصية (`/privacy`)** و**شروط الاستخدام (`/terms`)** باللغتين الإنجليزية والعربية شاملةً إقرار Google API Services User Data Policy (Limited Use) وجميع نطاقات OAuth في `platforms/google-broker/legal.mjs` و`server.mjs` و`Dockerfile` و`scripts/package-web-desktop.py` مع اختبارات `legal.test.mjs`.
+    2. تحديث الصفحة الرئيسية العامة `WelcomeScreen.tsx` و`welcome.css` و`scripts/build-welcome.mts` لإظهار وصف التطبيق وروابط `/privacy` و`/terms`، وإضافة دليل التقديم الكامل `docs/google-oauth-verification.md`.
+    3. **التحقق والنشر المنفذ فعليًا:** اجتياز `tsc --noEmit` و`62/62` في `src/` و`19/19` في `platforms/`؛ ونشر **Cloud Run `hz-life-os-oauth-0104`** (100% مرور مع `ALLOWED_GOOGLE_EMAILS=*` والتحقق من `GET /`, `/privacy`, `/terms`, `/hz-notifications.js` = `200`)؛ ونشر **Apps Script `@25`**؛ وبناء وتوقيع **Android `0.10.4`** (`versionCode 27`).
+  - **ما يجري الآن:** إتمام Linux Flatpak المحلي ورفع Release `v0.10.4` بجميع الحزم الـ 9 ومزامنة `native-updates.yml`.
+  - **ما بقي:** رفع الحزم إلى `v0.10.4` وتأكيد `native-updates.yml`، ثم على المستخدم الضغط على **Publish App** (وتقديم Verification) في Google Cloud Console وفق `docs/google-oauth-verification.md`.
+  - **الخطوة التالية الدقيقة:** دفع `main` وانتظار `distribution.yml` ثم رفع الحزم الأصلية إلى `v0.10.4` وتحديث `README.md`.
+- **آخر ما أُنجز سابقًا (`0.10.3` / Android `versionCode 26` — 9 ديسمبر 2026):**
+  - إصلاح مزامنة Apps Script بعد بقاء التبويب مفتوحًا لأيام (`src/vault/syncErrors.ts`, `google.ts`, `nativeGoogle.ts`, `Code.gs`, `Shell.tsx`, `SyncSettingsApp.tsx`).
+  - إصلاح إشعارات نظام Android بالكامل (`hz-reminders-v2` `IMPORTANCE_HIGH`, `hz_notification_icon.xml`, `MY_PACKAGE_REPLACED`, طلب `POST_NOTIFICATIONS` تلقائيًا، واستبدال الزر الوهمي في مركز التنبيهات) + إصلاح مجدول Linux/Windows بعد السكون (`platforms/linux/reminders.cjs`) وتوسيع تنبيهات Apps Script داخل التطبيق.
+  - نشر `0.10.3` (`1b1ffc6` / `812acce`) على Cloud Run (`hz-life-os-sync-0103`) وApps Script (`@24`) وGitHub Releases (`v0.10.3` بجميع الحزم الـ 9 ونجاح `native-updates.yml` `48403246312`) وLinux Flatpak المحلي.
   - القاعدة الدائمة المعتمدة من المستخدم وموثّقة في `AGENTS.md`: كل تعديل يُطبّق افتراضيًا على جميع النسخ ثم يُختبر ثم يُنشر على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي.
 
 ### بنية بيانات المستخدم وتعديل ملفات Markdown

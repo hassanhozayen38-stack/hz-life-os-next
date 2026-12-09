@@ -108,3 +108,21 @@
 .hz-welcome__primary:disabled,
 .hz-welcome__secondary:disabled { opacity: .65; cursor: progress; }
 .hz-welcome__actions :focus-visible { outline: 3px solid var(--welcome-accent); outline-offset: 3px; }
+
+.hz-welcome__footer {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--welcome-border);
+  color: var(--welcome-muted);
+  font-size: .82rem;
+  line-height: 1.6;
+}
+.hz-welcome__footer p { margin: 0 0 .5rem; }
+.hz-welcome__legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .5rem 1rem;
+}
+.hz-welcome__legal a { color: var(--welcome-accent); text-decoration: none; font-weight: 600; }
+.hz-welcome__legal a:hover { text-decoration: underline; }
