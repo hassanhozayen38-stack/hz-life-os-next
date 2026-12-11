@@ -6,6 +6,9 @@ const PHOTOS_SCOPE = 'https://www.googleapis.com/auth/photospicker.mediaitems.re
 const PHOTOS_ROOT = 'https://photospicker.googleapis.com/v1';
 
 function doGet(event) {
+  if (event?.parameter?.state && (event?.parameter?.code || event?.parameter?.error)) {
+    return handleOAuthCallback_(event.parameter.state, event.parameter.code, event.parameter.error);
+  }
   const requested = event?.parameter?.workspace;
   const props = PropertiesService.getUserProperties();
   const sharedActive = props.getProperty('hzSharedActive') === '1';
@@ -95,8 +98,38 @@ function sharedBroker_(path, data) {
   return result;
 }
 
+function handleOAuthCallback_(state, code, error) {
+  let message = 'تعذر إكمال الربط. عُد إلى التطبيق وحاول من جديد.';
+  let ok = false;
+  try {
+    const outcome = sharedBroker_('/oauth/gas-callback', {
+      ticket: String(state || ''),
+      code: String(code || ''),
+      error: String(error || ''),
+    });
+    ok = outcome.status === 'authorized';
+    message = outcome.message || (ok ? 'تم تفويض حساب Google. يمكنك العودة إلى HZ Life OS.' : message);
+  } catch (err) {
+    message = err && err.message ? String(err.message) : message;
+  }
+  const safeMessage = message.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const appUrl = ScriptApp.getService().getUrl() + '?workspace=shared';
+  const safeUrl = appUrl.replace(/"/g, '&quot;');
+  const html = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
+    + '<meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#090e1a;color:#f2f6fc;font-family:system-ui,Arial,sans-serif;padding:24px;text-align:center}'
+    + '.card{max-width:420px;background:#11192c;border:1px solid #293650;border-radius:20px;padding:28px}'
+    + 'h1{margin:0 0 12px;font-size:20px}p{margin:0 0 20px;color:#aab9d0;line-height:1.6}'
+    + 'a{display:inline-block;padding:12px 20px;border-radius:12px;background:#f2f6fc;color:#11192c;font-weight:700;text-decoration:none}</style>'
+    + '</head><body><main class="card"><h1>HZ Life OS</h1><p>' + safeMessage + '</p>'
+    + (ok ? '<a href="' + safeUrl + '" target="_top">فتح المساحة المشتركة</a>' : '')
+    + '</main></body></html>';
+  return HtmlService.createHtmlOutput(html).setTitle('HZ Life OS')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
+}
+
 function startSharedLink_() {
-  const login = sharedBroker_('/oauth/start', {});
+  const login = sharedBroker_('/oauth/start', { redirectUri: ScriptApp.getService().getUrl() });
   if (!/^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/.test(login.authorizationUrl)
       || !/^[A-Za-z0-9_-]{43}$/.test(login.ticket) || !/^[A-Za-z0-9_-]{43}$/.test(login.secret)) {
     throw new Error('رابط تفويض Google غير صالح');

@@ -124,3 +124,65 @@ test('Apps Script sharedBroker_ reports non-JSON Cloud Run gateway errors cleanl
   const { hzRpc } = runInNewContext(code + '\n;({ hzRpc })', context);
   assert.throws(() => hzRpc('shared.access', owner, null), /تعذر الاتصال بمساحة Cloud Run \(502\)/);
 });
+
+test('Apps Script routes OAuth callback through doGet without touching run.app in the browser', () => {
+  const owner = 'owner@example.test';
+  const gasUrl = 'https://script.google.com/macros/s/deploy/exec';
+  const calls: Array<{ url: string; payload: Record<string, unknown> }> = [];
+  const context = {
+    SHARED_BROKER: 'https://broker.example.test',
+    PropertiesService: { getUserProperties: () => ({
+      getProperty: () => null,
+      setProperty() {},
+      deleteProperty() {},
+    }) },
+    Session: { getActiveUser: () => ({ getEmail: () => owner }) },
+    ScriptApp: {
+      getService: () => ({ getUrl: () => gasUrl }),
+      getOAuthToken: () => 'legacy-token',
+    },
+    HtmlService: {
+      createHtmlOutput(html: string) {
+        return {
+          html,
+          setTitle() { return this; },
+          addMetaTag() { return this; },
+        };
+      },
+    },
+    UrlFetchApp: {
+      fetch(url: string, options: { payload?: string }) {
+        const payload = options.payload ? JSON.parse(options.payload) : {};
+        calls.push({ url, payload });
+        if (url.endsWith('/oauth/start')) {
+          return {
+            getResponseCode: () => 200,
+            getContentText: () => JSON.stringify({
+              ticket: 't'.repeat(43),
+              secret: 's'.repeat(43),
+              authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?state=' + 't'.repeat(43),
+            }),
+          };
+        }
+        return {
+          getResponseCode: () => 200,
+          getContentText: () => JSON.stringify({
+            status: 'authorized',
+            message: 'تم تفويض حساب Google. يمكنك العودة إلى HZ Life OS.',
+          }),
+        };
+      },
+    },
+  };
+  const code = readFileSync(new URL('../../platforms/apps-script/Code.gs', import.meta.url), 'utf8');
+  const { doGet, hzRpc } = runInNewContext(code + '\n;({ doGet, hzRpc })', context);
+  hzRpc('shared.start', owner, null);
+  assert.equal(calls[0].url, 'https://broker.example.test/oauth/start');
+  assert.equal(calls[0].payload.redirectUri, gasUrl);
+
+  const page = doGet({ parameter: { state: 't'.repeat(43), code: 'auth-code-123' } });
+  assert.equal(calls[1].url, 'https://broker.example.test/oauth/gas-callback');
+  assert.deepEqual(calls[1].payload, { ticket: 't'.repeat(43), code: 'auth-code-123', error: '' });
+  assert.match(page.html, /تم تفويض حساب Google/);
+  assert.match(page.html, /workspace=shared/);
+});

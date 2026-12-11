@@ -67,25 +67,42 @@ function SharedWorkspaceLink({ account }: { account: GoogleAccount }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
-  async function link(action: 'start' | 'finish') {
-    setBusy(true);
-    setMessage('');
+  async function link(action: 'start' | 'finish', silent = false) {
+    if (!silent) {
+      setBusy(true);
+      setMessage('');
+    }
     try {
       if (action === 'start') {
         setAuthorization(await webRpc<string>('shared.start', account.id));
       } else {
         const status = await webRpc<string>('shared.finish', account.id);
         setLinked(status === 'authorized');
-        if (status === 'pending') setMessage('كمّل موافقة Google في التبويب الآخر، وبعدها اضغط تم التفويض.');
+        if (status === 'pending' && !silent) setMessage('كمّل موافقة Google في التبويب الآخر، وبعدها اضغط تم التفويض.');
         if (status === 'cancelled') { setAuthorization(''); setMessage('اتلغى التفويض. تقدر تبدأ الربط من جديد.'); }
       }
     } catch (error) {
-      setMessage((error as Error).message);
+      if (!silent) setMessage((error as Error).message);
       if (action === 'finish') setAuthorization('');
     } finally {
-      setBusy(false);
+      if (!silent) setBusy(false);
     }
   }
+
+  useEffect(() => {
+    if (!authorization || linked) return;
+    const check = () => {
+      if (document.visibilityState === 'visible') void link('finish', true);
+    };
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', check);
+    const timer = window.setInterval(check, 3000);
+    return () => {
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', check);
+      window.clearInterval(timer);
+    };
+  }, [authorization, linked]);
 
   return <WelcomeScreen logo={logo} status={message} {...welcomeAppearance()}>
     {linked

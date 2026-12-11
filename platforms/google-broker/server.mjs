@@ -8,7 +8,7 @@ import { GoogleAuth } from 'google-auth-library';
 import { createNativeUpdates } from './native-updates.mjs';
 import { birthdayScope, createBirthdayCalendar } from './birthdays.mjs';
 import { contactsScope, createGoogleContacts } from './contacts.mjs';
-import { isAllowedGoogleEmail, parseAllowedEmails, privacyPolicyHtml, termsOfServiceHtml } from './legal.mjs';
+import { isAllowedGoogleEmail, isValidGasRedirectUri, parseAllowedEmails, privacyPolicyHtml, termsOfServiceHtml } from './legal.mjs';
 import { stringify } from 'yaml';
 
 const {
@@ -213,18 +213,66 @@ async function sharedCalendar(accessToken) {
   return [...files.values()];
 }
 
-async function startLogin(mode) {
+async function startLogin(mode, targetRedirectUri = redirectUri) {
   const ticket = random();
   const secret = random();
   const verifier = random();
-  await tickets.doc(ticket).create({ mode, secret: sign(secret), verifier: seal(verifier), status: 'pending', expiresAt: new Date(Date.now() + 6 * 60_000) });
+  await tickets.doc(ticket).create({
+    mode,
+    secret: sign(secret),
+    verifier: seal(verifier),
+    redirectUri: targetRedirectUri,
+    status: 'pending',
+    expiresAt: new Date(Date.now() + 6 * 60_000),
+  });
   const authorizationUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
   authorizationUrl.search = new URLSearchParams({
-    client_id: GOOGLE_CLIENT_ID, redirect_uri: redirectUri, response_type: 'code', scope: [...scopes, birthdayScope, contactsScope].join(' '),
+    client_id: GOOGLE_CLIENT_ID, redirect_uri: targetRedirectUri, response_type: 'code', scope: [...scopes, birthdayScope, contactsScope].join(' '),
     access_type: 'offline', prompt: 'select_account consent', state: ticket,
     code_challenge: digest(verifier).toString('base64url'), code_challenge_method: 'S256',
   });
   return { ticket, secret, authorizationUrl: authorizationUrl.href };
+}
+
+async function completeOAuthTicket(ref, data, code, error, targetRedirectUri) {
+  if (!code) {
+    if (error === 'access_denied') await ref.update({ status: 'cancelled' });
+    return { status: 'cancelled', message: 'أُلغي الربط. عُد إلى التطبيق.' };
+  }
+  const grant = await tokenRequest({
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: targetRedirectUri,
+    code_verifier: unseal(data.verifier),
+  });
+  if (!grant.refresh_token || !scopes.slice(2).every(scope => grant.scope?.split(' ').includes(scope))) {
+    await ref.update({ status: 'cancelled' });
+    return { status: 'cancelled', message: 'اسمح بتفويض Drive وCalendar وGoogle Photos في HZ Life OS ثم حاول ثانية.' };
+  }
+  const account = await googleIdentity(grant.access_token);
+  if (data.mode === 'web') {
+    const id = random();
+    await sessions.doc(sign(id)).create({
+      expiresAt: new Date(Date.now() + sessionAge * 1000),
+      value: seal({
+        account,
+        refreshToken: grant.refresh_token,
+        accessToken: grant.access_token,
+        until: Date.now() + grant.expires_in * 1000,
+      }),
+    });
+    await ref.update({ status: 'authorized' });
+    return { status: 'authorized', webSessionId: id };
+  }
+  await ref.update({
+    status: 'authorized',
+    result: seal({
+      session: { account, refreshToken: grant.refresh_token },
+      accessToken: grant.access_token,
+      expiresIn: grant.expires_in,
+    }),
+  });
+  return { status: 'authorized', message: 'تم تفويض حساب Google. يمكنك العودة إلى HZ Life OS.' };
 }
 
 const staticTypes = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain' };
@@ -339,30 +387,18 @@ createServer(async (request, response) => {
       const data = (await ref.get()).data();
       if (!data || data.expiresAt.toMillis() <= Date.now() || data.status !== 'pending') return page(response, 'انتهت مدة الربط. عُد إلى التطبيق.');
       if (data.mode === 'web' && !secretMatches(cookieValue(request, 'hz-login'), data.secret)) return page(response, 'ابدأ الدخول من نفس المتصفح.');
-      const code = url.searchParams.get('code');
-      if (!code) {
-        if (url.searchParams.get('error') === 'access_denied') await ref.update({ status: 'cancelled' });
-        return page(response, 'أُلغي الربط. عُد إلى التطبيق.');
-      }
-      const grant = await tokenRequest({ grant_type: 'authorization_code', code, redirect_uri: redirectUri, code_verifier: unseal(data.verifier) });
-      if (!grant.refresh_token || !scopes.slice(2).every(scope => grant.scope?.split(' ').includes(scope))) {
-        await ref.update({ status: 'cancelled' });
-        return page(response, 'اسمح بتفويض Drive وCalendar وGoogle Photos في HZ Life OS ثم حاول ثانية.');
-      }
-      const account = await googleIdentity(grant.access_token);
-      if (data.mode === 'web') {
-        const id = random();
-        await sessions.doc(sign(id)).create({ expiresAt: new Date(Date.now() + sessionAge * 1000), value: seal({
-          account, refreshToken: grant.refresh_token, accessToken: grant.access_token, until: Date.now() + grant.expires_in * 1000,
-        }) });
-        await ref.update({ status: 'authorized' });
-        response.setHeader('Set-Cookie', [cookie('hz-session', id, sessionAge), cookie('hz-login', '', 0)]);
+      const outcome = await completeOAuthTicket(
+        ref,
+        data,
+        url.searchParams.get('code'),
+        url.searchParams.get('error'),
+        redirectUri,
+      );
+      if (outcome.webSessionId) {
+        response.setHeader('Set-Cookie', [cookie('hz-session', outcome.webSessionId, sessionAge), cookie('hz-login', '', 0)]);
         return redirect(response, '/');
       }
-      await ref.update({ status: 'authorized', result: seal({
-        session: { account, refreshToken: grant.refresh_token }, accessToken: grant.access_token, expiresIn: grant.expires_in,
-      }) });
-      return page(response, 'تم تفويض حساب Google. يمكنك العودة إلى HZ Life OS.');
+      return page(response, outcome.message);
     }
 
     if (financeRoute && (url.pathname.startsWith('/share/') || url.pathname === '/web/finance-share')) {
@@ -380,12 +416,31 @@ createServer(async (request, response) => {
       return send(response, 200, { accessToken: current.accessToken, expiresIn: Math.floor((current.until - Date.now()) / 1000) });
     }
     if (url.pathname === '/oauth/start') {
-      return send(response, 200, await startLogin('native'));
+      if (body?.redirectUri !== undefined && !isValidGasRedirectUri(body.redirectUri)) {
+        return send(response, 400, { error: 'رابط إعادة التوجيه غير صالح' });
+      }
+      return send(response, 200, body?.redirectUri ? await startLogin('gas', body.redirectUri) : await startLogin('native'));
+    }
+    if (url.pathname === '/oauth/gas-callback') {
+      if (!validTicket(body?.ticket)) return send(response, 400, { error: 'طلب تفويض غير صالح' });
+      const ref = tickets.doc(body.ticket);
+      const data = (await ref.get()).data();
+      if (!data || data.mode !== 'gas' || !isValidGasRedirectUri(data.redirectUri) || data.expiresAt.toMillis() <= Date.now() || data.status !== 'pending') {
+        return send(response, 400, { error: 'انتهت مدة الربط. عُد إلى التطبيق وحاول من جديد.' });
+      }
+      const outcome = await completeOAuthTicket(
+        ref,
+        data,
+        typeof body.code === 'string' ? body.code : '',
+        typeof body.error === 'string' ? body.error : '',
+        data.redirectUri,
+      );
+      return send(response, 200, outcome);
     }
     if (url.pathname === '/oauth/poll') {
       if (!validTicket(body.ticket)) return send(response, 400, { error: 'طلب تفويض غير صالح' });
       const data = (await tickets.doc(body.ticket).get()).data();
-      if (!data || data.mode !== 'native' || !secretMatches(body.secret, data.secret) || data.expiresAt.toMillis() <= Date.now()) {
+      if (!data || (data.mode !== 'native' && data.mode !== 'gas') || !secretMatches(body.secret, data.secret) || data.expiresAt.toMillis() <= Date.now()) {
         return send(response, 401, { error: 'طلب التفويض منتهي' });
       }
       return send(response, 200, { status: data.status, ...(data.result ? unseal(data.result) : {}) });

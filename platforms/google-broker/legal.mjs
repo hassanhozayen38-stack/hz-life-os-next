@@ -25,6 +25,10 @@ export function isAllowedGoogleEmail(email, allowlist) {
   return Boolean(allowlist?.allowAll || allowlist?.emails?.has(normalized));
 }
 
+export function isValidGasRedirectUri(value) {
+  return typeof value === 'string' && /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,120}\/exec$/.test(value);
+}
+
 function legalShell({ title, subtitle, origin, bodyHtml }) {
   const safeOrigin = escapeHtml(origin || '');
   return `<!doctype html>

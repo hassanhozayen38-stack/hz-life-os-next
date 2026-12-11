@@ -1,7 +1,7 @@
 {
   "name": "hz-life-os",
   "productName": "HZ Life OS",
-  "version": "0.10.4",
+  "version": "0.10.5",
   "private": true,
   "main": "main.cjs"
 }

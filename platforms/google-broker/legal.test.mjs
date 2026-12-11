@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isAllowedGoogleEmail, parseAllowedEmails, privacyPolicyHtml, termsOfServiceHtml } from './legal.mjs';
+import { isAllowedGoogleEmail, isValidGasRedirectUri, parseAllowedEmails, privacyPolicyHtml, termsOfServiceHtml } from './legal.mjs';
 
 test('parseAllowedEmails and isAllowedGoogleEmail support wildcard multi-user mode and explicit allowlists', () => {
   const open = parseAllowedEmails('*');
@@ -36,4 +36,11 @@ test('privacyPolicyHtml and termsOfServiceHtml include Google OAuth verification
   });
   assert.match(terms, /Terms of Service — HZ Life OS/);
   assert.match(terms, /href="\/privacy"/);
+});
+
+test('isValidGasRedirectUri only permits exact Google Apps Script deployment /exec URLs', () => {
+  assert.equal(isValidGasRedirectUri('https://script.google.com/macros/s/AKfycbwcUwddtT6TjVE97dAIrmhg8tn9M3AHp_kgBYSXoIbKC2TOx9Hb7GV2xfVSzqwJBE9M/exec'), true);
+  assert.equal(isValidGasRedirectUri('https://evil.example/oauth/callback'), false);
+  assert.equal(isValidGasRedirectUri('https://script.google.com/macros/s/short/exec'), false);
+  assert.equal(isValidGasRedirectUri('http://script.google.com/macros/s/AKfycbwcUwddtT6TjVE97dAIrmhg8tn9M3AHp_kgBYSXoIbKC2TOx9Hb7GV2xfVSzqwJBE9M/exec'), false);
 });

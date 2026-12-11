@@ -1,34 +1,27 @@
 # HZ Life OS
 
-## ملخص التسليم للنموذج التالي — 9 ديسمبر 2026
+## ملخص التسليم للنموذج التالي — 11 ديسمبر 2026
 
 - **عن المشروع:** تطبيق عربي لإدارة الحياة الشخصية، مبني بواجهة مشتركة للويب وWindows وLinux وAndroid. يشمل المهام والعادات والكتب والمعرفة والعلاقات واليوميات والماليات والتقويم والمزامنة.
-- **الطلب الحالي المعتمد من المستخدم (9 ديسمبر 2026 — فتح الدخول لأي حساب Google وتجهيز Google OAuth Verification):**
-  1. فتح تسجيل الدخول على Cloud Run لأي حساب Google مؤكد (`ALLOWED_GOOGLE_EMAILS=*`) مع بقاء بيانات كل مستخدم معزولة تمامًا في Google Drive وتقويمه وجهات اتصاله الخاصة.
-  2. تجهيز ونشر صفحات **سياسة الخصوصية (`/privacy`)** و**شروط الاستخدام (`/terms`)** وتحديث الصفحة الرئيسية (`welcome.html`) ودليل التقديم على **Google OAuth Verification** (`docs/google-oauth-verification.md`) لإزالة شاشة «لم يخضع هذا التطبيق لمراجعة Google» ومنع خطأ `403: access_denied` عن المستخدمين الجدد.
-  3. الالتزام بالسايكل الكاملة: اختبار الكل، بناء ونشر الإصدار **`0.10.4`** (`versionCode 27`) على Cloud Run (مع `ALLOWED_GOOGLE_EMAILS=*`) وApps Script وGitHub Releases وLinux Flatpak المحلي.
-- **الخطة المعتمدة (الإصدار `0.10.4` / Android `versionCode 27`):**
-  1. إنشاء `platforms/google-broker/legal.mjs` واختباراته `legal.test.mjs` لدعم `ALLOWED_GOOGLE_EMAILS=*` وتقديم صفحتَي `/privacy` و`/terms` باللغتين الإنجليزية والعربية شاملةً كل نطاقات Google OAuth وإقرار Google API Services User Data Policy (Limited Use).
-  2. تحديث `platforms/google-broker/server.mjs` و`Dockerfile` و`scripts/package-web-desktop.py` لخدمة `/privacy` و`/terms` ودعم `ALLOWED_GOOGLE_EMAILS=*` و`GOOGLE_SITE_VERIFICATION`، وتحديث `src/components/WelcomeScreen.tsx` و`welcome.css` و`scripts/build-welcome.mts` لإظهار وصف التطبيق وروابط `/privacy` و`/terms` على الصفحة الرئيسية العامة.
-  3. إضافة `docs/google-oauth-verification.md` بجميع الخطوات والقيم الجاهزة للنسخ في Google Cloud Console لتحويل التطبيق إلى `Production` والتقديم للمراجعة الرسمية.
-  4. تشغيل الاختبارات الكاملة، وبناء ونشر الإصدار `0.10.4` عبر جميع المنصات مع تحديث `ALLOWED_GOOGLE_EMAILS=*` على Cloud Run والتحقق الحي من `/` و`/privacy` و`/terms`.
+- **الطلب الحالي المعتمد من المستخدم (11 ديسمبر 2026 — حل حظر Zscaler في شبكة الشركة على ربط Apps Script):**
+  1. في شبكة الشركة، يسمح Zscaler بـ `script.google.com` و`accounts.google.com` و`googleapis.com`، لكنه يحظر `*.run.app`؛ مما يؤدي لفشل إتمام ربط/دخول حساب Google عند إعادة توجيه المتصفح إلى `https://hz-life-os-992900006219.us-central1.run.app/oauth/callback`.
+  2. المطلوب تمرير إعادة توجيه OAuth Callback بالكامل عبر `script.google.com` (`doGet` في Apps Script) ثم استبدال الكود عبر اتصال الخادم بالخادم (`UrlFetchApp.fetch`) مع Cloud Run، دون أن يفتح المتصفح أي رابط `*.run.app` أثناء تسجيل الدخول أو الاستخدام، ثم نشر التحديث عبر السايكل الكاملة (`0.10.5` / Android `versionCode 28`).
+- **الخطة المعتمدة (الإصدار `0.10.5` / Android `versionCode 28`):**
+  1. تحديث `platforms/google-broker/server.mjs` لدعم `mode: 'gas'` في `/oauth/start` (مع التحقق الصارم من رابط `https://script.google.com/macros/s/.../exec`) وإضافة نقطة `/oauth/gas-callback` التي تستبدل الكود مع Google OAuth وتخزّن النتيجة المشفّرة في تذكرة Firestore، مع توحيد منطق إتمام التذكرة عبر `completeOAuthTicket`.
+  2. تحديث `platforms/apps-script/Code.gs` لتمرير `redirectUri: ScriptApp.getService().getUrl()` في `startSharedLink_()` ومعالجة `?code=...&state=...` (أو `error`) في `doGet(event)` عبر `/oauth/gas-callback` وعرض صفحة تأكيد عربية على `script.google.com` مع رابط عودة مباشر للعمل.
+  3. تحسين `SharedWorkspaceLink` في `src/App.tsx` للفحص التلقائي عند العودة للتبويب (`focus`) بجانب زر «تم التفويض».
+  4. إضافة رابط نشر Apps Script الحي إلى **Authorized redirect URIs** في عميل OAuth داخل Google Cloud Console (`hz-life-os-next`).
+  5. تشغيل الاختبارات الكاملة، وبناء ونشر الإصدار `0.10.5` على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي.
 - **الحالة الجارية:**
-  - **آخر خطوة مكتملة (الإصدار `0.10.4` / Android `versionCode 27` — 9 ديسمبر 2026):**
-    1. دعم تعدد المستخدمين (`ALLOWED_GOOGLE_EMAILS=*`) وصفحتَي **سياسة الخصوصية (`/privacy`)** و**شروط الاستخدام (`/terms`)** باللغتين الإنجليزية والعربية شاملةً إقرار Google API Services User Data Policy (Limited Use) وجميع نطاقات OAuth في `platforms/google-broker/legal.mjs` و`server.mjs` و`Dockerfile` و`scripts/package-web-desktop.py` مع اختبارات `legal.test.mjs`.
-    2. تحديث الصفحة الرئيسية العامة `WelcomeScreen.tsx` و`welcome.css` و`scripts/build-welcome.mts` لإظهار وصف التطبيق وروابط `/privacy` و`/terms`، وإضافة دليل التقديم الكامل `docs/google-oauth-verification.md`.
-    3. **التحقق والنشر المنفذ فعليًا:** اجتياز `tsc --noEmit` و`62/62` في `src/` و`19/19` في `platforms/`؛ ونشر **Cloud Run `hz-life-os-oauth-0104`** (100% مرور مع `ALLOWED_GOOGLE_EMAILS=*` والتحقق من `GET /`, `/privacy`, `/terms`, `/hz-notifications.js` = `200`)؛ ونشر **Apps Script `@25`**؛ وبناء وتوقيع **Android `0.10.4`** (`versionCode 27`).
-  - **ما يجري الآن (`0.10.4` / Android `versionCode 27` — مكتمل ومنشور بالكامل):** لا يوجد عمل مفتوح حاليًا؛ تم ضبط الوصول الخاص حسب قرار المستخدم الأخير:
-    - **Google Cloud Run الحي:** المراجعة **`hz-life-os-allowlist-0104`** بـ 100% من المرور ومقيدة على حساب المالك + حساب شخص واحد مضاف فقط في `ALLOWED_GOOGLE_EMAILS`، مع بقاء صفحتي `/privacy` و`/terms` ووسم التحقق جاهزة على الخادم (`200`).
-    - **Google Cloud Console (OAuth Auth Platform):** إعادة **Audience** إلى **`Testing`** مع إضافة حساب المالك والحساب المصرح له فقط في **Test users** (حسابان فقط من أصل 100) — لا حاجة لمراجعة Google الآن، وتدخل بحسابها مباشرة بزر «متابعة» دون خطأ `403`.
-    - **Google Apps Script الحي:** النشر `@25` على الرابط المعتاد (`AKfycbwcUwddtT6TjVE97dAIrmhg8tn9M3AHp_kgBYSXoIbKC2TOx9Hb7GV2xfVSzqwJBE9M`).
-    - **GitHub Releases (`latest`):** إصدار **`v0.10.4`** (`4e8a5eb`) بجميع الحزم الـ 9 (`uploaded`) ونجاح `native-updates.yml` (`48407115799`).
-    - **Linux Flatpak المحلي:** محدّث إلى `0.10.4`.
-  - **ما بقي:** لا شيء؛ يستطيع الحساب المصرح له الآن تسجيل الدخول وتجربة التطبيق مباشرة (بضغط «متابعة» على شاشة Google ثم السماح بالصلاحيات).
-  - **الخطوة التالية الدقيقة:** انتظار طلب التطوير التالي من المستخدم.
-- **آخر ما أُنجز سابقًا (`0.10.3` / Android `versionCode 26` — 9 ديسمبر 2026):**
-  - إصلاح مزامنة Apps Script بعد بقاء التبويب مفتوحًا لأيام (`src/vault/syncErrors.ts`, `google.ts`, `nativeGoogle.ts`, `Code.gs`, `Shell.tsx`, `SyncSettingsApp.tsx`).
-  - إصلاح إشعارات نظام Android بالكامل (`hz-reminders-v2` `IMPORTANCE_HIGH`, `hz_notification_icon.xml`, `MY_PACKAGE_REPLACED`, طلب `POST_NOTIFICATIONS` تلقائيًا، واستبدال الزر الوهمي في مركز التنبيهات) + إصلاح مجدول Linux/Windows بعد السكون (`platforms/linux/reminders.cjs`) وتوسيع تنبيهات Apps Script داخل التطبيق.
-  - نشر `0.10.3` (`1b1ffc6` / `812acce`) على Cloud Run (`hz-life-os-sync-0103`) وApps Script (`@24`) وGitHub Releases (`v0.10.3` بجميع الحزم الـ 9 ونجاح `native-updates.yml` `48403246312`) وLinux Flatpak المحلي.
+  - **آخر خطوة مكتملة (الإصدار `0.10.5` / Android `versionCode 28` — 11 ديسمبر 2026):**
+    1. تحديث `platforms/google-broker/legal.mjs` و`server.mjs` لدعم `mode: 'gas'` في `/oauth/start` وإضافة `/oauth/gas-callback` مع التحقق الصارم من رابط `https://script.google.com/macros/s/.../exec` (`isValidGasRedirectUri`).
+    2. تحديث `platforms/apps-script/Code.gs` لتمرير `ScriptApp.getService().getUrl()` في `startSharedLink_()` ومعالجة OAuth Callback داخل `doGet(event)` عبر الاتصال الخادمي بـ `/oauth/gas-callback`، وتحديث `src/App.tsx` للفحص التلقائي عند العودة للتبويب (`focus` / `visibilitychange`).
+    3. **التحقق والبناء المنفذ فعليًا:** اجتياز `tsc --noEmit` و`63/63` اختبارًا في `src/**/*.test.ts` و`20/20` اختبارًا في `platforms/`؛ ونشر **Cloud Run `hz-life-os-gas-oauth-0105`** (100% مرور، `GET /` و`GET /assets/index-yT8NyFtM.js` = `200`)؛ ونشر **Apps Script `@26`**؛ وبناء وتوقيع **Android `0.10.5`** (`versionCode 28`).
+  - **ما يجري الآن:** إتمام Linux Flatpak المحلي، وإضافة Redirect URI في Google Cloud Console، ورفع commit `0.10.5` لنشر GitHub Release `v0.10.5` ومزامنة `native-updates.yml`.
+  - **ما بقي:** التحقق من إضافة Redirect URI في Google Cloud Console، وإتمام نشر Release `v0.10.5` بجميع الحزم الـ 9 وتحديث `README.md`.
+  - **الخطوة التالية الدقيقة:** دفع `main` وانتظار `distribution.yml` ثم رفع الحزم الأصلية إلى `v0.10.5`.
+- **آخر ما أُنجز سابقًا (`0.10.4` / Android `versionCode 27` — 9 ديسمبر 2026):**
+  - دعم تعدد المستخدمين (`ALLOWED_GOOGLE_EMAILS=*` ثم التقييد بحساب المالك + حساب واحد مصرح له في Cloud Run وGoogle Auth Platform `Testing`)، وإضافة صفحتَي `/privacy` و`/terms` و`docs/google-oauth-verification.md`، ونشر `v0.10.4` على جميع المنصات.
   - القاعدة الدائمة المعتمدة من المستخدم وموثّقة في `AGENTS.md`: كل تعديل يُطبّق افتراضيًا على جميع النسخ ثم يُختبر ثم يُنشر على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي.
 
 ### بنية بيانات المستخدم وتعديل ملفات Markdown
