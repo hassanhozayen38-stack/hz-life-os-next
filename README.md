@@ -17,9 +17,14 @@
     1. تحديث `platforms/google-broker/legal.mjs` و`server.mjs` لدعم `mode: 'gas'` في `/oauth/start` وإضافة `/oauth/gas-callback` مع التحقق الصارم من رابط `https://script.google.com/macros/s/.../exec` (`isValidGasRedirectUri`).
     2. تحديث `platforms/apps-script/Code.gs` لتمرير `ScriptApp.getService().getUrl()` في `startSharedLink_()` ومعالجة OAuth Callback داخل `doGet(event)` عبر الاتصال الخادمي بـ `/oauth/gas-callback`، وتحديث `src/App.tsx` للفحص التلقائي عند العودة للتبويب (`focus` / `visibilitychange`).
     3. **التحقق والبناء المنفذ فعليًا:** اجتياز `tsc --noEmit` و`63/63` اختبارًا في `src/**/*.test.ts` و`20/20` اختبارًا في `platforms/`؛ ونشر **Cloud Run `hz-life-os-gas-oauth-0105`** (100% مرور، `GET /` و`GET /assets/index-yT8NyFtM.js` = `200`)؛ ونشر **Apps Script `@26`**؛ وبناء وتوقيع **Android `0.10.5`** (`versionCode 28`).
-  - **ما يجري الآن:** إتمام Linux Flatpak المحلي، وإضافة Redirect URI في Google Cloud Console، ورفع commit `0.10.5` لنشر GitHub Release `v0.10.5` ومزامنة `native-updates.yml`.
-  - **ما بقي:** التحقق من إضافة Redirect URI في Google Cloud Console، وإتمام نشر Release `v0.10.5` بجميع الحزم الـ 9 وتحديث `README.md`.
-  - **الخطوة التالية الدقيقة:** دفع `main` وانتظار `distribution.yml` ثم رفع الحزم الأصلية إلى `v0.10.5`.
+  - **ما يجري الآن (`0.10.5` / Android `versionCode 28` — مكتمل ومنشور بالكامل):** لا يوجد عمل مفتوح حاليًا؛ اكتمل النشر والتحقق عبر **جميع النسخ** وإعداد **Google OAuth**:
+    - **Google Cloud Console (`Clients`):** إضافة رابط نشر Apps Script الحي (`https://script.google.com/macros/s/AKfycbwcUwddtT6TjVE97dAIrmhg8tn9M3AHp_kgBYSXoIbKC2TOx9Hb7GV2xfVSzqwJBE9M/exec`) إلى **Authorized redirect URIs** بجانب رابط Cloud Run.
+    - **Google Cloud Run الحي:** المراجعة **`hz-life-os-gas-oauth-0105`** بـ 100% من المرور (`GET /` و`GET /assets/index-yT8NyFtM.js` = `200`).
+    - **Google Apps Script الحي:** النشر `@26` على الرابط المعتاد؛ يمرر إعادة توجيه Google OAuth بالكامل عبر `script.google.com` (`doGet` -> `/oauth/gas-callback`) دون أن يلامس المتصفح `*.run.app` (متجاوزًا حظر Zscaler في شبكة الشركة).
+    - **GitHub Releases (`latest`):** إصدار **`v0.10.5`** (`7b34108`) بجميع الحزم الـ 9 (`uploaded`) ونجاح `native-updates.yml` (`48881382594`).
+    - **Linux Flatpak المحلي:** محدّث إلى `0.10.5`.
+  - **ما بقي:** لا شيء؛ افتح رابط Apps Script المعتاد في شبكة الشركة (مع Refresh)، واضغط **«الدخول بحساب Google» -> «الموافقة في Google»**، وسيُعاد توجيهك إلى `script.google.com` ويُفوّض الحساب تلقائيًا.
+  - **الخطوة التالية الدقيقة:** انتظار طلب التطوير التالي من المستخدم.
 - **آخر ما أُنجز سابقًا (`0.10.4` / Android `versionCode 27` — 9 ديسمبر 2026):**
   - دعم تعدد المستخدمين (`ALLOWED_GOOGLE_EMAILS=*` ثم التقييد بحساب المالك + حساب واحد مصرح له في Cloud Run وGoogle Auth Platform `Testing`)، وإضافة صفحتَي `/privacy` و`/terms` و`docs/google-oauth-verification.md`، ونشر `v0.10.4` على جميع المنصات.
   - القاعدة الدائمة المعتمدة من المستخدم وموثّقة في `AGENTS.md`: كل تعديل يُطبّق افتراضيًا على جميع النسخ ثم يُختبر ثم يُنشر على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي.
