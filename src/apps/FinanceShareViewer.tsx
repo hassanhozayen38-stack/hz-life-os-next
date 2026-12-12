@@ -58,7 +58,7 @@ export function FinanceShareViewer() {
 
   const available = shareApps.filter(app => apps.includes(app.id));
   const active = available.find(app => app.id === selected) ?? available[0];
-  if (state === 'ready') return <LifeOSProvider demo viewing vault={vault} connectAccount={async () => {}}>
+  if (state === 'ready') return <LifeOSProvider demo viewing vault={vault} connectAccount={async () => false}>
     <main className="min-h-screen bg-canvas p-3 sm:p-6">
       <div className="max-w-7xl mx-auto space-y-4">
         <div className="flex flex-wrap items-center gap-3 justify-between text-xs p-3 rounded-2xl bg-surface border border-slate-700/40">

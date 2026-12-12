@@ -128,13 +128,14 @@ test('Apps Script sharedBroker_ reports non-JSON Cloud Run gateway errors cleanl
 test('Apps Script routes OAuth callback through doGet without touching run.app in the browser', () => {
   const owner = 'owner@example.test';
   const gasUrl = 'https://script.google.com/macros/s/deploy/exec';
+  const properties = new Map<string, string>();
   const calls: Array<{ url: string; payload: Record<string, unknown> }> = [];
   const context = {
     SHARED_BROKER: 'https://broker.example.test',
     PropertiesService: { getUserProperties: () => ({
-      getProperty: () => null,
-      setProperty() {},
-      deleteProperty() {},
+      getProperty: properties.get.bind(properties),
+      setProperty: properties.set.bind(properties),
+      deleteProperty: properties.delete.bind(properties),
     }) },
     Session: { getActiveUser: () => ({ getEmail: () => owner }) },
     ScriptApp: {
@@ -164,6 +165,15 @@ test('Apps Script routes OAuth callback through doGet without touching run.app i
             }),
           };
         }
+        if (url.endsWith('/oauth/poll')) {
+          return {
+            getResponseCode: () => 200,
+            getContentText: () => JSON.stringify({
+              status: 'authorized',
+              session: { account: { id: owner, email: owner }, refreshToken: 'fresh-refresh-token' },
+            }),
+          };
+        }
         return {
           getResponseCode: () => 200,
           getContentText: () => JSON.stringify({
@@ -185,4 +195,7 @@ test('Apps Script routes OAuth callback through doGet without touching run.app i
   assert.deepEqual(calls[1].payload, { ticket: 't'.repeat(43), code: 'auth-code-123', error: '' });
   assert.match(page.html, /تم تفويض حساب Google/);
   assert.match(page.html, /workspace=shared/);
+  // Session is already persisted immediately during doGet callback, and polling shared.finish from tab 1 also returns authorized.
+  assert.equal(JSON.parse(properties.get('hzSharedSession') ?? '{}').refreshToken, 'fresh-refresh-token');
+  assert.equal(hzRpc('shared.finish', owner, null), 'authorized');
 });

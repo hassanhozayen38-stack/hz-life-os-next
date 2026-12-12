@@ -109,6 +109,9 @@ function handleOAuthCallback_(state, code, error) {
     });
     ok = outcome.status === 'authorized';
     message = outcome.message || (ok ? 'تم تفويض حساب Google. يمكنك العودة إلى HZ Life OS.' : message);
+    if (ok) {
+      try { finishSharedLink_(account_().id); } catch (_) {}
+    }
   } catch (err) {
     message = err && err.message ? String(err.message) : message;
   }
@@ -141,7 +144,14 @@ function startSharedLink_() {
 function finishSharedLink_(account) {
   const props = PropertiesService.getUserProperties();
   const ticket = props.getProperty('hzSharedTicket');
-  if (!ticket) throw new Error('ابدأ الربط من جديد');
+  if (!ticket) {
+    const saved = props.getProperty('hzSharedSession');
+    const existing = saved && JSON.parse(saved);
+    if (existing && existing.account && existing.account.id === account && existing.refreshToken && existing.linkedAt && (Date.now() - existing.linkedAt) < 180000) {
+      return 'authorized';
+    }
+    throw new Error('ابدأ الربط من جديد');
+  }
   const result = sharedBroker_('/oauth/poll', JSON.parse(ticket));
   if (result.status !== 'authorized') return result.status;
   const session = result.session;
@@ -149,7 +159,7 @@ function finishSharedLink_(account) {
     props.deleteProperty('hzSharedTicket');
     throw new Error('اختَر نفس حساب Google المفتوح في Apps Script');
   }
-  props.setProperty('hzSharedSession', JSON.stringify(session));
+  props.setProperty('hzSharedSession', JSON.stringify(Object.assign({}, session, { linkedAt: Date.now() })));
   props.deleteProperty('hzSharedTicket');
   return 'authorized';
 }

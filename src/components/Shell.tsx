@@ -69,9 +69,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
     startPauseFocus,
     sync,
     syncNow,
+    connectAccount,
   } = useLifeOS();
 
   const [manualSyncing, setManualSyncing] = useState(false);
+  const [relinking, setRelinking] = useState(false);
   const [notifStatus, setNotifStatus] = useState<NotificationStatus>({});
   const currentMeta = getAppMeta(activeApp);
   const unreadNotifCount = notifications.filter((n) => n.status === 'upcoming').length;
@@ -102,8 +104,22 @@ export function Shell({ children }: { children: React.ReactNode }) {
       return;
     }
     if (action === 'relink') {
-      if (platform === 'Web') relinkWebSession();
-      else navigateToApp('settings');
+      if (platform === 'Web') {
+        relinkWebSession();
+        return;
+      }
+      if (relinking) return;
+      setRelinking(true);
+      pushToast({ message: 'أكمل الموافقة بحساب Google في المتصفح ثم عُد للتطبيق…', tone: 'info' });
+      void connectAccount()
+        .then(ok => {
+          if (ok) pushToast({ message: 'تم تجديد ربط حساب Google بنجاح.', tone: 'success' });
+          else pushToast({ message: 'تفويض Google لم يكتمل. تقدر تحاول تاني.', tone: 'error' });
+        })
+        .catch((error: Error) => {
+          pushToast({ message: error.message || 'تعذر تجديد ربط حساب Google.', tone: 'error' });
+        })
+        .finally(() => setRelinking(false));
       return;
     }
     navigateToApp('settings');
@@ -344,10 +360,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {sync.syncErrorAction === 'relink' && (
               <button
                 type="button"
+                disabled={relinking}
                 onClick={() => handleSyncRecoveryAction('relink')}
-                className="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-semibold whitespace-nowrap"
+                className="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white font-semibold whitespace-nowrap"
               >
-                تجديد الربط
+                {relinking ? 'جارٍ التجديد…' : 'تجديد الربط'}
               </button>
             )}
             <button

@@ -139,7 +139,16 @@ export function SyncSettingsApp() {
   };
   const handleConnect = () => {
     setBusy(true);
-    void act(connectAccount).finally(() => setBusy(false));
+    if (platform !== 'Web') {
+      pushToast({ message: 'أكمل الموافقة بحساب Google في المتصفح ثم عُد للتطبيق…', tone: 'info' });
+    }
+    void act(async () => {
+      const ok = await connectAccount();
+      if (platform !== 'Web') {
+        if (ok) pushToast({ message: 'تم تجديد ربط حساب Google بنجاح.', tone: 'success' });
+        else throw new Error('تفويض Google لم يكتمل. تقدر تحاول تاني.');
+      }
+    }).finally(() => setBusy(false));
   };
   const importFiles = async (files: FileList) => {
     const imported: VaultFile[] = [];
@@ -340,13 +349,14 @@ export function SyncSettingsApp() {
                     تحديث الجلسة
                   </button>
                 )}
-                {sync.syncErrorAction === 'relink' && platform === 'Web' && (
+                {sync.syncErrorAction === 'relink' && (
                   <button
                     type="button"
-                    onClick={relinkWebSession}
-                    className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold shrink-0"
+                    disabled={busy}
+                    onClick={platform === 'Web' ? relinkWebSession : handleConnect}
+                    className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white font-semibold shrink-0"
                   >
-                    تجديد الربط
+                    {busy ? 'جارٍ التجديد…' : 'تجديد الربط'}
                   </button>
                 )}
               </div>
@@ -402,7 +412,7 @@ export function SyncSettingsApp() {
                   onClick={handleConnect} disabled={busy}
                   className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-muted dark:hover:bg-strong"
                 >
-                  {account ? 'تغيير حساب Google' : 'ربط حساب Google'}
+                  {account ? (sync.syncErrorAction === 'relink' ? 'تجديد ربط حساب Google' : 'تغيير حساب Google') : 'ربط حساب Google'}
                 </button>}
                 {window.hzGoogle?.shared && !sharedActive && (
                   <button type="button" disabled={activating || sync.pendingCount > 0} onClick={activateShared}

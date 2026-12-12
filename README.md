@@ -1,32 +1,24 @@
 # HZ Life OS
 
-## ملخص التسليم للنموذج التالي — 11 ديسمبر 2026
+## ملخص التسليم للنموذج التالي — 12 ديسمبر 2026
 
 - **عن المشروع:** تطبيق عربي لإدارة الحياة الشخصية، مبني بواجهة مشتركة للويب وWindows وLinux وAndroid. يشمل المهام والعادات والكتب والمعرفة والعلاقات واليوميات والماليات والتقويم والمزامنة.
-- **الطلب الحالي المعتمد من المستخدم (11 ديسمبر 2026 — حل حظر Zscaler في شبكة الشركة على ربط Apps Script):**
-  1. في شبكة الشركة، يسمح Zscaler بـ `script.google.com` و`accounts.google.com` و`googleapis.com`، لكنه يحظر `*.run.app`؛ مما يؤدي لفشل إتمام ربط/دخول حساب Google عند إعادة توجيه المتصفح إلى `https://hz-life-os-992900006219.us-central1.run.app/oauth/callback`.
-  2. المطلوب تمرير إعادة توجيه OAuth Callback بالكامل عبر `script.google.com` (`doGet` في Apps Script) ثم استبدال الكود عبر اتصال الخادم بالخادم (`UrlFetchApp.fetch`) مع Cloud Run، دون أن يفتح المتصفح أي رابط `*.run.app` أثناء تسجيل الدخول أو الاستخدام، ثم نشر التحديث عبر السايكل الكاملة (`0.10.5` / Android `versionCode 28`).
-- **الخطة المعتمدة (الإصدار `0.10.5` / Android `versionCode 28`):**
-  1. تحديث `platforms/google-broker/server.mjs` لدعم `mode: 'gas'` في `/oauth/start` (مع التحقق الصارم من رابط `https://script.google.com/macros/s/.../exec`) وإضافة نقطة `/oauth/gas-callback` التي تستبدل الكود مع Google OAuth وتخزّن النتيجة المشفّرة في تذكرة Firestore، مع توحيد منطق إتمام التذكرة عبر `completeOAuthTicket`.
-  2. تحديث `platforms/apps-script/Code.gs` لتمرير `redirectUri: ScriptApp.getService().getUrl()` في `startSharedLink_()` ومعالجة `?code=...&state=...` (أو `error`) في `doGet(event)` عبر `/oauth/gas-callback` وعرض صفحة تأكيد عربية على `script.google.com` مع رابط عودة مباشر للعمل.
-  3. تحسين `SharedWorkspaceLink` في `src/App.tsx` للفحص التلقائي عند العودة للتبويب (`focus`) بجانب زر «تم التفويض».
-  4. إضافة رابط نشر Apps Script الحي إلى **Authorized redirect URIs** في عميل OAuth داخل Google Cloud Console (`hz-life-os-next`).
-  5. تشغيل الاختبارات الكاملة، وبناء ونشر الإصدار `0.10.5` على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي.
+- **الطلب الحالي المعتمد من المستخدم (12 ديسمبر 2026 — إصلاح «تجديد الربط» وتحديث Android التلقائي):**
+  1. إصلاح فشل «تجديد ربط حساب Google» بشكل عام على النسخ المثبّتة (Android / Linux / Windows) وApps Script.
+  2. إصلاح توقف تحديث تطبيق Android التلقائي عند انتهاء صلاحية جلسة Google بحيث يظهر زر تجديد الربط المباشر ويعاد فحص التحديثات تلقائيًا فور إتمام الربط.
+  3. الالتزام بالسايكل الكاملة: اختبار الكل، بناء ونشر الإصدار **`0.10.6`** (`versionCode 29`) على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي.
+- **الخطة المعتمدة (الإصدار `0.10.6` / Android `versionCode 29`):**
+  1. تحصين حلقة `/oauth/poll` في `src/vault/nativeGoogle.ts` ضد انقطاع الشبكة المؤقت عند انتقال التطبيق للخلفية على Android، والفحص الفوري عند عودة التطبيق للواجهة (`focus`/`visibilitychange`).
+  2. تشغيل `connectAccount()` مباشرة عند الضغط على **«تجديد الربط»** في الشريط العلوي (`Shell.tsx`) وفي صندوق الخطأ بالإعدادات (`SyncSettingsApp.tsx`) وفي بطاقة تحديث التطبيق (`NativeUpdateControl.tsx`)، ومسح `syncError` وتشغيل `syncNow()` وإعادة فحص التحديثات تلقائيًا بعد إعادة ربط نفس الحساب (`App.tsx`, `LifeOSContext.tsx`).
+  3. حفظ الجلسة الجديدة فورًا داخل `handleOAuthCallback_` في `platforms/apps-script/Code.gs` وجعل `finishSharedLink_` متسامحًا إذا كانت الجلسة قد حُفظت بالفعل من التبويب الآخر.
+  4. إضافة اختبارات للربط، وتشغيل جميع الاختبارات، ثم بناء ونشر الإصدار `0.10.6` لجميع المنصات.
 - **الحالة الجارية:**
-  - **آخر خطوة مكتملة (الإصدار `0.10.5` / Android `versionCode 28` — 11 ديسمبر 2026):**
-    1. تحديث `platforms/google-broker/legal.mjs` و`server.mjs` لدعم `mode: 'gas'` في `/oauth/start` وإضافة `/oauth/gas-callback` مع التحقق الصارم من رابط `https://script.google.com/macros/s/.../exec` (`isValidGasRedirectUri`).
-    2. تحديث `platforms/apps-script/Code.gs` لتمرير `ScriptApp.getService().getUrl()` في `startSharedLink_()` ومعالجة OAuth Callback داخل `doGet(event)` عبر الاتصال الخادمي بـ `/oauth/gas-callback`، وتحديث `src/App.tsx` للفحص التلقائي عند العودة للتبويب (`focus` / `visibilitychange`).
-    3. **التحقق والبناء المنفذ فعليًا:** اجتياز `tsc --noEmit` و`63/63` اختبارًا في `src/**/*.test.ts` و`20/20` اختبارًا في `platforms/`؛ ونشر **Cloud Run `hz-life-os-gas-oauth-0105`** (100% مرور، `GET /` و`GET /assets/index-yT8NyFtM.js` = `200`)؛ ونشر **Apps Script `@26`**؛ وبناء وتوقيع **Android `0.10.5`** (`versionCode 28`).
-  - **ما يجري الآن (`0.10.5` / Android `versionCode 28` — مكتمل ومنشور بالكامل):** لا يوجد عمل مفتوح حاليًا؛ اكتمل النشر والتحقق عبر **جميع النسخ** وإعداد **Google OAuth**:
-    - **Google Cloud Console (`Clients`):** إضافة رابط نشر Apps Script الحي (`https://script.google.com/macros/s/AKfycbwcUwddtT6TjVE97dAIrmhg8tn9M3AHp_kgBYSXoIbKC2TOx9Hb7GV2xfVSzqwJBE9M/exec`) إلى **Authorized redirect URIs** بجانب رابط Cloud Run.
-    - **Google Cloud Run الحي:** المراجعة **`hz-life-os-gas-oauth-0105`** بـ 100% من المرور (`GET /` و`GET /assets/index-yT8NyFtM.js` = `200`).
-    - **Google Apps Script الحي:** النشر `@26` على الرابط المعتاد؛ يمرر إعادة توجيه Google OAuth بالكامل عبر `script.google.com` (`doGet` -> `/oauth/gas-callback`) دون أن يلامس المتصفح `*.run.app` (متجاوزًا حظر Zscaler في شبكة الشركة).
-    - **GitHub Releases (`latest`):** إصدار **`v0.10.5`** (`7b34108`) بجميع الحزم الـ 9 (`uploaded`) ونجاح `native-updates.yml` (`48881382594`).
-    - **Linux Flatpak المحلي:** محدّث إلى `0.10.5`.
-  - **ما بقي:** لا شيء؛ افتح رابط Apps Script المعتاد في شبكة الشركة (مع Refresh)، واضغط **«الدخول بحساب Google» -> «الموافقة في Google»**، وسيُعاد توجيهك إلى `script.google.com` ويُفوّض الحساب تلقائيًا.
-  - **الخطوة التالية الدقيقة:** انتظار طلب التطوير التالي من المستخدم.
-- **آخر ما أُنجز سابقًا (`0.10.4` / Android `versionCode 27` — 9 ديسمبر 2026):**
-  - دعم تعدد المستخدمين (`ALLOWED_GOOGLE_EMAILS=*` ثم التقييد بحساب المالك + حساب واحد مصرح له في Cloud Run وGoogle Auth Platform `Testing`)، وإضافة صفحتَي `/privacy` و`/terms` و`docs/google-oauth-verification.md`، ونشر `v0.10.4` على جميع المنصات.
+  - **آخر خطوة مكتملة:** تشخيص الأسباب الجذرية لفشل تجديد الربط وتحديث Android وتوثيق خطة `0.10.6` في `README.md`.
+  - **ما يجري الآن:** تنفيذ تعديلات `nativeGoogle.ts` و`App.tsx` و`LifeOSContext.tsx` و`Shell.tsx` و`SyncSettingsApp.tsx` و`NativeUpdateControl.tsx` و`Code.gs`.
+  - **ما بقي:** الاختبارات، البناء، والنشر الشامل للإصدار `0.10.6`.
+  - **الخطوة التالية الدقيقة:** تطبيق التعديلات على ملفات الواجهة و`Code.gs`.
+- **آخر ما أُنجز سابقًا (`0.10.5` / Android `versionCode 28` — 11 ديسمبر 2026):**
+  - تمرير OAuth Callback لنسخة Apps Script عبر `script.google.com` (`doGet` -> `/oauth/gas-callback`) لتجاوز حظر Zscaler لـ `*.run.app`، وإضافة رابط Apps Script في **Authorized redirect URIs** بـ Google Cloud Console، ونشر `v0.10.5` على Cloud Run (`hz-life-os-gas-oauth-0105`) وApps Script (`@26`) وGitHub Releases (`v0.10.5` بجميع الحزم الـ 9) وLinux Flatpak المحلي.
   - القاعدة الدائمة المعتمدة من المستخدم وموثّقة في `AGENTS.md`: كل تعديل يُطبّق افتراضيًا على جميع النسخ ثم يُختبر ثم يُنشر على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي.
 
 ### بنية بيانات المستخدم وتعديل ملفات Markdown

@@ -159,7 +159,9 @@ function OwnerApp() {
   const connectAccount = async () => {
     const selected = await connectGoogle();
     if (!selected) return false;
-    await nativeRequest('system.clear');
+    if (platform !== 'Web' && selected.id !== account?.id) {
+      await nativeRequest('system.clear');
+    }
     setAccount(selected);
     return true;
   };
@@ -193,7 +195,7 @@ function OwnerApp() {
   if (error) return <p role="alert" className="p-6">تعذر فتح المساحة المحلية. {error}</p>;
   if (!ready || workspace?.scope !== scope) return <p className="p-6">جارٍ فتح المساحة المحلية…</p>;
   return (
-    <LifeOSProvider key={scope} account={account} connectAccount={async () => { await connectAccount(); }} vault={workspace.vault} demo={demo}>
+    <LifeOSProvider key={scope} account={account} connectAccount={connectAccount} vault={workspace.vault} demo={demo}>
       <AppRouter account={account?.id} />
     </LifeOSProvider>
   );

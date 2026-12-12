@@ -144,7 +144,7 @@ interface LifeOSContextValue {
   sync: SyncState;
   setSync: React.Dispatch<React.SetStateAction<SyncState>>;
   account?: GoogleAccount;
-  connectAccount: () => Promise<void>;
+  connectAccount: () => Promise<boolean>;
   syncNow: () => Promise<SyncNowResult>;
   vault: MarkdownVault;
   attachFolder: () => Promise<void>;
@@ -275,7 +275,7 @@ const emptyOverrides: Record<string, ExpensePriority> = {};
 export function LifeOSProvider({ children, account, connectAccount, vault, demo = false, viewing = false }: {
   children: React.ReactNode;
   account?: GoogleAccount;
-  connectAccount: () => Promise<void>;
+  connectAccount: () => Promise<boolean>;
   vault: MarkdownVault;
   demo?: boolean;
   viewing?: boolean;
@@ -382,6 +382,16 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
       if (activeSyncsRef.current === 0) setSync(previous => previous.syncing ? { ...previous, syncing: false } : previous);
     }
   }, [account, demo, scope, vault]);
+  const handleConnectAccount = useCallback(async () => {
+    const ok = await connectAccount();
+    if (ok) {
+      setSync(previous => ({ ...previous, connected: true, syncError: undefined, syncErrorAction: undefined }));
+      window.dispatchEvent(new Event('hz-google-relinked'));
+      void syncNow();
+    }
+    return ok;
+  }, [connectAccount, syncNow]);
+
   const reloadFolder = useCallback(async (selected = directory) => {
     if (demo) return;
     if (platform !== 'Web') await vault.sync('native', nativeVault(scope));
@@ -1635,7 +1645,7 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     sync: syncView,
     setSync,
     account,
-    connectAccount,
+    connectAccount: handleConnectAccount,
     syncNow,
     vault,
     attachFolder,

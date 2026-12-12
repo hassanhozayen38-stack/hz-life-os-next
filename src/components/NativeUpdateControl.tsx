@@ -1,16 +1,21 @@
 import { Download, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { useLifeOS } from '../store/LifeOSContext';
 import { nativeUpdate, type NativeRelease, type UpdatePlatform } from '../vault/nativeGoogle';
 import { nativeRequest, platform } from '../vault/platform';
+import { classifySyncError } from '../vault/syncErrors';
 
 const target: UpdatePlatform | undefined = platform === 'Android' ? 'android'
   : platform === 'Linux' ? 'linux' : platform === 'Windows' ? 'windows' : undefined;
 type InstallState = 'idle' | 'installing' | 'permission' | 'confirmation' | 'restarting' | 'failed';
 
 export function NativeUpdateControl({ account, settings = false }: { account?: string; settings?: boolean }) {
+  const { connectAccount, pushToast } = useLifeOS();
   const [installed, setInstalled] = useState('');
   const [release, setRelease] = useState<NativeRelease | null>(null);
   const [status, setStatus] = useState('');
+  const [needsRelink, setNeedsRelink] = useState(false);
+  const [relinking, setRelinking] = useState(false);
   const [checking, setChecking] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [systemInstall, setSystemInstall] = useState(false);
@@ -27,15 +32,54 @@ export function NativeUpdateControl({ account, settings = false }: { account?: s
       if (!account) return;
       const result = await nativeUpdate(account, target, version);
       if (alive()) {
+        setNeedsRelink(false);
         setRelease(result.update);
         if (manual && !result.update) setStatus('أنت على أحدث إصدار متاح.');
       }
     } catch (error) {
-      if (manual && alive()) setStatus((error as Error).message);
+      const classified = classifySyncError(error);
+      if (alive() && classified.action === 'relink') {
+        setNeedsRelink(true);
+        if (manual || settings) setStatus(classified.message);
+      } else if (manual && alive()) {
+        setStatus(classified.message);
+      }
     } finally {
       if (manual && alive()) setChecking(false);
     }
-  }, [account]);
+  }, [account, settings]);
+
+  useEffect(() => {
+    if (!target) return;
+    const onRelinked = () => {
+      setNeedsRelink(false);
+      setStatus('');
+      void check(false);
+    };
+    window.addEventListener('hz-google-relinked', onRelinked);
+    return () => window.removeEventListener('hz-google-relinked', onRelinked);
+  }, [check]);
+
+  const handleRelink = async () => {
+    if (relinking) return;
+    setRelinking(true);
+    setStatus('أكمل الموافقة بحساب Google في المتصفح ثم عُد للتطبيق…');
+    try {
+      const ok = await connectAccount();
+      if (ok) {
+        setNeedsRelink(false);
+        setStatus('تم تجديد الربط. جارٍ فحص التحديثات…');
+        pushToast({ message: 'تم تجديد ربط حساب Google بنجاح.', tone: 'success' });
+        await check(true);
+      } else {
+        setStatus('تفويض Google لم يكتمل. تقدر تحاول تاني.');
+      }
+    } catch (error) {
+      setStatus((error as Error).message || 'تعذر تجديد ربط حساب Google.');
+    } finally {
+      setRelinking(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -106,10 +150,13 @@ export function NativeUpdateControl({ account, settings = false }: { account?: s
         {installed && <p className="text-sm opacity-70">الإصدار المثبّت <bdi>{installed}</bdi></p>}
       </div>
       <div className="flex flex-wrap gap-2">
+        {needsRelink && account && <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 px-3 py-2 text-white disabled:opacity-60" disabled={relinking} onClick={() => void handleRelink()}>
+          {relinking ? 'جارٍ التجديد…' : 'تجديد ربط Google'}
+        </button>}
         {release && <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-3 py-2 text-white disabled:opacity-60" disabled={installing || systemInstall} onClick={() => void install()}>
           <Download size={17} /> {installing || systemInstall ? 'جارٍ التحديث…' : 'تنزيل وتثبيت التحديث'}
         </button>}
-        {settings && account && <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-muted px-3 py-2 disabled:opacity-60" disabled={checking || installing || systemInstall} onClick={() => void check(true)}>
+        {settings && account && <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-muted px-3 py-2 disabled:opacity-60" disabled={checking || installing || systemInstall || relinking} onClick={() => void check(true)}>
           <RefreshCw size={17} /> فحص التحديثات
         </button>}
       </div>

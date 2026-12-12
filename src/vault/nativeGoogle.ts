@@ -59,6 +59,26 @@ export async function nativeGoogleAccount() {
   return (await readSession())?.account;
 }
 
+function waitPollInterval(ms: number) {
+  return new Promise<void>(resolve => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', finish);
+      document.removeEventListener('visibilitychange', onVisible);
+      resolve();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') finish();
+    };
+    const timer = window.setTimeout(finish, ms);
+    window.addEventListener('focus', finish);
+    document.addEventListener('visibilitychange', onVisible);
+  });
+}
+
 export async function connectNativeGoogle(): Promise<GoogleAccount | undefined> {
   const { authorizationUrl, ticket, secret } = await brokerRequest<{
     authorizationUrl: string; ticket: string; secret: string;
@@ -66,19 +86,28 @@ export async function connectNativeGoogle(): Promise<GoogleAccount | undefined> 
   await nativeRequest('browser.open', { url: authorizationUrl });
   const expires = Date.now() + 5 * 60_000;
   while (Date.now() < expires) {
-    const result = await brokerRequest<{
-      status: 'pending' | 'cancelled' | 'authorized';
-      session?: NativeSession;
-      accessToken?: string;
-      expiresIn?: number;
-    }>('/oauth/poll', { ticket, secret });
-    if (result.status === 'cancelled') return;
-    if (result.status === 'authorized' && result.session?.refreshToken) {
-      await nativeRequest('google.session.set', result.session);
-      access = result.accessToken ? { account: result.session.account.id, token: result.accessToken, expires: Date.now() + (result.expiresIn ?? 300) * 1000 } : undefined;
-      return result.session.account;
+    try {
+      const result = await brokerRequest<{
+        status: 'pending' | 'cancelled' | 'authorized';
+        session?: NativeSession;
+        accessToken?: string;
+        expiresIn?: number;
+      }>('/oauth/poll', { ticket, secret });
+      if (result.status === 'cancelled') return;
+      if (result.status === 'authorized' && result.session?.refreshToken) {
+        await nativeRequest('google.session.set', result.session);
+        invalidateAccessToken();
+        access = result.accessToken
+          ? { account: result.session.account.id, token: result.accessToken, expires: Date.now() + (result.expiresIn ?? 300) * 1000 }
+          : undefined;
+        return result.session.account;
+      }
+    } catch (error) {
+      const status = (error as Error & { status?: number }).status;
+      // Only abort when the broker explicitly rejects/expires the ticket; survive Android background network pauses.
+      if (status === 400 || status === 401 || status === 403) throw error;
     }
-    await new Promise(resolve => window.setTimeout(resolve, 2500));
+    await waitPollInterval(2500);
   }
   return undefined;
 }
