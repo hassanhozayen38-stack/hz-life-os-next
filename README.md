@@ -13,10 +13,18 @@
   3. حفظ الجلسة الجديدة فورًا داخل `handleOAuthCallback_` في `platforms/apps-script/Code.gs` وجعل `finishSharedLink_` متسامحًا إذا كانت الجلسة قد حُفظت بالفعل من التبويب الآخر.
   4. إضافة اختبارات للربط، وتشغيل جميع الاختبارات، ثم بناء ونشر الإصدار `0.10.6` لجميع المنصات.
 - **الحالة الجارية:**
-  - **آخر خطوة مكتملة:** تشخيص الأسباب الجذرية لفشل تجديد الربط وتحديث Android وتوثيق خطة `0.10.6` في `README.md`.
-  - **ما يجري الآن:** تنفيذ تعديلات `nativeGoogle.ts` و`App.tsx` و`LifeOSContext.tsx` و`Shell.tsx` و`SyncSettingsApp.tsx` و`NativeUpdateControl.tsx` و`Code.gs`.
-  - **ما بقي:** الاختبارات، البناء، والنشر الشامل للإصدار `0.10.6`.
-  - **الخطوة التالية الدقيقة:** تطبيق التعديلات على ملفات الواجهة و`Code.gs`.
+  - **آخر خطوة مكتملة (الإصدار `0.10.6` / Android `versionCode 29` — 12 ديسمبر 2026):**
+    1. تحصين `connectNativeGoogle()` في `src/vault/nativeGoogle.ts` ضد أخطاء الشبكة العابرة أثناء وجود التطبيق في الخلفية على Android، مع الفحص الفوري عند عودة التطبيق للواجهة (`focus`/`visibilitychange`).
+    2. تشغيل `connectAccount()` مباشرة عند الضغط على **«تجديد الربط»** في الشريط العلوي (`Shell.tsx`) وفي صندوق الخطأ بالإعدادات (`SyncSettingsApp.tsx`) وفي بطاقة التحديث (`NativeUpdateControl.tsx`)، ومسح `syncError` وتشغيل `syncNow()` وإعادة فحص التحديثات تلقائيًا فور إتمام الربط (`App.tsx`, `LifeOSContext.tsx`).
+    3. حفظ `hzSharedSession` فورًا داخل `handleOAuthCallback_` في `platforms/apps-script/Code.gs` وجعل `finishSharedLink_` متسامحًا إذا كانت الجلسة حُفظت من التبويب الآخر.
+    4. **التحقق والنشر المنفذ فعليًا:** اجتياز `tsc --noEmit` و`63/63` في `src/` و`20/20` في `platforms/`.
+  - **ما يجري الآن (`0.10.6` / Android `versionCode 29` — مكتمل ومنشور بالكامل):** لا يوجد عمل مفتوح حاليًا؛ اكتمل النشر والتحقق عبر **جميع النسخ**:
+    - **Google Cloud Run الحي:** المراجعة **`hz-life-os-relink-0106`** بـ 100% من المرور (`GET /` و`GET /assets/index-DoFHrnFC.js` = `200`).
+    - **Google Apps Script الحي:** النشر `@27` على الرابط المعتاد.
+    - **GitHub Releases (`latest`):** إصدار **`v0.10.6`** (`4bfd31c`) بجميع الحزم الـ 9 (`uploaded`) ونجاح `native-updates.yml` (`49011561677`).
+    - **Linux Flatpak المحلي:** محدّث إلى `0.10.6`.
+  - **ما بقي:** لا شيء؛ على هاتف Android ثبّت `HZ-Life-OS-android-0.10.6.apk` (من Release `v0.10.6`) ثم اضغط **«تجديد الربط»** مباشرة — وبعدها ستعمل المزامنة والتحديث التلقائي وتجديد الربط من داخل التطبيق دون أي مشكلة.
+  - **الخطوة التالية الدقيقة:** انتظار طلب التطوير التالي من المستخدم.
 - **آخر ما أُنجز سابقًا (`0.10.5` / Android `versionCode 28` — 11 ديسمبر 2026):**
   - تمرير OAuth Callback لنسخة Apps Script عبر `script.google.com` (`doGet` -> `/oauth/gas-callback`) لتجاوز حظر Zscaler لـ `*.run.app`، وإضافة رابط Apps Script في **Authorized redirect URIs** بـ Google Cloud Console، ونشر `v0.10.5` على Cloud Run (`hz-life-os-gas-oauth-0105`) وApps Script (`@26`) وGitHub Releases (`v0.10.5` بجميع الحزم الـ 9) وLinux Flatpak المحلي.
   - القاعدة الدائمة المعتمدة من المستخدم وموثّقة في `AGENTS.md`: كل تعديل يُطبّق افتراضيًا على جميع النسخ ثم يُختبر ثم يُنشر على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي.
