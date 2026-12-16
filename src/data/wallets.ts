@@ -1,4 +1,4 @@
-import type { WalletItem } from '../types/lifeos';
+import type { CardNetworkId, WalletItem } from '../types/lifeos';
 import walletLogos from './walletLogos.json';
 
 export const walletKinds = {
@@ -12,11 +12,23 @@ export const walletKinds = {
   savings: 'ادخار',
 } satisfies Record<WalletItem['kind'], string>;
 
-type Institution = { id: string; name: string; domain: string; color: string };
-const institutions = (rows: [string, string, string, string][]): Institution[] =>
-  rows.map(([id, name, domain, color]) => ({ id, name, domain, color }));
+export type InstitutionCategory = 'bank' | 'fintech' | 'mobile' | 'network';
 
-export const banks = institutions([
+export interface Institution {
+  id: string;
+  name: string;
+  domain: string;
+  color: string;
+  category: InstitutionCategory;
+}
+
+const institutions = (
+  category: InstitutionCategory,
+  rows: [string, string, string, string][],
+): Institution[] =>
+  rows.map(([id, name, domain, color]) => ({ id, name, domain, color, category }));
+
+export const banks = institutions('bank', [
   ['nbe', 'البنك الأهلي المصري', 'nbe.com.eg', '#067448'],
   ['misr', 'بنك مصر', 'banquemisr.com', '#a71930'],
   ['cib', 'البنك التجاري الدولي (CIB)', 'cibeg.com', '#174497'],
@@ -55,31 +67,98 @@ export const banks = institutions([
   ['standard', 'ستاندرد تشارترد مصر', 'sc.com', '#128568'],
 ]);
 
-export const mobileOperators = institutions([
+export const financeCompanies = institutions('fintech', [
+  ['telda', 'تيلدا (Telda)', 'telda.app', '#111827'],
+  ['klivvr', 'كليفر (Klivvr)', 'klivvr.com', '#0f172a'],
+  ['lucky', 'لاكي (Lucky)', 'lucky.app', '#d946ef'],
+  ['nexta', 'نكستا (Nexta)', 'nexta.eg', '#0f766e'],
+  ['valu', 'فاليو (valU)', 'valu.com.eg', '#0d9488'],
+  ['fawry', 'فوري (Fawry Yellow Card)', 'fawry.com', '#eab308'],
+  ['egyptpost', 'البريد المصري (Yalla / EasyPay)', 'egyptpost.org', '#006847'],
+  ['instapay', 'إنستاباي (InstaPay)', 'instapay.eg', '#6d28d9'],
+  ['sympl', 'سيمبل (Sympl)', 'sympl.ai', '#4f46e5'],
+  ['souhoola', 'سهولة (Souhoola)', 'souhoola.com', '#0284c7'],
+  ['contact', 'كونتكت (Contact)', 'contact.eg', '#ea580c'],
+  ['aman', 'أمان (Aman)', 'amanstores.com', '#15803d'],
+  ['forsa', 'فرصة (Forsa)', 'forsaegypt.com', '#f97316'],
+  ['shahry', 'شهري (Shahry)', 'shahry.app', '#2563eb'],
+  ['basata', 'بساطة (Basata)', 'basata.com', '#16a34a'],
+  ['premium', 'بريميوم كارد (Premium Card)', 'premiumcard.net', '#1e3a8a'],
+  ['halan', 'حالا (Halan)', 'halan.com', '#0284c7'],
+  ['moneyfellows', 'ماني فيلوز (MoneyFellows)', 'moneyfellows.com', '#059669'],
+  ['thndr', 'ثاندر (Thndr)', 'thndr.app', '#10b981'],
+  ['khazna', 'خزنة (Khazna)', 'khazna.app', '#7c3aed'],
+]);
+
+export const mobileOperators = institutions('mobile', [
   ['vodafone', 'Vodafone Cash', 'vodafone.com.eg', '#e60000'],
   ['orange', 'Orange Cash', 'orange.eg', '#f27600'],
   ['etisalat', 'e& Cash', 'eand.eg', '#ca163b'],
   ['we', 'WE Pay', 'te.eg', '#7115a0'],
 ]);
 
-export const cardNetworks = institutions([
+export const cardNetworks = institutions('network', [
   ['visa', 'Visa', 'visa.com', '#1a1f71'],
   ['meeza', 'Meeza · ميزة', 'meeza-eg.com', '#53328b'],
   ['mastercard', 'Mastercard', 'mastercard.com', '#dc342b'],
 ]);
 
+export const allInstitutions: Institution[] = [
+  ...banks,
+  ...financeCompanies,
+  ...mobileOperators,
+  ...cardNetworks,
+];
+
+const CARD_NETWORK_IDS = new Set<string>(['visa', 'mastercard', 'meeza']);
+
+export const isCardNetworkId = (id?: string): id is CardNetworkId =>
+  typeof id === 'string' && CARD_NETWORK_IDS.has(id);
+
 export const isCardWallet = (kind: WalletItem['kind']) =>
   kind === 'credit' || kind === 'debit' || kind === 'prepaid' || kind === 'card';
 
-export function walletInstitutions(kind: WalletItem['kind']) {
-  if (kind === 'bank') return banks;
-  if (kind === 'mobile') return mobileOperators;
-  if (isCardWallet(kind)) return cardNetworks;
+export const supportsCardNetwork = (kind: WalletItem['kind']) =>
+  isCardWallet(kind) || kind === 'bank';
+
+export function walletIssuers(kind: WalletItem['kind']): Institution[] {
+  if (kind === 'bank') return [...banks, ...financeCompanies];
+  if (kind === 'mobile') return [...mobileOperators, ...financeCompanies];
+  if (isCardWallet(kind) || kind === 'savings') return [...banks, ...financeCompanies, ...mobileOperators];
   return [];
+}
+
+export function walletInstitutions(kind: WalletItem['kind']) {
+  if (kind === 'bank') return [...banks, ...financeCompanies];
+  if (kind === 'mobile') return [...mobileOperators, ...financeCompanies];
+  if (isCardWallet(kind)) return [...banks, ...financeCompanies, ...cardNetworks];
+  if (kind === 'savings') return [...banks, ...financeCompanies];
+  return [];
+}
+
+export function findInstitutionById(id?: string): Institution | undefined {
+  if (!id) return undefined;
+  return allInstitutions.find(item => item.id === id);
+}
+
+export function findCardNetwork(id?: string): Institution | undefined {
+  if (!id) return undefined;
+  return cardNetworks.find(item => item.id === id);
 }
 
 export function walletInstitution(kind: WalletItem['kind'], id?: string) {
   return walletInstitutions(kind).find(item => item.id === id);
+}
+
+export function resolveWalletNetwork(wallet: Pick<WalletItem, 'institutionId' | 'cardNetwork'>): CardNetworkId | undefined {
+  if (isCardNetworkId(wallet.cardNetwork)) return wallet.cardNetwork;
+  if (isCardNetworkId(wallet.institutionId)) return wallet.institutionId;
+  return undefined;
+}
+
+export function resolveWalletIssuer(wallet: Pick<WalletItem, 'kind' | 'institutionId'>): Institution | undefined {
+  if (!wallet.institutionId || isCardNetworkId(wallet.institutionId)) return undefined;
+  return walletIssuers(wallet.kind).find(item => item.id === wallet.institutionId) ?? findInstitutionById(wallet.institutionId);
 }
 
 export function walletDefaultColor(kind: WalletItem['kind'], institutionId?: string) {

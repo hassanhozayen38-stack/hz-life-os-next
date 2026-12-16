@@ -222,11 +222,16 @@ export interface FlashcardItem {
   reviewHistory?: { date: string; rating: string }[];
 }
 
+export type CardNetworkId = 'visa' | 'mastercard' | 'meeza';
+
 export interface WalletItem {
   id: string;
   name: string;
   kind: 'cash' | 'bank' | 'credit' | 'debit' | 'prepaid' | 'mobile' | 'card' | 'savings';
   institutionId?: string;
+  cardNetwork?: CardNetworkId;
+  cardDesignId?: string;
+  cardAccent?: string;
   balance: number;
   currency: string;
   color: string;

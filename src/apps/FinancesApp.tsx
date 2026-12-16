@@ -5,7 +5,7 @@ import { ThemedSelect } from '../components/Picker';
 import { DateField, MonthField, TimeField } from '../components/DateTimePicker';
 import { FinanceShareDialog } from './FinanceShare';
 import type { TransferFee } from '../vault/financeRecords';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -23,8 +23,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { WalletMark } from '../components/WalletMark';
-import { walletColor, walletInstitution, walletKinds } from '../data/wallets';
+import { WalletCardVisual } from '../components/WalletCardVisual';
+import { inferWalletUpgrade } from '../data/walletCards';
 import {
   EXPENSE_PRIORITY_LIST,
   EXPENSE_PRIORITY_META,
@@ -60,6 +60,7 @@ interface PrefilledCategory {
 export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
   const {
     wallets,
+    saveWallet,
     toggleWalletInclude,
     transactions,
     addTransaction,
@@ -104,6 +105,24 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
       clearFocusedItem();
     }
   }, [focusedItemId, debts, clearFocusedItem]);
+
+  const autoUpgradedWalletsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (readOnly || !wallets.length) return;
+    let upgradedCount = 0;
+    for (const wallet of wallets) {
+      if (autoUpgradedWalletsRef.current.has(wallet.id)) continue;
+      const proposal = inferWalletUpgrade(wallet);
+      if (proposal.changed) {
+        autoUpgradedWalletsRef.current.add(wallet.id);
+        saveWallet({ ...wallet, ...proposal.patch }, wallet.id);
+        upgradedCount += 1;
+      }
+    }
+    if (upgradedCount > 0) {
+      pushToast({ tone: 'success', message: `تم تحديث أشكال كروت ${upgradedCount} محفظة تلقائيًا` });
+    }
+  }, [readOnly, wallets, saveWallet, pushToast]);
 
   const cashflow = useMemo(() => Array.from({ length: 3 }, (_, index) => {
     const [year, month] = TODAY_ISO.split('-').map(Number);
@@ -388,41 +407,57 @@ export function FinancesApp({ readOnly = false }: { readOnly?: boolean }) {
             </div>
           </section>
 
-          {/* Colored Wallet Cards */}
+          {/* Realistic Egyptian Bank & Fintech Wallet Cards */}
           <section className="space-y-3">
-            <h2 className="text-sm font-bold">المحافظ (Wallets)</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {wallets.map((w) => (
-                <div
-                  key={w.id}
-                  className="p-4 rounded-2xl text-white flex flex-col justify-between gap-4"
-                  style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${walletColor(w.color, w.kind, w.institutionId)} 62%, #101322), #151a28)` }}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold">المحافظ والبطاقات (Wallets)</h2>
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={() => setSetup({ type: 'wallet' })}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-surface px-2.5 py-1 text-xs font-semibold hover:border-sky-500 transition"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <WalletMark kind={w.kind} institutionId={w.institutionId} />
-                    <label className="flex items-center gap-1.5 text-[11px] bg-black/20 px-2 py-1 rounded-lg cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={w.includeInTotal}
-                        disabled={readOnly}
-                        onChange={() => toggleWalletInclude(w.id)}
-                        className="accent-white"
-                      />
-                      <span>في الإجمالي</span>
-                    </label>
-                  </div>
-                  <div>
-                    <div className="flex items-center justify-between gap-2 text-sm font-semibold">
-                      <span className="min-w-0 wrap-anywhere">{w.name}</span>
-                      {!readOnly && <button type="button" aria-label={`تعديل محفظة ${w.name}`} onClick={() => setSetup({ type: 'wallet', editing: w })} className="rounded-md bg-black/20 px-2 py-1 text-xs font-medium hover:bg-black/35">تعديل</button>}
-                    </div>
-                    <div className="mt-1 text-[11px] text-white/85">{walletKinds[w.kind]}{walletInstitution(w.kind, w.institutionId) ? ' · ' + walletInstitution(w.kind, w.institutionId)?.name : ''}</div>
-                    <div className="text-xl font-bold font-mono-num mt-0.5">
-                      {formatCurrency(w.balance, hidden, w.currency)}
-                    </div>
-                  </div>
-                </div>
-              ))}
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>إضافة محفظة / كارت</span>
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              {wallets.map((w) => {
+                const upgraded = inferWalletUpgrade(w);
+                const displayWallet = upgraded.changed ? { ...w, ...upgraded.patch } : w;
+                return (
+                  <WalletCardVisual
+                    key={w.id}
+                    wallet={displayWallet}
+                    balanceLabel={formatCurrency(w.balance, hidden, w.currency)}
+                    topAction={
+                      <label className="flex items-center gap-1.5 text-[11px] bg-black/25 backdrop-blur-sm text-white px-2 py-1 rounded-lg cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={w.includeInTotal}
+                          disabled={readOnly}
+                          onChange={() => toggleWalletInclude(w.id)}
+                          className="accent-white"
+                        />
+                        <span>في الإجمالي</span>
+                      </label>
+                    }
+                    bottomAction={
+                      !readOnly ? (
+                        <button
+                          type="button"
+                          aria-label={`تعديل محفظة ${w.name}`}
+                          onClick={() => setSetup({ type: 'wallet', editing: displayWallet })}
+                          className="rounded-md bg-black/25 hover:bg-black/40 backdrop-blur-sm text-white px-2 py-0.5 text-[11px] font-medium transition shrink-0"
+                        >
+                          تعديل
+                        </button>
+                      ) : undefined
+                    }
+                  />
+                );
+              })}
             </div>
           </section>
 

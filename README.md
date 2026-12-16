@@ -1,30 +1,29 @@
 # HZ Life OS
 
-## ملخص التسليم للنموذج التالي — 12 ديسمبر 2026
+## ملخص التسليم للنموذج التالي — 16 ديسمبر 2026
 
 - **عن المشروع:** تطبيق عربي لإدارة الحياة الشخصية، مبني بواجهة مشتركة للويب وWindows وLinux وAndroid. يشمل المهام والعادات والكتب والمعرفة والعلاقات واليوميات والماليات والتقويم والمزامنة.
-- **الطلب الحالي المعتمد من المستخدم (12 ديسمبر 2026 — إصلاح «تجديد الربط» وتحديث Android التلقائي):**
-  1. إصلاح فشل «تجديد ربط حساب Google» بشكل عام على النسخ المثبّتة (Android / Linux / Windows) وApps Script.
-  2. إصلاح توقف تحديث تطبيق Android التلقائي عند انتهاء صلاحية جلسة Google بحيث يظهر زر تجديد الربط المباشر ويعاد فحص التحديثات تلقائيًا فور إتمام الربط.
-  3. الالتزام بالسايكل الكاملة: اختبار الكل، بناء ونشر الإصدار **`0.10.6`** (`versionCode 29`) على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي.
-- **الخطة المعتمدة (الإصدار `0.10.6` / Android `versionCode 29`):**
-  1. تحصين حلقة `/oauth/poll` في `src/vault/nativeGoogle.ts` ضد انقطاع الشبكة المؤقت عند انتقال التطبيق للخلفية على Android، والفحص الفوري عند عودة التطبيق للواجهة (`focus`/`visibilitychange`).
-  2. تشغيل `connectAccount()` مباشرة عند الضغط على **«تجديد الربط»** في الشريط العلوي (`Shell.tsx`) وفي صندوق الخطأ بالإعدادات (`SyncSettingsApp.tsx`) وفي بطاقة تحديث التطبيق (`NativeUpdateControl.tsx`)، ومسح `syncError` وتشغيل `syncNow()` وإعادة فحص التحديثات تلقائيًا بعد إعادة ربط نفس الحساب (`App.tsx`, `LifeOSContext.tsx`).
-  3. حفظ الجلسة الجديدة فورًا داخل `handleOAuthCallback_` في `platforms/apps-script/Code.gs` وجعل `finishSharedLink_` متسامحًا إذا كانت الجلسة قد حُفظت بالفعل من التبويب الآخر.
-  4. إضافة اختبارات للربط، وتشغيل جميع الاختبارات، ثم بناء ونشر الإصدار `0.10.6` لجميع المنصات.
+- **الطلب الحالي المعتمد من المستخدم (16 ديسمبر 2026 — أشكال كروت البنوك وشركات التمويل والبطاقات في مصر + ترقية المحافظ الحالية):**
+  1. تطوير إضافة وتعديل وعرض المحافظ (`FinanceSetup.tsx`, `FinancesApp.tsx`) بحيث بدل عرض أيقونة بسيطة للبنك تظهر **أشكال الكروت الواقعية** لجميع البنوك المصرية وشركات التمويل والدفع الإلكتروني والبطاقات (`Debit / Credit / Prepaid / Mobile Cash`).
+  2. إتاحة اختيار **البنك أو الشركة** (البنوك المصرية + شركات التمويل والـ Fintech مثل Telda وKlivvr وLucky وvalU وNexta وSympl وSouhoola وContact وAman وFawry وEgypt Post/Yalla وInstaPay وغيرها) + اختيار **شكل الكارت** من أشكال الكروت المتاحة في مصر + تحديد **شبكة البطاقة** (`Visa / Mastercard / Meeza`) بشكل مستقل + إمكانية تخصيص **Accent Color** مختلف لشكل الكارت.
+  3. ترقية المحافظ الحالية تلقائيًا من داخل التطبيق بناءً على أسمائها (مع الحفاظ التام على الأرصدة والمعاملات وصيغة Markdown) دون تعديل ملفات المستخدم يدويًا من خارج التطبيق.
+  4. الالتزام بالسايكل الكاملة: اختبار الكل، التحقق المرئي في المتصفح، بناء ونشر الإصدار **`0.11.0`** (`versionCode 30`) على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي.
+- **الخطة المعتمدة (الإصدار `0.11.0` / Android `versionCode 30`):**
+  1. توسيع `WalletItem` في `src/types/lifeos.ts` بحقول اختيارية متوافقة مع Markdown (`cardNetwork`, `cardDesignId`, `cardAccent`) دون كسر السجلات القديمة.
+  2. توسيع `src/data/wallets.ts` و`src/data/walletLogos.json` بإضافة شركات التمويل والدفع الإلكتروني المصرية مع شعارات SVG محلية تعمل دون إنترنت، وإنشاء `src/data/walletCards.ts` بكتالوج أشكال الكروت المصرية ومحرك المطابقة التلقائية `inferWalletUpgrade`.
+  3. بناء مكون `src/components/WalletCardVisual.tsx` لعرض الكروت بشكل واقعي (تدرجات ونقوش وخامات، شريحة EMV، أيقونة اللاتلامسي، شعار البنك/الشركة، شارة `Visa / Mastercard / Meeza`، وAccent Color اختياري) وتحديث `FinanceSetup.tsx` و`FinancesApp.tsx` مع ترقية المحافظ الحالية تلقائيًا.
+  4. إضافة اختبارات شاملة (`wallets.test.ts`, `walletCards.test.ts`) والتحقق المرئي في المتصفح، ثم النشر الكامل للإصدار `0.11.0`.
 - **الحالة الجارية:**
-  - **آخر خطوة مكتملة (الإصدار `0.10.6` / Android `versionCode 29` — 12 ديسمبر 2026):**
-    1. تحصين `connectNativeGoogle()` في `src/vault/nativeGoogle.ts` ضد أخطاء الشبكة العابرة أثناء وجود التطبيق في الخلفية على Android، مع الفحص الفوري عند عودة التطبيق للواجهة (`focus`/`visibilitychange`).
-    2. تشغيل `connectAccount()` مباشرة عند الضغط على **«تجديد الربط»** في الشريط العلوي (`Shell.tsx`) وفي صندوق الخطأ بالإعدادات (`SyncSettingsApp.tsx`) وفي بطاقة التحديث (`NativeUpdateControl.tsx`)، ومسح `syncError` وتشغيل `syncNow()` وإعادة فحص التحديثات تلقائيًا فور إتمام الربط (`App.tsx`, `LifeOSContext.tsx`).
-    3. حفظ `hzSharedSession` فورًا داخل `handleOAuthCallback_` في `platforms/apps-script/Code.gs` وجعل `finishSharedLink_` متسامحًا إذا كانت الجلسة حُفظت من التبويب الآخر.
-    4. **التحقق والنشر المنفذ فعليًا:** اجتياز `tsc --noEmit` و`63/63` في `src/` و`20/20` في `platforms/`.
-  - **ما يجري الآن (`0.10.6` / Android `versionCode 29` — مكتمل ومنشور بالكامل):** لا يوجد عمل مفتوح حاليًا؛ اكتمل النشر والتحقق عبر **جميع النسخ**:
-    - **Google Cloud Run الحي:** المراجعة **`hz-life-os-relink-0106`** بـ 100% من المرور (`GET /` و`GET /assets/index-DoFHrnFC.js` = `200`).
-    - **Google Apps Script الحي:** النشر `@27` على الرابط المعتاد.
-    - **GitHub Releases (`latest`):** إصدار **`v0.10.6`** (`4bfd31c`) بجميع الحزم الـ 9 (`uploaded`) ونجاح `native-updates.yml` (`49011561677`).
-    - **Linux Flatpak المحلي:** محدّث إلى `0.10.6`.
-  - **ما بقي:** لا شيء؛ على هاتف Android ثبّت `HZ-Life-OS-android-0.10.6.apk` (من Release `v0.10.6`) ثم اضغط **«تجديد الربط»** مباشرة — وبعدها ستعمل المزامنة والتحديث التلقائي وتجديد الربط من داخل التطبيق دون أي مشكلة.
-  - **الخطوة التالية الدقيقة:** انتظار طلب التطوير التالي من المستخدم.
+  - **آخر خطوة مكتملة (الإصدار `0.11.0` / Android `versionCode 30` — 16 ديسمبر 2026):**
+    1. توسيع `WalletItem` في `src/types/lifeos.ts` بحقول اختيارية متوافقة مع Markdown (`cardNetwork`, `cardDesignId`, `cardAccent`).
+    2. توسيع `src/data/wallets.ts` و`src/data/walletLogos.json` بـ 20 شركة تمويل ودفع إلكتروني مصرية (Telda, Klivvr, Lucky, Nexta, valU, Fawry, Egypt Post/Yalla, InstaPay, Sympl, Souhoola, Contact, Aman, Forsa, Shahry, Basata, Premium Card, Halan, MoneyFellows, Thndr, Khazna) مع شعارات SVG محلية، وإنشاء `src/data/walletCards.ts` بكتالوج أشكال الكروت المصرية ومحرك المطابقة التلقائية `inferWalletUpgrade`.
+    3. بناء `src/components/WalletCardVisual.tsx` وتحديث `src/components/WalletMark.tsx` و`src/apps/FinanceSetup.tsx` (معاينة فورية للكارت، بحث وتصنيف للبنوك وشركات التمويل، شبكة `Visa / Mastercard / Meeza` مستقلة، معرض أشكال الكروت المصغّرة، وAccent Color اختياري) وتحديث `src/apps/FinancesApp.tsx` لعرض الكروت الواقعية وترقية المحافظ الحالية تلقائيًا مع الحفاظ على الأرصدة والمعاملات.
+    4. **التحقق المنفذ فعليًا:** اجتياز `tsc --noEmit` و`68/68` في `src/` و`20/20` في `platforms/`، بناء وتوقيع APK/AAB (`apksigner verify` ناجح)، نشر Apps Script (`@28`)، نشر Cloud Run (`hz-life-os-cards-0110b`)، وتحديث Linux Flatpak المحلي (`0.11.0`).
+  - **ما يجري الآن:** رفع `0.11.0` إلى `origin/main` وإتمام GitHub Release `v0.11.0` بجميع الحزم الـ 9 والتحقق من `native-updates.yml`.
+  - **ما بقي:** انتظار انتهاء `distribution.yml` ورفع الحزم المحلية على Release `v0.11.0` وتحديث هذا القسم بالنتيجة النهائية.
+  - **الخطوة التالية الدقيقة:** `git commit` + `git push origin main` ثم مراقبة `distribution.yml` ورفع حزم Android/Flatpak إلى `v0.11.0`.
+- **آخر ما أُنجز سابقًا (`0.10.6` / Android `versionCode 29` — 12 ديسمبر 2026):**
+  - إصلاح «تجديد ربط حساب Google» وتحديث Android التلقائي، ونشر **`v0.10.6`** (`4bfd31c`) على Cloud Run (`hz-life-os-relink-0106`) وApps Script (`@27`) وGitHub Releases (`v0.10.6` بجميع الحزم الـ 9) وLinux Flatpak المحلي.
 - **آخر ما أُنجز سابقًا (`0.10.5` / Android `versionCode 28` — 11 ديسمبر 2026):**
   - تمرير OAuth Callback لنسخة Apps Script عبر `script.google.com` (`doGet` -> `/oauth/gas-callback`) لتجاوز حظر Zscaler لـ `*.run.app`، وإضافة رابط Apps Script في **Authorized redirect URIs** بـ Google Cloud Console، ونشر `v0.10.5` على Cloud Run (`hz-life-os-gas-oauth-0105`) وApps Script (`@26`) وGitHub Releases (`v0.10.5` بجميع الحزم الـ 9) وLinux Flatpak المحلي.
   - القاعدة الدائمة المعتمدة من المستخدم وموثّقة في `AGENTS.md`: كل تعديل يُطبّق افتراضيًا على جميع النسخ ثم يُختبر ثم يُنشر على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي.
