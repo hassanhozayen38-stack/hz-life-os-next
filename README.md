@@ -19,9 +19,13 @@
     2. توسيع `src/data/wallets.ts` و`src/data/walletLogos.json` بـ 20 شركة تمويل ودفع إلكتروني مصرية (Telda, Klivvr, Lucky, Nexta, valU, Fawry, Egypt Post/Yalla, InstaPay, Sympl, Souhoola, Contact, Aman, Forsa, Shahry, Basata, Premium Card, Halan, MoneyFellows, Thndr, Khazna) مع شعارات SVG محلية، وإنشاء `src/data/walletCards.ts` بكتالوج أشكال الكروت المصرية ومحرك المطابقة التلقائية `inferWalletUpgrade`.
     3. بناء `src/components/WalletCardVisual.tsx` وتحديث `src/components/WalletMark.tsx` و`src/apps/FinanceSetup.tsx` (معاينة فورية للكارت، بحث وتصنيف للبنوك وشركات التمويل، شبكة `Visa / Mastercard / Meeza` مستقلة، معرض أشكال الكروت المصغّرة، وAccent Color اختياري) وتحديث `src/apps/FinancesApp.tsx` لعرض الكروت الواقعية وترقية المحافظ الحالية تلقائيًا مع الحفاظ على الأرصدة والمعاملات.
     4. **التحقق المنفذ فعليًا:** اجتياز `tsc --noEmit` و`68/68` في `src/` و`20/20` في `platforms/`، بناء وتوقيع APK/AAB (`apksigner verify` ناجح)، نشر Apps Script (`@28`)، نشر Cloud Run (`hz-life-os-cards-0110b`)، وتحديث Linux Flatpak المحلي (`0.11.0`).
-  - **ما يجري الآن:** رفع `0.11.0` إلى `origin/main` وإتمام GitHub Release `v0.11.0` بجميع الحزم الـ 9 والتحقق من `native-updates.yml`.
-  - **ما بقي:** انتظار انتهاء `distribution.yml` ورفع الحزم المحلية على Release `v0.11.0` وتحديث هذا القسم بالنتيجة النهائية.
-  - **الخطوة التالية الدقيقة:** `git commit` + `git push origin main` ثم مراقبة `distribution.yml` ورفع حزم Android/Flatpak إلى `v0.11.0`.
+  - **ما يجري الآن (`0.11.0` / Android `versionCode 30` — مكتمل ومنشور بالكامل):** لا يوجد عمل مفتوح حاليًا؛ اكتمل النشر والتحقق عبر **جميع النسخ**:
+    - **Google Cloud Run الحي:** المراجعة **`hz-life-os-cards-0110b`** بـ 100% من المرور (`GET /` و`GET /assets/index-7xL0BW7J.js` = `200`).
+    - **Google Apps Script الحي:** النشر `@28` على الرابط المعتاد.
+    - **GitHub Releases (`latest`):** إصدار **`v0.11.0`** (`e3b02b3`) بجميع الحزم الـ 9 (`uploaded`) ونجاح `distribution.yml` (`49827253925`) و`native-updates.yml` (`49828021389`).
+    - **Linux Flatpak المحلي:** محدّث إلى `0.11.0`.
+  - **ما بقي:** لا شيء؛ عند فتح قسم **الماليات** في أي نسخة سيتم تلقائيًا ترقية محافظك الحالية (`Telda`, `Lucky`, `NBE Account`, `Alex Account`, `BM`, `Vodafone Cash`, `Cash` وأي محفظة أخرى) إلى أشكال الكروت المناسبة ومزامنتها عبر Google Drive، مع إمكانية تعديل شكل الكارت أو الشبكة أو Accent Color في أي وقت.
+  - **الخطوة التالية الدقيقة:** انتظار طلب التطوير التالي من المستخدم.
 - **آخر ما أُنجز سابقًا (`0.10.6` / Android `versionCode 29` — 12 ديسمبر 2026):**
   - إصلاح «تجديد ربط حساب Google» وتحديث Android التلقائي، ونشر **`v0.10.6`** (`4bfd31c`) على Cloud Run (`hz-life-os-relink-0106`) وApps Script (`@27`) وGitHub Releases (`v0.10.6` بجميع الحزم الـ 9) وLinux Flatpak المحلي.
 - **آخر ما أُنجز سابقًا (`0.10.5` / Android `versionCode 28` — 11 ديسمبر 2026):**
