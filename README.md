@@ -26,7 +26,7 @@
     - **Google Apps Script الحي:** النشر `@29` على الرابط المعتاد.
     - **GitHub Releases (`latest`):** إصدار **`v0.11.1`** (`daddae9`) بجميع الحزم الـ 9 (`uploaded`) ونجاح `distribution.yml` (`51596811419`) و`native-updates.yml` (`51597342387`).
     - **Linux Flatpak المحلي:** محدّث إلى `0.11.1`.
-  - **ما بقي:** لفتح تسجيل أي حساب Gmail بالكامل من جهة Google أيضًا (مجانًا بـ \$0)، اضغط **Publish App** مرة واحدة في صفحة [Google Auth Platform → Audience](https://console.cloud.google.com/auth/audience?project=hz-life-os-next) لتحويل الحالة من `Testing` إلى `In Production`.
+  - **ما بقي:** لا شيء؛ تم أيضًا تحويل **Google Auth Platform → Audience** من `Testing` إلى **`In production`** (بدون تقديمه لمراجعة Google، مجانًا بـ \$0 حتى 100 مستخدم)، وبذلك أصبح أي حساب Gmail قادرًا على تسجيل الدخول مباشرة دون خطأ `403 access_denied` ودون انتهاء الجلسة كل 7 أيام.
   - **الخطوة التالية الدقيقة:** انتظار طلب التطوير التالي من المستخدم.
 - **آخر ما أُنجز سابقًا (`0.11.0` / Android `versionCode 30` — 16 ديسمبر 2026):**
   - إضافة كتالوج أشكال الكروت المصرية للبنوك وشركات التمويل والدفع والترقية التلقائية للمحافظ الحالية، ونشر **`v0.11.0`** (`e3b02b3` / `fa86d97`) على Cloud Run (`hz-life-os-cards-0110b`) وApps Script (`@28`) وGitHub Releases (`v0.11.0` بجميع الحزم الـ 9) وLinux Flatpak المحلي.
