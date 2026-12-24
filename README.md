@@ -31,7 +31,7 @@
   - إصلاح «تجديد ربط حساب Google» وتحديث Android التلقائي، ونشر **`v0.10.6`** (`4bfd31c`) على Cloud Run (`hz-life-os-relink-0106`) وApps Script (`@27`) وGitHub Releases (`v0.10.6` بجميع الحزم الـ 9) وLinux Flatpak المحلي.
 - **آخر ما أُنجز سابقًا (`0.10.5` / Android `versionCode 28` — 11 ديسمبر 2026):**
   - تمرير OAuth Callback لنسخة Apps Script عبر `script.google.com` (`doGet` -> `/oauth/gas-callback`) لتجاوز حظر Zscaler لـ `*.run.app`، وإضافة رابط Apps Script في **Authorized redirect URIs** بـ Google Cloud Console، ونشر `v0.10.5` على Cloud Run (`hz-life-os-gas-oauth-0105`) وApps Script (`@26`) وGitHub Releases (`v0.10.5` بجميع الحزم الـ 9) وLinux Flatpak المحلي.
-  - القاعدة الدائمة المعتمدة من المستخدم وموثّقة في `AGENTS.md`: كل تعديل يُطبّق افتراضيًا على جميع النسخ ثم يُختبر ثم يُنشر على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي.
+  - القاعدة الدائمة المعتمدة من المستخدم وموثّقة في `AGENTS.md`: كل تعديل يُطبّق افتراضيًا على جميع النسخ ثم يُختبر ثم يُنشر على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي، مع إرفاق رابط تحميل ملف الـ APK المباشر للإصدار الجديد تلقائيًا في الرد النهائي بعد كل نشر.
 
 ### بنية بيانات المستخدم وتعديل ملفات Markdown
 
