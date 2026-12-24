@@ -21,9 +21,13 @@
     3. إنشاء `src/apps/pdfSpread.ts` (+ اختبارات `src/apps/pdfSpread.test.ts`) وتحديث `src/apps/PdfReader.tsx` للتكبير التلقائي للصفحات المزدوجة (2-up landscape) بحيث تملأ الشاشة ارتفاعيًا وتبدأ من النصف الأيمن للقراءة العربية، مع سحب سلس بين نصفي الصفحة وتقليب تلقائي للصفحة التالية/السابقة عند السحب بعد الحافة.
     4. فتح `ALLOWED_GOOGLE_EMAILS=*` على Google Cloud Run للسماح لأي حساب Gmail بالتسجيل دون تكلفة إضافية.
     5. **التحقق المنفذ فعليًا:** اجتياز `tsc --noEmit` و`73/73` في `src/` و`20/20` في `platforms/`، بناء وتوقيع APK/AAB (`apksigner verify` ناجح)، نشر Apps Script (`@29`)، ونشر Cloud Run (`hz-life-os-fixes-0111` بـ 100% من المرور و`GET /` و`GET /assets/index-BiEpPrg8.js` = `200`).
-  - **ما يجري الآن:** إتمام تثبيت Linux Flatpak المحلي ورفع `0.11.1` إلى `origin/main` وإتمام GitHub Release `v0.11.1` بجميع الحزم الـ 9.
-  - **ما بقي:** انتظار انتهاء `distribution.yml` ورفع حزم Android/Flatpak على Release `v0.11.1` وتشغيل `native-updates.yml` ثم تحديث هذا القسم بالنتيجة النهائية.
-  - **الخطوة التالية الدقيقة:** توليد `SHA256SUMS-native-0.11.1.txt`، ثم `git commit` + `git push origin main` ورفع حزم `v0.11.1` إلى GitHub Releases.
+  - **ما يجري الآن (`0.11.1` / Android `versionCode 31` — مكتمل ومنشور بالكامل):** لا يوجد عمل مفتوح حاليًا؛ اكتمل النشر والتحقق عبر **جميع النسخ**:
+    - **Google Cloud Run الحي:** المراجعة **`hz-life-os-fixes-0111`** بـ 100% من المرور (`GET /` و`GET /assets/index-BiEpPrg8.js` = `200`) مع `ALLOWED_GOOGLE_EMAILS=*` (مفتوح لأي حساب Gmail دون تكلفة).
+    - **Google Apps Script الحي:** النشر `@29` على الرابط المعتاد.
+    - **GitHub Releases (`latest`):** إصدار **`v0.11.1`** (`daddae9`) بجميع الحزم الـ 9 (`uploaded`) ونجاح `distribution.yml` (`51596811419`) و`native-updates.yml` (`51597342387`).
+    - **Linux Flatpak المحلي:** محدّث إلى `0.11.1`.
+  - **ما بقي:** لفتح تسجيل أي حساب Gmail بالكامل من جهة Google أيضًا (مجانًا بـ \$0)، اضغط **Publish App** مرة واحدة في صفحة [Google Auth Platform → Audience](https://console.cloud.google.com/auth/audience?project=hz-life-os-next) لتحويل الحالة من `Testing` إلى `In Production`.
+  - **الخطوة التالية الدقيقة:** انتظار طلب التطوير التالي من المستخدم.
 - **آخر ما أُنجز سابقًا (`0.11.0` / Android `versionCode 30` — 16 ديسمبر 2026):**
   - إضافة كتالوج أشكال الكروت المصرية للبنوك وشركات التمويل والدفع والترقية التلقائية للمحافظ الحالية، ونشر **`v0.11.0`** (`e3b02b3` / `fa86d97`) على Cloud Run (`hz-life-os-cards-0110b`) وApps Script (`@28`) وGitHub Releases (`v0.11.0` بجميع الحزم الـ 9) وLinux Flatpak المحلي.
 - **آخر ما أُنجز سابقًا (`0.10.6` / Android `versionCode 29` — 12 ديسمبر 2026):**
