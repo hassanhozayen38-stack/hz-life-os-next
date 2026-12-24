@@ -1,6 +1,6 @@
 # Maintainer: Hassan Hozayen <hassanhozayen38@gmail.com>
 pkgname=hz-life-os-bin
-pkgver=0.13.1
+pkgver=0.13.2
 pkgrel=1
 pkgdesc="HZ Life OS — Personal Life Management & Markdown Workspace (Tasks, Finances, Library, Habits, Calendar)"
 arch=('x86_64')

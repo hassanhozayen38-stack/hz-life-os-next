@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-const VALID_PLATFORMS = new Set(['Web', 'Apps Script', 'Linux', 'Windows', 'Android']);
+const VALID_PLATFORMS = new Set(['Web', 'Apps Script', 'Linux', 'Windows', 'macOS', 'Android']);
 const VALID_DEVICE_ID = /^[A-Za-z0-9._-]{6,100}$/;
 
 function docKey(accountId, deviceId) {

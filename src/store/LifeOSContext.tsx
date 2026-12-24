@@ -69,6 +69,7 @@ import {
 import { playLifeOsSound } from '../utils/sound';
 import { isActiveRecord, MarkdownVault, useActiveRecords, useRecords, useVaultValue } from '../vault/vault';
 import {
+  clearLocalGoogleSession,
   currentDeviceId,
   googleCalendar,
   googleConfigured,
@@ -77,7 +78,6 @@ import {
   heartbeatAuthorizedDevice,
   isAppsScriptWeb,
   listAuthorizedDevices,
-  resetCurrentDeviceId,
   revokeAuthorizedDevice,
   type GoogleAccount,
 } from '../vault/google';
@@ -338,7 +338,11 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   const refreshDevices = useCallback(async () => {
     if (!account || demo || viewing) return;
     try {
-      await heartbeatAuthorizedDevice(account);
+      const hb = await heartbeatAuthorizedDevice(account);
+      if (hb.revoked) {
+        await clearLocalGoogleSession('تم إنهاء جلسة هذا الجهاز من جهاز آخر. سجّل الدخول مجددًا.');
+        return;
+      }
       const list = await listAuthorizedDevices(account);
       const me = currentDeviceId();
       setSync(previous => ({
@@ -355,14 +359,7 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     } catch (error) {
       const msg = (error as Error)?.message ?? '';
       if (msg.includes('إنهاء جلسة هذا الجهاز')) {
-        resetCurrentDeviceId();
-        setSync(previous => ({
-          ...previous,
-          syncing: false,
-          synced: false,
-          syncError: msg,
-          syncErrorAction: 'relink',
-        }));
+        await clearLocalGoogleSession(msg);
       }
     }
   }, [account, demo, viewing]);
@@ -372,13 +369,7 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     await revokeAuthorizedDevice(account, deviceId);
     const me = currentDeviceId();
     if (deviceId === me) {
-      resetCurrentDeviceId();
-      setSync(previous => ({
-        ...previous,
-        devices: previous.devices.filter(d => d.id !== deviceId),
-        syncError: 'تم إنهاء جلسة هذا الجهاز. سجّل الدخول مجددًا.',
-        syncErrorAction: 'relink',
-      }));
+      await clearLocalGoogleSession('تم إنهاء جلسة هذا الجهاز. سجّل الدخول مجددًا.');
       return;
     }
     setSync(previous => ({
@@ -389,7 +380,23 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
 
   useEffect(() => {
     if (!account || demo || viewing) return;
-    void refreshDevices();
+    let lastCheck = 0;
+    const check = () => {
+      if (document.visibilityState === 'hidden' || !navigator.onLine) return;
+      const now = Date.now();
+      if (now - lastCheck < 15_000) return;
+      lastCheck = now;
+      void refreshDevices();
+    };
+    check();
+    const interval = window.setInterval(check, 45_000);
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', check);
+    };
   }, [account, demo, viewing, refreshDevices]);
   const syncNow = useCallback(async (): Promise<SyncNowResult> => {
     if (demo) {
@@ -422,6 +429,11 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     activeSyncsRef.current += 1;
     setSync(previous => ({ ...previous, syncing: true, offline: false }));
     try {
+      const hb = await heartbeatAuthorizedDevice(account);
+      if (hb.revoked) {
+        await clearLocalGoogleSession('تم إنهاء جلسة هذا الجهاز من جهاز آخر. سجّل الدخول مجددًا.');
+        return { ok: false, error: 'تم إنهاء جلسة هذا الجهاز من جهاز آخر. سجّل الدخول مجددًا.', action: 'relink' };
+      }
       await vault.sync('drive', googleTarget(account));
       const lastSyncAt = new Date().toLocaleString('ar-EG');
       localStorage.setItem('hz-last-sync.' + scope, lastSyncAt);
@@ -436,6 +448,11 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
       }));
       return { ok: true };
     } catch (error) {
+      const rawMsg = (error as Error)?.message ?? '';
+      if (rawMsg.includes('إنهاء جلسة هذا الجهاز')) {
+        await clearLocalGoogleSession(rawMsg);
+        return { ok: false, error: rawMsg, action: 'relink' };
+      }
       const classified = classifySyncError(error, {
         isAppsScript: isAppsScriptWeb(),
         isCloudWeb: Boolean(window.hzGoogle?.cloud),

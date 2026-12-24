@@ -345,6 +345,9 @@ async function handle(operation, payload) {
         throw new Error('تعذّر حفظ جلسة Google في مخزن الأسرار الآمن للنظام');
       }
       return atomicWrite(accountFile, safeStorage.encryptString(JSON.stringify(payload)));
+    case 'google.session.clear':
+      await fs.unlink(accountFile).catch(() => {});
+      return { cleared: true };
     case 'browser.open': {
       const url = new URL(payload.url);
       if (url.origin !== 'https://accounts.google.com') throw new Error('رابط Google غير صالح');

@@ -144,6 +144,22 @@ function OwnerApp() {
   }, []);
 
   useEffect(() => {
+    const onRevoked = (event: Event) => {
+      const msg = (event as CustomEvent<{ message?: string }>).detail?.message
+        || 'تم إنهاء جلسة هذا الجهاز من جهاز آخر. سجّل الدخول مجددًا.';
+      localStorage.removeItem('hz-continue-locally');
+      setUseLocal(false);
+      setAccount(undefined);
+      setSignInStatus(msg);
+      if (platform === 'Web' && window.hzGoogle?.cloud) {
+        window.location.reload();
+      }
+    };
+    window.addEventListener('hz-session-revoked', onRevoked);
+    return () => window.removeEventListener('hz-session-revoked', onRevoked);
+  }, []);
+
+  useEffect(() => {
     if (!ready) return;
     let cancelled = false;
     const vault = new MarkdownVault(scope, !demo);

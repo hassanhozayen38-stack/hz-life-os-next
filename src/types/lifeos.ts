@@ -415,7 +415,7 @@ export interface SyncState {
   devices: {
     id: string;
     name: string;
-    platform: 'Web' | 'Apps Script' | 'Linux' | 'Windows' | 'Android';
+    platform: 'Web' | 'Apps Script' | 'Linux' | 'Windows' | 'macOS' | 'Android';
     lastSeen: string;
     authorized: boolean;
     current?: boolean;

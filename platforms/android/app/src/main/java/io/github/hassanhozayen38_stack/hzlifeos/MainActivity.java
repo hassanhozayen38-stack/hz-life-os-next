@@ -158,6 +158,7 @@ public final class MainActivity extends Activity {
                 switch (operation) {
                     case "google.session.get": result = Secrets.read(this); break;
                     case "google.session.set": Secrets.save(this, data); break;
+                    case "google.session.clear": getSharedPreferences("hz_secrets", 0).edit().remove("google").commit(); break;
                     case "vault.list": result = VaultFiles.list(this, data.getString("scope")); break;
                     case "vault.write": VaultFiles.update(this, data.getString("scope"), data.getJSONArray("changes")); break;
                     case "vault.open": runOnUiThread(() -> {

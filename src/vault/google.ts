@@ -1,7 +1,7 @@
 import type { CalendarEventItem } from '../types/lifeos';
 import { decodeBase64, type VaultFile } from './markdown';
-import { platform } from './platform';
-import { connectNativeGoogle, nativeGoogleAccount, nativeGoogleConfigured, nativeGoogleRpc } from './nativeGoogle';
+import { nativeRequest, platform } from './platform';
+import { connectNativeGoogle, invalidateAccessToken, nativeGoogleAccount, nativeGoogleConfigured, nativeGoogleRpc } from './nativeGoogle';
 import { isAppsScriptTransportError } from './syncErrors';
 import type { VaultTarget } from './vault';
 
@@ -334,7 +334,7 @@ export async function pickDrivePdf(account: GoogleAccount): Promise<DrivePdfRef 
 export interface AuthorizedDeviceRecord {
   id: string;
   name: string;
-  platform: 'Web' | 'Apps Script' | 'Linux' | 'Windows' | 'Android';
+  platform: 'Web' | 'Apps Script' | 'Linux' | 'Windows' | 'macOS' | 'Android';
   lastSeenMs: number;
   authorized: boolean;
 }
@@ -359,12 +359,39 @@ export function resetCurrentDeviceId(): void {
   localStorage.removeItem('hz-device-id');
 }
 
+export async function clearLocalGoogleSession(message = 'تم إنهاء جلسة هذا الجهاز. سجّل الدخول مجددًا.'): Promise<void> {
+  resetCurrentDeviceId();
+  invalidateAccessToken();
+  if (platform !== 'Web') {
+    await nativeRequest('google.session.clear').catch(() => {});
+    await nativeRequest('system.clear').catch(() => {});
+  }
+  window.dispatchEvent(new CustomEvent('hz-session-revoked', { detail: { message } }));
+}
+
 export function currentDeviceName(): string {
+  const nativeLabel = window.hzNative?.deviceLabel?.trim();
+  if (nativeLabel) return nativeLabel;
   const plat = currentDevicePlatform();
-  if (plat === 'Apps Script') return 'Google Apps Script (Web)';
-  if (plat === 'Web') return 'Cloud Run (Web)';
-  if (plat === 'Android') return 'Android · HZ Life OS';
-  if (plat === 'Linux') return 'Linux · Flatpak';
+  if (plat === 'Apps Script') return 'Google Apps Script';
+  if (plat === 'Web') {
+    const ua = navigator.userAgent || '';
+    const browser = ua.includes('Edg/') ? 'Edge'
+      : ua.includes('Brave') ? 'Brave'
+      : ua.includes('Firefox/') ? 'Firefox'
+      : ua.includes('Chrome/') ? 'Chrome'
+      : ua.includes('Safari/') ? 'Safari'
+      : 'Browser';
+    return `Web · ${browser}`;
+  }
+  if (plat === 'Android') {
+    const ua = navigator.userAgent || '';
+    const m = /Android[^;]*;\s*([^)]+?)\s*(?:Build\/|\))/i.exec(ua);
+    const model = m?.[1]?.trim();
+    return model && model.length <= 28 && !/^K$/i.test(model) ? `Android · ${model}` : 'Android · HZ Life OS';
+  }
+  if (plat === 'macOS') return 'macOS · Desktop';
+  if (plat === 'Linux') return 'Linux · Desktop';
   if (plat === 'Windows') return 'Windows · Desktop';
   return plat;
 }
