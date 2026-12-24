@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "HZ Life OS — Quick Capture",
-  "version": "0.13.3",
+  "version": "0.13.4",
   "description": "Quickly capture tasks, reading links, and Markdown notes from any tab into HZ Life OS.",
   "permissions": ["activeTab", "storage"],
   "action": {

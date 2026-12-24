@@ -7,7 +7,8 @@ import type { AppId } from '../types/lifeos';
 const button = 'rounded-xl px-3.5 py-2 text-sm font-semibold bg-muted hover:bg-raised disabled:opacity-50';
 export const primary = 'rounded-xl px-3.5 py-2 text-sm font-semibold text-white bg-sky-700 hover:bg-sky-600 disabled:opacity-50';
 export const field = 'w-full px-3.5 py-2.5 rounded-xl bg-inset border border-slate-500/35';
-const cloud = (import.meta.env.VITE_GOOGLE_BROKER_URL as string | undefined)?.replace(/\/$/, '');
+const DEFAULT_CLOUD_URL = 'https://hz-life-os-992900006219.us-central1.run.app';
+const cloud = ((import.meta.env.VITE_GOOGLE_BROKER_URL as string | undefined)?.trim() || DEFAULT_CLOUD_URL).replace(/\/$/, '');
 export const shareApps = APP_REGISTRY.filter(app => app.id !== 'home' && app.id !== 'settings');
 type ShareInfo = { url: string; expires: number; apps?: AppId[] };
 

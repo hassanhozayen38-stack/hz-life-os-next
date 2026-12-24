@@ -2,6 +2,12 @@
 
 > ملاحظة: نُقل سجل التسليم الداخلي من `README.md` إلى هذا الملف حتى تبقى صفحة GitHub الرئيسية (`README.md`) نظيفة وجاهزة للجمهور دون روابط نسخ الويب.
 
+## ملخص التسليم — 24 ديسمبر 2026 (`v0.13.4` / Android `versionCode 38`)
+
+- **إصلاح عاجل للمزامنة في جميع المنصات (`v0.13.4`):**
+  1. تثبيت عنوان خادم التفويض الافتراضي `https://hz-life-os-992900006219.us-central1.run.app` كقيمة احتياطية آمنة في [nativeGoogle.ts](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/src/vault/nativeGoogle.ts) و[FinanceShare.tsx](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/src/apps/FinanceShare.tsx) و[build-apps-script.mjs](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/scripts/build-apps-script.mjs) لمنع خطأ «خدمة تفويض Google غير مهيأة في هذا الإصدار» نهائيًا حتى عند البناء المحلي بدون متغير بيئة.
+  2. عزل فحص `heartbeatAuthorizedDevice` داخل `syncNow()` في [LifeOSContext.tsx](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/src/store/LifeOSContext.tsx) وتجاوزه في وضع Apps Script التقليدي ([google.ts](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/src/vault/google.ts)) بحيث لا يعطّل أي خطأ عابر مزامنة Google Drive (مع استمرار الإيقاف الفوري فقط عند إنهاء الجلسة فعليًا).
+
 ## ملخص التسليم — 24 ديسمبر 2026 (`v0.13.3` / Android `versionCode 37`)
 
 - **ما تم تنفيذه والتحقق منه في `v0.13.3`:**

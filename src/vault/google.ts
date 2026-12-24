@@ -397,6 +397,7 @@ export function currentDeviceName(): string {
 }
 
 export async function heartbeatAuthorizedDevice(account: GoogleAccount): Promise<{ revoked: boolean }> {
+  if (isAppsScriptWeb() && !window.hzGoogle?.shared) return { revoked: false };
   const payload = {
     deviceId: currentDeviceId(),
     platform: currentDevicePlatform(),

@@ -429,10 +429,18 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     activeSyncsRef.current += 1;
     setSync(previous => ({ ...previous, syncing: true, offline: false }));
     try {
-      const hb = await heartbeatAuthorizedDevice(account);
-      if (hb.revoked) {
-        await clearLocalGoogleSession('تم إنهاء جلسة هذا الجهاز من جهاز آخر. سجّل الدخول مجددًا.');
-        return { ok: false, error: 'تم إنهاء جلسة هذا الجهاز من جهاز آخر. سجّل الدخول مجددًا.', action: 'relink' };
+      try {
+        const hb = await heartbeatAuthorizedDevice(account);
+        if (hb.revoked) {
+          await clearLocalGoogleSession('تم إنهاء جلسة هذا الجهاز من جهاز آخر. سجّل الدخول مجددًا.');
+          return { ok: false, error: 'تم إنهاء جلسة هذا الجهاز من جهاز آخر. سجّل الدخول مجددًا.', action: 'relink' };
+        }
+      } catch (hbError) {
+        const hbMsg = (hbError as Error)?.message ?? '';
+        if (hbMsg.includes('إنهاء جلسة هذا الجهاز')) {
+          await clearLocalGoogleSession(hbMsg);
+          return { ok: false, error: hbMsg, action: 'relink' };
+        }
       }
       await vault.sync('drive', googleTarget(account));
       const lastSyncAt = new Date().toLocaleString('ar-EG');

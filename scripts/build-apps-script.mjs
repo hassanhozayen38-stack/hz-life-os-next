@@ -23,7 +23,7 @@ for (const [expression, start, end] of [
 html = html.replace('</head>', '<script>window.hzGoogle = <?!= bootstrap ?>;</script></head>');
 await writeFile(resolve(destination, 'Index.html'), html);
 for (const [name, contents] of compiled) await writeFile(resolve(destination, name + '.html'), contents);
-const broker = process.env.VITE_GOOGLE_BROKER_URL?.trim().replace(/\/$/, '') ?? '';
+const broker = (process.env.VITE_GOOGLE_BROKER_URL?.trim() || 'https://hz-life-os-992900006219.us-central1.run.app').replace(/\/$/, '');
 if (broker && new URL(broker).origin !== broker) throw new Error('Apps Script broker must be an HTTPS origin');
 if (broker && !broker.startsWith('https://')) throw new Error('Apps Script broker must use HTTPS');
 const server = await readFile(resolve('platforms/apps-script/Code.gs'), 'utf8');

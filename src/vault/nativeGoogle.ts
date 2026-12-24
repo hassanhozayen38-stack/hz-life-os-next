@@ -9,7 +9,8 @@ interface NativeSession {
   refreshToken: string;
 }
 
-const broker = (import.meta.env.VITE_GOOGLE_BROKER_URL as string | undefined)?.replace(/\/$/, '');
+const DEFAULT_GOOGLE_BROKER_URL = 'https://hz-life-os-992900006219.us-central1.run.app';
+const broker = ((import.meta.env.VITE_GOOGLE_BROKER_URL as string | undefined)?.trim() || DEFAULT_GOOGLE_BROKER_URL).replace(/\/$/, '');
 export const nativeGoogleConfigured = Boolean(broker);
 let access: { account: string; token: string; expires: number } | undefined;
 const tokenInFlight = new Map<string, Promise<string>>();
