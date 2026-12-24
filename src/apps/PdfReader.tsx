@@ -8,8 +8,9 @@ import type { BookItem, BookHighlight } from '../types/lifeos';
 import { pdfAccess, pdfRange } from '../vault/google';
 import { drawPdfCurl } from './pdfCurl';
 import { playLifeOsSound } from '../utils/sound';
-import { nativeRequest, platform } from '../vault/platform';
+import { nativeRequest, platform, registerBackHandler } from '../vault/platform';
 import { completePageTurn, pageTurnProgress, PDF_CHUNK, PdfSessionBytes } from '../vault/pdfSession';
+import { edgeOverscrollDirection, isLandscapeSpread, shouldUseSpreadFit, spreadBounds, spreadEntryX } from './pdfSpread';
 
 const button = 'px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-semibold hover:bg-muted dark:hover:bg-strong disabled:opacity-40';
 const panel = 'rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-4';
@@ -38,6 +39,11 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
   const [buffered, setBuffered] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [pageSize, setPageSize] = useState({ width: 1, height: 1 });
+  const [autoSpread, setAutoSpread] = useState(true);
+  const [viewport, setViewport] = useState(() => ({
+    width: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    height: typeof window !== 'undefined' ? window.innerHeight : 800,
+  }));
   const [turn, setTurn] = useState<PageTurn>();
   const [previewReady, setPreviewReady] = useState(0);
   const [view, setView] = useState({ scale: 1, x: 0, y: 0 });
@@ -46,6 +52,12 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
   const curl = useRef<HTMLCanvasElement>(null);
   const pointers = useRef(new Map<number, Point>());
   const pinch = useRef<{ distance: number; view: typeof view; center: Point }>(undefined);
+  const pendingEntryEdge = useRef<'right' | 'left'>('right');
+  const overscrollRef = useRef(0);
+  const isSpreadPage = isLandscapeSpread(pageSize.width, pageSize.height);
+  const spreadFitActive = autoSpread && shouldUseSpreadFit(pageSize.width, pageSize.height, viewport.width, viewport.height);
+  const spreadFitRef = useRef(spreadFitActive);
+  spreadFitRef.current = spreadFitActive;
   const canvas = useRef<HTMLCanvasElement>(null);
   const previewCanvas = useRef<HTMLCanvasElement>(null);
   const reader = useRef<HTMLDivElement>(null);
@@ -131,7 +143,8 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
     const pending: PageImage = { promise: pdf!.getPage(number).then(async source => {
       if (entries.get(number) !== pending) throw new DOMException('Page disposed', 'AbortError');
       const natural = source.getViewport({ scale: 1 });
-      const viewport = source.getViewport({ scale: Math.min(2, 1600 / Math.max(natural.width, natural.height)) });
+      const maxDim = isLandscapeSpread(natural.width, natural.height) ? 2200 : 1600;
+      const viewport = source.getViewport({ scale: Math.min(2.4, maxDim / Math.max(natural.width, natural.height)) });
       const image = document.createElement('canvas');
       image.width = Math.ceil(viewport.width); image.height = Math.ceil(viewport.height);
       const drawing = source.render({ canvas: image, viewport });
@@ -242,8 +255,12 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
     if (!pdf || !readyPage || turnRef.current || page !== readyPage) return;
     const target = readyPage + direction;
     if (target < 1 || target > pdf.numPages) return;
+    pendingEntryEdge.current = direction >= 0 ? 'right' : 'left';
     playLifeOsSound('paper', turnSound);
-    if (viewRef.current.scale > 1 || reducedMotion()) { applyView(1, 0, 0); jump(target); return; }
+    if (spreadFitRef.current || viewRef.current.scale > 1 || reducedMotion()) {
+      jump(target);
+      return;
+    }
     const next = { target, direction, progress: 0 };
     updateTurn(next);
     void renderImage(target).then(() => {
@@ -254,16 +271,29 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
     }).catch(() => { if (turnRef.current === next) updateTurn(); });
   };
 
-  const applyView = (scale: number, x: number, y: number) => {
+  const applyView = useCallback((scale: number, x: number, y: number) => {
     const element = stage.current;
     if (!element) return;
     const zoom = Math.max(1, Math.min(4, scale));
-    const boundX = (zoom - 1) * element.clientWidth / 2;
-    const boundY = (zoom - 1) * element.clientHeight / 2;
+    const { boundX, boundY } = spreadBounds(element.clientWidth, element.clientHeight, zoom, spreadFitRef.current);
     const next = { scale: zoom, x: Math.max(-boundX, Math.min(boundX, x)), y: Math.max(-boundY, Math.min(boundY, y)) };
     viewRef.current = next;
     setView(next);
-  };
+  }, []);
+
+  useEffect(() => {
+    const onResize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!readyPage || !stage.current) return;
+    const startX = spreadEntryX(stage.current.clientWidth, 1, spreadFitActive, pendingEntryEdge.current);
+    const next = { scale: 1, x: startX, y: 0 };
+    viewRef.current = next;
+    setView(next);
+  }, [readyPage, spreadFitActive, viewport.width, viewport.height, fullscreen]);
 
   const zoomBy = (factor: number) => {
     const previous = viewRef.current;
@@ -312,8 +342,24 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
       return;
     }
     const position = viewRef.current;
-    if (position.scale > 1) {
-      applyView(position.scale, position.x + event.clientX - before.x, position.y + event.clientY - before.y);
+    if (position.scale > 1 || spreadFitRef.current) {
+      const stepDx = event.clientX - before.x;
+      const stepDy = event.clientY - before.y;
+      const element = stage.current;
+      const { boundX, boundY } = element
+        ? spreadBounds(element.clientWidth, element.clientHeight, position.scale, spreadFitRef.current)
+        : { boundX: 0, boundY: 0 };
+      const edgeDir = edgeOverscrollDirection(position.x, boundX, stepDx);
+      if (edgeDir !== 0 && Math.abs(stepDx) >= Math.abs(stepDy) * 0.8) {
+        overscrollRef.current += stepDx;
+      } else {
+        overscrollRef.current = 0;
+        if (boundY <= 0 && Math.abs(stepDy) > Math.abs(stepDx) * 1.4 && event.pointerType === 'touch') {
+          gesture.current?.scroll?.scrollBy(0, -stepDy);
+        } else {
+          applyView(position.scale, position.x + stepDx, position.y + stepDy);
+        }
+      }
       return;
     }
     const active = gesture.current;
@@ -343,6 +389,13 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
     const active = gesture.current;
     if (!active || active.id !== event.pointerId) return;
     gesture.current = undefined;
+    const overscroll = overscrollRef.current;
+    overscrollRef.current = 0;
+    if (!cancelled && (viewRef.current.scale > 1 || spreadFitRef.current) && Math.abs(overscroll) >= Math.max(55, active.width * 0.16)) {
+      const direction = Math.sign(overscroll);
+      turnBy(direction);
+      return;
+    }
     if (!active.direction || !turnRef.current) return;
     const distance = Math.max(0, (event.clientX - active.x) * active.direction);
     settle(turnRef.current, !cancelled && completePageTurn(distance, active.width, event.timeStamp - active.started));
@@ -393,6 +446,12 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
     window.addEventListener('keydown', keys);
     return () => window.removeEventListener('keydown', keys);
   });
+
+  useEffect(() => registerBackHandler(() => {
+    if (fullscreen) { changeFullscreen(false); return true; }
+    close();
+    return true;
+  }), [fullscreen, close]);
   const point = (event: PointerEvent<HTMLElement>): Point => {
     const bounds = event.currentTarget.getBoundingClientRect();
     return { x: Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width)),
@@ -463,6 +522,16 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
           <button className={button} aria-label="صوت تقليب الصفحة" aria-pressed={turnSound} onClick={() => updateSettings({ pdfPageSound: !turnSound })}>
             {turnSound ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
           </button>
+          {isSpreadPage && (
+            <button
+              type="button"
+              className={button}
+              aria-pressed={autoSpread}
+              onClick={() => setAutoSpread(prev => !prev)}
+            >
+              {autoSpread ? 'صفحتين: مكبّر' : 'صفحتين: كامل'}
+            </button>
+          )}
           <button className={button} type="button" aria-label={fullscreen ? 'الخروج من ملء الشاشة' : 'القراءة بملء الشاشة'} aria-pressed={fullscreen} onClick={() => changeFullscreen(!fullscreen)}>
             {fullscreen ? <Minimize className="size-4" /> : <Maximize className="size-4" />}
           </button>
@@ -484,13 +553,24 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
             {!localFile && buffered && <span className="text-xs text-slate-500 dark:text-slate-400" role="status">الكتاب جاهز للقراءة مؤقتًا أثناء فتحه</span>}
           </div>}
           {cropMode && <p className="text-xs text-slate-500">اسحب على الصفحة لتحديد الجزء المطلوب ثم احفظ القصاصة.</p>}
-          <div ref={stage} className="pdf-page-stage relative mx-auto max-w-full overflow-hidden" dir="ltr"
+          <div ref={stage} className="pdf-page-stage relative mx-auto max-w-full overflow-hidden touch-none" dir="ltr"
             data-turn-progress={folds.toFixed(3)}
-            style={{ aspectRatio: `${pageSize.width}/${pageSize.height}`, width: !readyPage ? 1 : fullscreen
-              ? `min(100%, calc((100dvh - 7rem) * ${pageSize.width / pageSize.height}))` : pageSize.width }}
+            style={{
+              aspectRatio: spreadFitActive ? `${pageSize.width / 2}/${pageSize.height}` : `${pageSize.width}/${pageSize.height}`,
+              width: !readyPage
+                ? 1
+                : fullscreen
+                  ? `min(100%, calc((100dvh - 7rem) * ${(spreadFitActive ? pageSize.width / 2 : pageSize.width) / pageSize.height}))`
+                  : spreadFitActive
+                    ? `min(100%, calc((100dvh - 9.5rem) * ${(pageSize.width / 2) / pageSize.height}))`
+                    : pageSize.width,
+            }}
             onPointerDown={beginSwipe} onPointerMove={trackSwipe} onPointerUp={endSwipe} onPointerCancel={event => endSwipe(event, true)}>
             <canvas className="absolute inset-0 size-full object-contain bg-white rounded-sm" ref={previewCanvas} aria-hidden="true" style={{ visibility: visibleTurn ? 'visible' : 'hidden' }} />
-            <div className="absolute inset-0" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
+            <div
+              className={spreadFitActive ? 'absolute top-0 bottom-0 -left-1/2 w-[200%]' : 'absolute inset-0'}
+              style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
+            >
               <canvas className="absolute inset-0 size-full bg-white rounded-sm" ref={canvas} aria-label="صفحة PDF" style={{ visibility: visibleTurn ? 'hidden' : 'visible' }} />
               <canvas className="absolute inset-0 size-full pointer-events-none" ref={curl} aria-hidden="true" style={{ visibility: visibleTurn ? 'visible' : 'hidden' }} />
             </div>

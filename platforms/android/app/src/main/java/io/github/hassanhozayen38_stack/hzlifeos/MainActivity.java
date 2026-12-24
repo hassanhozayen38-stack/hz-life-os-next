@@ -67,6 +67,28 @@ public final class MainActivity extends Activity {
         runtime.load(false);
         Reminders.channel(this);
         NotificationSetup.requestPermissionIfNeeded(this);
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                this::handleBackNavigation
+            );
+        }
+    }
+
+    private void handleBackNavigation() {
+        if (web == null) {
+            finish();
+            return;
+        }
+        web.evaluateJavascript("window.hzHandleBack ? Boolean(window.hzHandleBack()) : false", result -> {
+            if (!"true".equals(result)) {
+                finish();
+            }
+        });
+    }
+
+    @Override @SuppressWarnings("deprecation") public void onBackPressed() {
+        handleBackNavigation();
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {

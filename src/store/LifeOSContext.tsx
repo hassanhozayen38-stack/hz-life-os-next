@@ -72,7 +72,7 @@ import { classifySyncError, type SyncRecoveryAction } from '../vault/syncErrors'
 import { directoryVault, nativeRequest, nativeVault, platform, storeDirectory } from '../vault/platform';
 import { APP_REGISTRY } from '../data/appRegistry';
 import { sendFocusWebhook, startBackgroundSound } from '../vault/focus';
-import { buildReminders, buildWidgetSummaries } from '../vault/summaries';
+import { buildDueNotifications, buildReminders, buildWidgetSummaries } from '../vault/summaries';
 
 export interface ToastItem {
   id: string;
@@ -660,12 +660,27 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
       document.removeEventListener('visibilitychange', poll);
     };
   }, [demo, scope, reminders, pushToast]);
-  const notifications: NotificationItem[] = demo ? savedNotifications : reminders.slice(0, 35).map(reminder => {
+  const [notifNow, setNotifNow] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = () => setNotifNow(Date.now());
+    const timer = window.setInterval(tick, 30_000);
+    window.addEventListener('focus', tick);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', tick);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, []);
+  const dueReminders = useMemo(() => buildDueNotifications({
+    tasks, events: [...calendarEvents, ...googleEvents], habits, people, debts, transactions, books, flashcards, timer: focusTimer,
+  }, notifNow), [tasks, calendarEvents, googleEvents, habits, people, debts, transactions, books, flashcards, focusTimer, notifNow]);
+  const notifications: NotificationItem[] = demo ? savedNotifications : dueReminders.slice(0, 35).map(reminder => {
     const id = reminder.id.replace(/[^a-zA-Z0-9_.-]/g, '-').slice(0, 120);
     const saved = savedNotifications.find(item => item.id === id);
     const time = new Date(reminder.at).toLocaleString('ar-EG');
     return {
-      id, title: reminder.title, body: time, timeLabel: time,
+      id, title: reminder.title, body: reminder.detail ? `${reminder.detail} · ${time}` : time, timeLabel: time,
       sourceApp: reminder.app as AppId, sourceId: reminder.item, category: 'calendar', status: 'upcoming',
       ...saved,
     };
@@ -798,11 +813,17 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     }
   }, []);
 
+  const navHistoryRef = useRef<AppId[]>([]);
   const navigateToApp = useCallback(
     (app: AppId, opts?: { focusItemId?: string; fromContext?: string }) => {
       setActiveApp((prev) => {
         if (prev !== app) {
           markJourney('switchApps');
+          const history = navHistoryRef.current;
+          if (history[history.length - 1] !== prev) {
+            history.push(prev);
+            if (history.length > 30) history.shift();
+          }
         }
         return app;
       });
@@ -1605,6 +1626,44 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     window.addEventListener('hz-open-item', fromDesktop);
     return () => { delete window.hzOpenItem; window.removeEventListener('hz-open-item', fromDesktop); };
   }, [navigateToApp]);
+
+  useEffect(() => {
+    window.hzHandleBack = () => {
+      const custom = window.hzBackHandlers;
+      if (custom?.length) {
+        for (let i = custom.length - 1; i >= 0; i--) {
+          if (custom[i]?.()) return true;
+        }
+      }
+      if (searchOpen) { setSearchOpen(false); return true; }
+      if (quickAddOpen) { setQuickAddOpen(false); return true; }
+      if (notificationsOpen) { setNotificationsOpen(false); return true; }
+      if (shortcutsOpen) { setShortcutsOpen(false); return true; }
+      if (allAppsOpen) { setAllAppsOpen(false); return true; }
+      const dialog = document.querySelector('[role="dialog"]');
+      if (dialog) {
+        const closeBtn = dialog.querySelector<HTMLButtonElement>('button[aria-label*="إغلاق"], button[aria-label*="إلغاء"], button[data-close-dialog]');
+        if (closeBtn) { closeBtn.click(); return true; }
+        const backdrop = dialog.parentElement;
+        if (backdrop && backdrop.classList.contains('fixed')) { backdrop.click(); return true; }
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        return true;
+      }
+      const previous = navHistoryRef.current.pop();
+      if (previous && previous !== activeApp) {
+        setActiveApp(previous);
+        if (previous === 'home') setContextReturnLabel(null);
+        return true;
+      }
+      if (activeApp !== 'home') {
+        setActiveApp('home');
+        setContextReturnLabel(null);
+        return true;
+      }
+      return false;
+    };
+    return () => { delete window.hzHandleBack; };
+  }, [activeApp, searchOpen, quickAddOpen, notificationsOpen, shortcutsOpen, allAppsOpen]);
 
   const conflict = vaultState.conflicts[0];
   const syncView: SyncState = {

@@ -77,6 +77,77 @@ export function buildReminders(input: {
   return reminders.sort((a, b) => a.at - b.at);
 }
 
+export interface DueNotificationSource extends Reminder {
+  detail?: string;
+}
+
+const DUE_WINDOW_MS = 48 * 60 * 60_000;
+
+export function buildDueNotifications(input: {
+  tasks: TaskItem[]; events: CalendarEventItem[]; habits: HabitItem[]; people: PersonItem[];
+  debts: DebtItem[]; transactions?: TransactionItem[]; books: BookItem[]; flashcards: FlashcardItem[]; timer: FocusTimerState;
+}, now = Date.now()): DueNotificationSource[] {
+  const today = todayIso();
+  const minAt = now - DUE_WINDOW_MS;
+  const due: DueNotificationSource[] = [];
+  const add = (app: string, item: string, title: string, date: string, time = '09:00', suffix = '', detail?: string) => {
+    const at = dateTime(date, time);
+    if (at <= now && at >= minAt) {
+      due.push({ id: `${app}:${item}:${date}${suffix}`, app, item, title, at, detail });
+      return true;
+    }
+    return false;
+  };
+
+  for (const task of input.tasks) {
+    if (task.deletedAt || task.status === 'done') continue;
+    for (const at of reminderDateTimes(task)) {
+      if (at <= now && at >= minAt) {
+        due.push({
+          id: `task:${task.id}:${at}`, title: 'تذكير بمهمة', app: 'tasks', item: task.id, at, detail: task.title,
+        });
+      }
+    }
+  }
+  for (const event of input.events) add('calendar', event.id, 'موعد في التقويم', event.date, event.startTime, '', event.title);
+  for (const habit of input.habits) {
+    if (habit.deletedAt || !habit.reminderTime) continue;
+    for (let offset = -2; offset <= 0; offset++) {
+      const date = shiftIsoDate(today, offset);
+      if (habit.logs[date] === undefined) add('habits', habit.id, 'موعد تسجيل عادة', date, habit.reminderTime, '', habit.title);
+    }
+  }
+  for (const person of input.people) {
+    if (person.nextFollowUpDate) add('relationships', person.id, 'موعد متابعة', person.nextFollowUpDate, '09:00', '', person.name);
+    if (person.birthday) {
+      const date = birthdayOnOrAfter(person.birthday, shiftIsoDate(today, -2));
+      if (date) add('relationships', person.id, 'عيد ميلاد', date, '09:00', ':birthday', person.name);
+    }
+  }
+  for (const debt of input.debts) {
+    if (debt.deletedAt) continue;
+    const installments = debtBalance(debt, input.transactions ?? []).installments;
+    const time = debt.paymentPlan ? debt.reminderTime : debt.reminderTime ?? '09:00';
+    if (!time) continue;
+    for (const row of installments) {
+      if (isDebtDate(row.dueDate) && add('finances', debt.id, 'موعد سداد دين أو قسط', row.dueDate, time, ':installment', debt.title)) break;
+    }
+  }
+  for (const book of input.books) {
+    if (book.readingReminder && book.status === 'reading') {
+      for (let offset = -2; offset <= 0; offset++) {
+        add('library', book.id, 'وقت القراءة', shiftIsoDate(today, offset), book.readingReminder, '', book.title);
+      }
+    }
+  }
+  const nextReview = input.flashcards.map(card => card.dueDate).filter(date => date <= today && date >= shiftIsoDate(today, -2)).sort()[0];
+  if (nextReview) add('knowledge', 'review', 'بطاقات جاهزة للمراجعة', nextReview);
+  if (input.timer.running && input.timer.endsAt && input.timer.endsAt <= now && input.timer.endsAt >= minAt) {
+    due.push({ id: 'focus:' + input.timer.endsAt, title: 'انتهت مدة المؤقت', app: 'focus', at: input.timer.endsAt });
+  }
+  return due.sort((a, b) => b.at - a.at);
+}
+
 export function journalWidgetPrompt(date: string) {
   return ['إيه حاجة صغيرة فرّقت معاك النهارده؟', 'إيه اللي عايز تفتكره من النهارده؟', 'إيه حاجة اتعلمتها النهارده؟'][Number(date.slice(-2)) % 3];
 }

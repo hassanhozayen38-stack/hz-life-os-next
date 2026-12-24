@@ -37,8 +37,20 @@ declare global {
     hzAndroid?: { dispatch(message: string): void };
     hzAndroidReply?: (result: { id: number; value?: unknown; error?: string }) => void;
     hzOpenItem?: (app: string, item?: string) => void;
+    hzHandleBack?: () => boolean;
+    hzBackHandlers?: (() => boolean)[];
     showDirectoryPicker?: (options: { mode: 'readwrite'; id: string }) => Promise<FileSystemDirectoryHandle>;
   }
+}
+
+export function registerBackHandler(handler: () => boolean): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const stack = (window.hzBackHandlers ??= []);
+  stack.push(handler);
+  return () => {
+    const idx = stack.lastIndexOf(handler);
+    if (idx !== -1) stack.splice(idx, 1);
+  };
 }
 
 if (window.hzAndroid) {

@@ -1,31 +1,31 @@
 # HZ Life OS
 
-## ملخص التسليم للنموذج التالي — 16 ديسمبر 2026
+## ملخص التسليم للنموذج التالي — 24 ديسمبر 2026
 
 - **عن المشروع:** تطبيق عربي لإدارة الحياة الشخصية، مبني بواجهة مشتركة للويب وWindows وLinux وAndroid. يشمل المهام والعادات والكتب والمعرفة والعلاقات واليوميات والماليات والتقويم والمزامنة.
-- **الطلب الحالي المعتمد من المستخدم (16 ديسمبر 2026 — أشكال كروت البنوك وشركات التمويل والبطاقات في مصر + ترقية المحافظ الحالية):**
-  1. تطوير إضافة وتعديل وعرض المحافظ (`FinanceSetup.tsx`, `FinancesApp.tsx`) بحيث بدل عرض أيقونة بسيطة للبنك تظهر **أشكال الكروت الواقعية** لجميع البنوك المصرية وشركات التمويل والدفع الإلكتروني والبطاقات (`Debit / Credit / Prepaid / Mobile Cash`).
-  2. إتاحة اختيار **البنك أو الشركة** (البنوك المصرية + شركات التمويل والـ Fintech مثل Telda وKlivvr وLucky وvalU وNexta وSympl وSouhoola وContact وAman وFawry وEgypt Post/Yalla وInstaPay وغيرها) + اختيار **شكل الكارت** من أشكال الكروت المتاحة في مصر + تحديد **شبكة البطاقة** (`Visa / Mastercard / Meeza`) بشكل مستقل + إمكانية تخصيص **Accent Color** مختلف لشكل الكارت.
-  3. ترقية المحافظ الحالية تلقائيًا من داخل التطبيق بناءً على أسمائها (مع الحفاظ التام على الأرصدة والمعاملات وصيغة Markdown) دون تعديل ملفات المستخدم يدويًا من خارج التطبيق.
-  4. الالتزام بالسايكل الكاملة: اختبار الكل، التحقق المرئي في المتصفح، بناء ونشر الإصدار **`0.11.0`** (`versionCode 30`) على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي.
-- **الخطة المعتمدة (الإصدار `0.11.0` / Android `versionCode 30`):**
-  1. توسيع `WalletItem` في `src/types/lifeos.ts` بحقول اختيارية متوافقة مع Markdown (`cardNetwork`, `cardDesignId`, `cardAccent`) دون كسر السجلات القديمة.
-  2. توسيع `src/data/wallets.ts` و`src/data/walletLogos.json` بإضافة شركات التمويل والدفع الإلكتروني المصرية مع شعارات SVG محلية تعمل دون إنترنت، وإنشاء `src/data/walletCards.ts` بكتالوج أشكال الكروت المصرية ومحرك المطابقة التلقائية `inferWalletUpgrade`.
-  3. بناء مكون `src/components/WalletCardVisual.tsx` لعرض الكروت بشكل واقعي (تدرجات ونقوش وخامات، شريحة EMV، أيقونة اللاتلامسي، شعار البنك/الشركة، شارة `Visa / Mastercard / Meeza`، وAccent Color اختياري) وتحديث `FinanceSetup.tsx` و`FinancesApp.tsx` مع ترقية المحافظ الحالية تلقائيًا.
-  4. إضافة اختبارات شاملة (`wallets.test.ts`, `walletCards.test.ts`) والتحقق المرئي في المتصفح، ثم النشر الكامل للإصدار `0.11.0`.
+- **الطلب الحالي المعتمد من المستخدم (24 ديسمبر 2026 — إصلاح تنبيهات المهام المبكرة + رجوع وتدوير Android + قارئ PDF للصفحات المزدوجة + فتح التسجيل لأي Gmail):**
+  1. إصلاح ظهور تذكير المهمة في قائمة **التنبيهات** قبل موعده الفعلي (مثال: مهمة يوم الأحد بتذكير قبلها بيوم ظهرت فورًا يوم الخميس).
+  2. إصلاح إيماءة الرجوع (Back Gesture) في تطبيق Android بحيث ترجع للصفحة/القسم السابق أو تغلق الكتاب/النافذة بدل الخروج المباشر من التطبيق.
+  3. تحسين قارئ كتب PDF للصفحات الأفقية المزدوجة (صفحتين في صفحة واحدة) بحيث يفتح مكبّرًا بملء الشاشة تلقائيًا، ويتيح السحب يمينًا ويسارًا بين نصفي الصفحة، وعند الوصول للحافة والسحب مجددًا يقلب للصفحة التالية/السابقة.
+  4. إصلاح خروج تطبيق Android من الكتاب المفتوح عند تدوير الهاتف بالعرض (`configChanges`).
+  5. السماح لأي حساب Gmail بالتسجيل في التطبيق بدون حصره على حسابين (`ALLOWED_GOOGLE_EMAILS=*` دون أي تكلفة إضافية) ونشر الإصدار **`0.11.1`** (`versionCode 31`) على جميع المنصات.
+- **الخطة المعتمدة (الإصدار `0.11.1` / Android `versionCode 31`):**
+  1. إضافة `buildDueNotifications` في `src/vault/summaries.ts` واستخدامها في `src/store/LifeOSContext.tsx` لعرض التنبيهات المستحقة فعليًا فقط (`at <= now` خلال آخر 48 ساعة) دون عرض التذكيرات المستقبلية قبل موعدها، مع تحديث دوري كل 30 ثانية واختبارات وحدة.
+  2. إضافة سجل تنقل داخلي و`window.hzHandleBack()` في `LifeOSContext.tsx` / `Shell.tsx` / `PdfReader.tsx` وربطه بـ `OnBackInvokedCallback` و`onBackPressed` في `MainActivity.java`، وإضافة `android:configChanges` لـ `MainActivity` في `AndroidManifest.xml` لمنع إعادة تحميل WebView عند تدوير الشاشة.
+  3. إنشاء `src/apps/pdfSpread.ts` وتطوير `src/apps/PdfReader.tsx` للتكبير التلقائي للصفحات المزدوجة (2-up landscape)، والبدء من نصف الصفحة المناسب للقراءة العربية، والسحب الأفقي السلس مع تقليب الصفحة تلقائيًا عند السحب بعد الحافة.
+  4. تحديث `ALLOWED_GOOGLE_EMAILS=*` على Cloud Run، وتشغيل جميع الاختبارات، ثم بناء ونشر `v0.11.1` على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي.
 - **الحالة الجارية:**
-  - **آخر خطوة مكتملة (الإصدار `0.11.0` / Android `versionCode 30` — 16 ديسمبر 2026):**
-    1. توسيع `WalletItem` في `src/types/lifeos.ts` بحقول اختيارية متوافقة مع Markdown (`cardNetwork`, `cardDesignId`, `cardAccent`).
-    2. توسيع `src/data/wallets.ts` و`src/data/walletLogos.json` بـ 20 شركة تمويل ودفع إلكتروني مصرية (Telda, Klivvr, Lucky, Nexta, valU, Fawry, Egypt Post/Yalla, InstaPay, Sympl, Souhoola, Contact, Aman, Forsa, Shahry, Basata, Premium Card, Halan, MoneyFellows, Thndr, Khazna) مع شعارات SVG محلية، وإنشاء `src/data/walletCards.ts` بكتالوج أشكال الكروت المصرية ومحرك المطابقة التلقائية `inferWalletUpgrade`.
-    3. بناء `src/components/WalletCardVisual.tsx` وتحديث `src/components/WalletMark.tsx` و`src/apps/FinanceSetup.tsx` (معاينة فورية للكارت، بحث وتصنيف للبنوك وشركات التمويل، شبكة `Visa / Mastercard / Meeza` مستقلة، معرض أشكال الكروت المصغّرة، وAccent Color اختياري) وتحديث `src/apps/FinancesApp.tsx` لعرض الكروت الواقعية وترقية المحافظ الحالية تلقائيًا مع الحفاظ على الأرصدة والمعاملات.
-    4. **التحقق المنفذ فعليًا:** اجتياز `tsc --noEmit` و`68/68` في `src/` و`20/20` في `platforms/`، بناء وتوقيع APK/AAB (`apksigner verify` ناجح)، نشر Apps Script (`@28`)، نشر Cloud Run (`hz-life-os-cards-0110b`)، وتحديث Linux Flatpak المحلي (`0.11.0`).
-  - **ما يجري الآن (`0.11.0` / Android `versionCode 30` — مكتمل ومنشور بالكامل):** لا يوجد عمل مفتوح حاليًا؛ اكتمل النشر والتحقق عبر **جميع النسخ**:
-    - **Google Cloud Run الحي:** المراجعة **`hz-life-os-cards-0110b`** بـ 100% من المرور (`GET /` و`GET /assets/index-7xL0BW7J.js` = `200`).
-    - **Google Apps Script الحي:** النشر `@28` على الرابط المعتاد.
-    - **GitHub Releases (`latest`):** إصدار **`v0.11.0`** (`e3b02b3`) بجميع الحزم الـ 9 (`uploaded`) ونجاح `distribution.yml` (`49827253925`) و`native-updates.yml` (`49828021389`).
-    - **Linux Flatpak المحلي:** محدّث إلى `0.11.0`.
-  - **ما بقي:** لا شيء؛ عند فتح قسم **الماليات** في أي نسخة سيتم تلقائيًا ترقية محافظك الحالية (`Telda`, `Lucky`, `NBE Account`, `Alex Account`, `BM`, `Vodafone Cash`, `Cash` وأي محفظة أخرى) إلى أشكال الكروت المناسبة ومزامنتها عبر Google Drive، مع إمكانية تعديل شكل الكارت أو الشبكة أو Accent Color في أي وقت.
-  - **الخطوة التالية الدقيقة:** انتظار طلب التطوير التالي من المستخدم.
+  - **آخر خطوة مكتملة (الإصدار `0.11.1` / Android `versionCode 31` — 24 ديسمبر 2026):**
+    1. إضافة `buildDueNotifications` في `src/vault/summaries.ts` واستخدامها مع تحديث دوري في `src/store/LifeOSContext.tsx` لعرض التنبيهات المستحقة فعليًا فقط (`at <= now` خلال آخر 48 ساعة) دون إظهار تذكيرات المهام المستقبلية قبل موعدها، مع إضافة اختبارات `src/vault/summaries.test.ts`.
+    2. إضافة سجل التنقل الداخلي و`window.hzHandleBack()` و`registerBackHandler` في `src/vault/platform.ts` و`src/store/LifeOSContext.tsx` و`src/apps/PdfReader.tsx`، وربطها بـ `OnBackInvokedCallback` و`onBackPressed` في `MainActivity.java`، وإضافة `android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"` في `AndroidManifest.xml` لمنع إعادة تحميل WebView أو الخروج من الكتاب عند تدوير الهاتف.
+    3. إنشاء `src/apps/pdfSpread.ts` (+ اختبارات `src/apps/pdfSpread.test.ts`) وتحديث `src/apps/PdfReader.tsx` للتكبير التلقائي للصفحات المزدوجة (2-up landscape) بحيث تملأ الشاشة ارتفاعيًا وتبدأ من النصف الأيمن للقراءة العربية، مع سحب سلس بين نصفي الصفحة وتقليب تلقائي للصفحة التالية/السابقة عند السحب بعد الحافة.
+    4. فتح `ALLOWED_GOOGLE_EMAILS=*` على Google Cloud Run للسماح لأي حساب Gmail بالتسجيل دون تكلفة إضافية.
+    5. **التحقق المنفذ فعليًا:** اجتياز `tsc --noEmit` و`73/73` في `src/` و`20/20` في `platforms/`، بناء وتوقيع APK/AAB (`apksigner verify` ناجح)، نشر Apps Script (`@29`)، ونشر Cloud Run (`hz-life-os-fixes-0111` بـ 100% من المرور و`GET /` و`GET /assets/index-BiEpPrg8.js` = `200`).
+  - **ما يجري الآن:** إتمام تثبيت Linux Flatpak المحلي ورفع `0.11.1` إلى `origin/main` وإتمام GitHub Release `v0.11.1` بجميع الحزم الـ 9.
+  - **ما بقي:** انتظار انتهاء `distribution.yml` ورفع حزم Android/Flatpak على Release `v0.11.1` وتشغيل `native-updates.yml` ثم تحديث هذا القسم بالنتيجة النهائية.
+  - **الخطوة التالية الدقيقة:** توليد `SHA256SUMS-native-0.11.1.txt`، ثم `git commit` + `git push origin main` ورفع حزم `v0.11.1` إلى GitHub Releases.
+- **آخر ما أُنجز سابقًا (`0.11.0` / Android `versionCode 30` — 16 ديسمبر 2026):**
+  - إضافة كتالوج أشكال الكروت المصرية للبنوك وشركات التمويل والدفع والترقية التلقائية للمحافظ الحالية، ونشر **`v0.11.0`** (`e3b02b3` / `fa86d97`) على Cloud Run (`hz-life-os-cards-0110b`) وApps Script (`@28`) وGitHub Releases (`v0.11.0` بجميع الحزم الـ 9) وLinux Flatpak المحلي.
 - **آخر ما أُنجز سابقًا (`0.10.6` / Android `versionCode 29` — 12 ديسمبر 2026):**
   - إصلاح «تجديد ربط حساب Google» وتحديث Android التلقائي، ونشر **`v0.10.6`** (`4bfd31c`) على Cloud Run (`hz-life-os-relink-0106`) وApps Script (`@27`) وGitHub Releases (`v0.10.6` بجميع الحزم الـ 9) وLinux Flatpak المحلي.
 - **آخر ما أُنجز سابقًا (`0.10.5` / Android `versionCode 28` — 11 ديسمبر 2026):**
