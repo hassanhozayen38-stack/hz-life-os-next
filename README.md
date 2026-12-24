@@ -11,10 +11,20 @@
   5. **الأجهزة المفوّضة وإنهاء الجلسات:** تسجيل جميع الأجهزة والمنصات (Web, Apps Script, Linux, Windows, Android) في Firestore عبر الوسيط مع إتاحة زر **«إنهاء الجلسة»** لإيقاف أي جهاز عن بُعد.
   6. اختبار الكل ونشر الإصدار **`0.12.0`** (`versionCode 33`) على جميع المنصات.
 - **الحالة الجارية:**
-  - **آخر خطوة مكتملة (`0.11.2` / Android `versionCode 32`):** تحسين قارئ PDF بملء المساحة السفلية عند التكبير وتفعيل أنيميشن تقليب الورقة في وضع الصفحتين ونشر `v0.11.2`.
-  - **ما يجري الآن:** تنفيذ المرحلة 1 (`src/types/lifeos.ts`, `src/data/accents.ts`, `src/data/appIcon.ts`, `src/i18n.ts`).
-  - **ما بقي:** تحديث `PdfReader.tsx`، `Shell.tsx`، `SyncSettingsApp.tsx`، `LifeOSContext.tsx`، `HzLogoMark.tsx`، ووسيط Cloud Run (`devices.mjs`, `server.mjs`) و`main.cjs` و`MainActivity.java`، ثم الاختبار الكامل ونشر `v0.12.0`.
-  - **الخطوة التالية الدقيقة:** توسيع `AppSettings` و`SyncState` في `src/types/lifeos.ts` وتحديث `src/data/accents.ts` وإنشاء `src/data/appIcon.ts` و`src/i18n.ts`.
+  - **آخر خطوة مكتملة (`0.12.0` / Android `versionCode 33` — 24 ديسمبر 2026):**
+    1. **قارئ PDF (`src/apps/PdfReader.tsx`):** إضافة زر إخفاء الشريط العلوي بالكامل في ملء الشاشة (`hideToolbar`) مع زر عائم لإرجاعه، وإزالة زري `+`/`-` على Android فقط للاعتماد على إيماءة التكبير.
+    2. **تخصيص التطبيق واللغة والشريط السفلي (`src/apps/SyncSettingsApp.tsx`, `src/components/Shell.tsx`, `src/i18n.ts`, `src/data/accents.ts`):** تغيير عنوان التبويب إلى **«تخصيص التطبيق»** وإزالة كلمة Obsidian من **«ملفات Markdown»**، وإضافة تبديل اللغة (**العربية / English**)، وتخصيص وترتيب الشريط السفلي، وتلوين أيقونات الشريط السفلي بلون كل تطبيق المميز.
+    3. **لون التمييز المخصص والأيقونة الديناميكية (`src/data/appIcon.ts`, `src/components/BrandMark.tsx`, `platforms/linux/main.cjs`, `MainActivity.java`):** إضافة خيار **«مخصص»** بكل درجات الألوان وتحديث الشعار الداخلي وFavicon المتصفح وأيقونة نافذة/Tray لينكس وويندوز وAndroid Recents (`TaskDescription`) تلقائيًا.
+    4. **الأجهزة المفوّضة وإنهاء الجلسات (`platforms/google-broker/devices.mjs`, `server.mjs`, `Code.gs`, `src/vault/google.ts`, `LifeOSContext.tsx`):** سجل أجهزة موحّد عبر Firestore يعرض جميع المنصات (Web, Apps Script, Linux, Windows, Android) مع زر **«إنهاء الجلسة»** لإيقاف أي جهاز عن بُعد.
+    5. **جولة البدء والتخصيص للمستخدمين الجدد (`src/components/OnboardingTour.tsx`):** جولة تلقائية من 3 خطوات عند أول تسجيل بحساب Gmail جديد (تخصيص سريع + شرح مبسط لكل الـ 12 تطبيقًا) مع زر لإعادة تشغيلها من «تخصيص التطبيق».
+    6. **التحقق المنفذ فعليًا:** اجتياز `tsc --noEmit` و`74/74` في `src/` و`21/21` في `platforms/`، وتوقيع APK (`apksigner verify` ناجح).
+  - **ما يجري الآن (`0.12.0` / Android `versionCode 33` — مكتمل ومنشور بالكامل):** لا يوجد عمل مفتوح حاليًا؛ اكتمل النشر والتحقق عبر **جميع النسخ**:
+    - **Google Cloud Run الحي:** المراجعة **`hz-life-os-custom-0120b`** بـ 100% من المرور (`GET /` و`GET /assets/index-DcLFwMTK.js` = `200`).
+    - **Google Apps Script الحي:** النشر `@31` على الرابط المعتاد.
+    - **GitHub Releases (`latest`):** إصدار **`v0.12.0`** (`2a03be1`) بجميع الحزم الـ 9 (`uploaded`) ونجاح `distribution.yml` (`51607083176`) و`native-updates.yml` (`51607823157`).
+    - **Linux Flatpak المحلي:** محدّث إلى `0.12.0`.
+  - **ما بقي:** لا شيء.
+  - **الخطوة التالية الدقيقة:** انتظار طلب التطوير التالي من المستخدم.
 - **آخر ما أُنجز سابقًا (`0.11.0` / Android `versionCode 30` — 16 ديسمبر 2026):**
   - إضافة كتالوج أشكال الكروت المصرية للبنوك وشركات التمويل والدفع والترقية التلقائية للمحافظ الحالية، ونشر **`v0.11.0`** (`e3b02b3` / `fa86d97`) على Cloud Run (`hz-life-os-cards-0110b`) وApps Script (`@28`) وGitHub Releases (`v0.11.0` بجميع الحزم الـ 9) وLinux Flatpak المحلي.
 - **آخر ما أُنجز سابقًا (`0.10.6` / Android `versionCode 29` — 12 ديسمبر 2026):**
