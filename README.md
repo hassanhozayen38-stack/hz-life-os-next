@@ -4,16 +4,11 @@
 
 # HZ Life OS
 
-**مساحتك الشخصية المتكاملة لإدارة الحياة اليومية بملفات Markdown خاصة ومزامنة سحابية عبر Google Drive**
-**Your All-in-One Bilingual (Arabic & English) Personal Life OS — Local-First Markdown + Google Drive Sync**
+**مساحتك الشخصية المتكاملة لإدارة الحياة اليومية.**
 
 [![Latest Release](https://img.shields.io/github/v/release/hassanhozayen38-stack/hz-life-os-next?style=for-the-badge&logo=github&color=0ea5e9&label=Latest)](https://github.com/hassanhozayen38-stack/hz-life-os-next/releases/latest)
 [![License](https://img.shields.io/badge/License-MIT-10b981?style=for-the-badge)](LICENSE)
 [![Platforms](https://img.shields.io/badge/Android%20%7C%20Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Extension-6366f1?style=for-the-badge)](#تحميل-وتثبيت-التطبيق--download--install)
-
-<br />
-
-<img src="docs/screenshots/home.png" alt="HZ Life OS — مساحتي اليوم (Home Dashboard)" width="100%" />
 
 </div>
 
@@ -41,25 +36,31 @@
 
 تطبيق واحد يجمع كل جوانب حياتك اليومية بتجربة سريعة تدعم **العربية (RTL)** و**الإنجليزية (LTR)** وتعمل **بدون إنترنت** مع مزامنة فورية بين أجهزتك عبر حساب Google الخاص بك.
 
+<div align="center">
+  <img src="docs/screenshots/home.png" alt="HZ Life OS — الصفحة الرئيسية (مساحتي اليوم)" width="100%" />
+  <br /><br />
+  <img src="docs/screenshots/all-apps.png" alt="HZ Life OS — شاشة كل التطبيقات" width="100%" />
+</div>
+
 ### 1. الماليات وكروت البنوك والمحافظ · Finances & Bank Cards
 أشكال واقعية لكروت البنوك وشركات التمويل والمحافظ الإلكترونية (Visa / Mastercard / Meeza) مع تخصيص لون الكارت، تتبع المعاملات والتحويلات، الميزانيات الشهرية، والديون والأقساط، مع وضع خصوصية لإخفاء الأرقام بضغطة زر.
 
 <div align="center">
-  <img src="docs/screenshots/finances.png" alt="HZ Life OS — الماليات وكروت البنوك (Finances)" width="100%" />
+  <img src="docs/screenshots/finances.png" alt="HZ Life OS — الماليات وكروت البنوك والمحافظ" width="100%" />
 </div>
 
 ### 2. المهام والمشاريع والتقويم · Tasks, PARA & Calendar
 إدارة كاملة للمهام اليومية والأولويات والمهام الفرعية والتذكيرات المرنة بنظام `AM/PM`، وربط مباشر بمنهجية **PARA** (Projects / Areas / Resources / Archives) مع مزامنة **Google Calendar**.
 
 <div align="center">
-  <img src="docs/screenshots/tasks.png" alt="HZ Life OS — إدارة المهام (Tasks)" width="100%" />
+  <img src="docs/screenshots/tasks.png" alt="HZ Life OS — إدارة المهام" width="100%" />
 </div>
 
 ### 3. تخصيص كامل للتطبيق · Full App Customization
 بدّل بين العربية والإنجليزية، اختر وضعك الداكن أو الفاتح أو أي درجة لون مخصصة (مع تحديث أيقونة التطبيق تلقائيًا)، رتّب تطبيقات الشريط السفلي كما تفضل، وحدّد مسار ملفات Markdown والتشغيل التلقائي في الخلفية على سطح المكتب.
 
 <div align="center">
-  <img src="docs/screenshots/customization.png" alt="HZ Life OS — تخصيص التطبيق (Customization)" width="100%" />
+  <img src="docs/screenshots/customization.png" alt="HZ Life OS — تخصيص التطبيق" width="100%" />
 </div>
 
 ---
@@ -114,7 +115,7 @@ flatpak install --user HZ-Life-OS-linux-x86_64-*.flatpak
 
 ## خصوصية كاملة وملفات Markdown تحت سيطرتك · Local-First & Private
 
-- **ملفاتك ملكك 100%:** كل سجل (مهمة، ملاحظة، كتاب، معاملة، تدوينة) محفوظ كملف **Markdown** مستقل بـ YAML Frontmatter داخل مجلد ظاهر على جهازك (`~/Documents/HZ Life OS` ويمكن تغييره لأي مسار من **الإعدادات ← تخصيص التطبيق**).
+- **ملفاتك ملكك 100%:** كل سجل (مهمة، ملاحظة، كتاب، معاملة، تدوينة) محفوظ كملف **Markdown** مستقل بـ YAML Frontmatter داخل مجلد ظاهر على جهازك (`~/Documents/HZ Life OS` ويمكنك تغييره لأي مسار من **الإعدادات ← تخصيص التطبيق**).
 - **مزامنة خاصة عبر Google Drive:** عند ربط حساب Google الخاص بك، تُخزَّن ملفاتك داخل مساحة Drive الخاصة بك وحدك، مع إدارة كاملة للأجهزة المفوّضة وإمكانية **إنهاء جلسة أي جهاز** عن بُعد في أي وقت.
 - **تحديثات تلقائية:** النسخ المثبّتة على Android وLinux وWindows تفحص الإصدارات الجديدة تلقائيًا وتتيح التحديث بضغطة واحدة مع الحفاظ الكامل على بياناتك.
 
