@@ -16,6 +16,6 @@ pkgbase = hz-life-os-bin
 	options = !strip
 	options = !debug
 	source = HZ-Life-OS-linux-x86_64-0.13.3.tar.gz::https://github.com/hassanhozayen38-stack/hz-life-os-next/releases/download/v0.13.3/HZ-Life-OS-linux-x86_64-0.13.3.tar.gz
-	sha256sums = 976f1cf82c9cebefdbea853d6856d039e0e92c6827c3c375ee3eeb8d620ba7e0
+	sha256sums = 6d3ec8d8ca65909bfbf3d2c61d07597e11ee7ac370a9b165cb1e1acb5697f100
 
 pkgname = hz-life-os-bin
