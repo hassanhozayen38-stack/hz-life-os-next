@@ -1,22 +1,30 @@
 import { openNotificationGuide } from '../components/NotificationGuide';
-import { DynamicIcon } from '../components/BrandMark';
-import { getAppMeta } from '../data/appRegistry';
+import { DynamicIcon, HzLogoMark } from '../components/BrandMark';
+import { ColorField } from '../components/ColorPicker';
+import { OnboardingTour } from '../components/OnboardingTour';
+import { APP_REGISTRY, getAppMeta } from '../data/appRegistry';
 import type { AppId } from '../types/lifeos';
 import { encodeBase64, isAttachmentPath, jpegPrefix } from '../vault/markdown';
-import { ACCENTS, resolveAccent, type Accent } from '../data/accents';
+import { ACCENTS, resolveAccent, resolveAccentHex, type Accent } from '../data/accents';
+import { appDisplayName, appFullTitle, DEFAULT_DOCK_APPS, uiText } from '../i18n';
 import React, { useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   CheckCircle2,
   Cloud,
   FileCode2,
   FolderSync,
+  Globe,
   HardDrive,
   Laptop,
+  LogOut,
   RefreshCw,
   RotateCcw,
   Shield,
   Smartphone,
+  Sparkles,
   Trash2,
   WifiOff,
   X,
@@ -53,6 +61,8 @@ export function SyncSettingsApp() {
     account,
     connectAccount,
     syncNow,
+    refreshDevices,
+    revokeDevice,
     vault,
     attachFolder,
     reloadFolder,
@@ -73,6 +83,25 @@ export function SyncSettingsApp() {
   } = useLifeOS();
 
   const [tab, setTab] = useState<'sync' | 'vault' | 'preferences' | 'widgets' | 'trash'>('sync');
+  const [replayTour, setReplayTour] = useState(false);
+  const lang = settings.language === 'en' ? 'en' : 'ar';
+  const dockSelection: AppId[] = settings.dockApps?.length ? settings.dockApps : DEFAULT_DOCK_APPS;
+  const toggleDockApp = (id: AppId) => {
+    if (dockSelection.includes(id)) {
+      if (dockSelection.length <= 2) return;
+      updateSettings({ dockApps: dockSelection.filter(item => item !== id) });
+    } else {
+      if (dockSelection.length >= 5) return;
+      updateSettings({ dockApps: [...dockSelection, id] });
+    }
+  };
+  const moveDockApp = (index: number, delta: -1 | 1) => {
+    const next = [...dockSelection];
+    const target = index + delta;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    updateSettings({ dockApps: next });
+  };
   const [debtTrash, setDebtTrash] = useState(false);
   React.useEffect(() => {
     if (focusedItemId !== 'trash-debts') return;
@@ -250,23 +279,26 @@ export function SyncSettingsApp() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">المزامنة والإعدادات</h1>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{uiText(lang, 'settingsTitle')}</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Google Drive للمزامنة · ملفات Markdown القابلة للتعديل مثل Obsidian · المظهر والخصوصية · نماذج Android Widgets
+            {uiText(lang, 'settingsSubtitle')}
           </p>
         </div>
-        <button type="button" className="rounded-xl border border-slate-500/25 bg-surface px-3 py-2 text-sm font-semibold" onClick={() => setSharing(true)}>رابط مشاهدة التطبيقات</button>
+        <button type="button" className="rounded-xl border border-slate-500/25 bg-surface px-3 py-2 text-sm font-semibold" onClick={() => setSharing(true)}>
+          {lang === 'en' ? 'Share View Link' : 'رابط مشاهدة التطبيقات'}
+        </button>
       </div>
       {sharing && <FinanceShareDialog close={() => setSharing(false)} />}
+      {replayTour && <OnboardingTour forceOpen onClose={() => setReplayTour(false)} />}
 
       {/* Tabs */}
       <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-surface border border-slate-200 dark:border-slate-800 w-fit">
         {([
-          ['sync', 'مزامنة Google والأجهزة'],
-          ['vault', 'ملفات Markdown وObsidian'],
-          ['preferences', 'المظهر والخصوصية والحالات'],
-          ['widgets', 'نماذج Android Widgets'],
-          ['trash', `السلة والاستعادة (${totalTrash})`],
+          ['sync', uiText(lang, 'tabSync')],
+          ['vault', uiText(lang, 'tabVault')],
+          ['preferences', uiText(lang, 'tabCustomize')],
+          ['widgets', uiText(lang, 'tabWidgets')],
+          ['trash', `${uiText(lang, 'tabTrash')} (${totalTrash})`],
         ] as const).map(([id, label]) => (
           <button
             key={id}
@@ -445,28 +477,65 @@ export function SyncSettingsApp() {
             </div>
           </section>
 
-          {/* Connected Devices (Web / Linux / Android) */}
+          {/* Connected Devices (Web / Apps Script / Linux / Windows / Android) */}
           <aside className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-4">
-            <h2 className="text-sm font-bold">الأجهزة المفوّضة لنفس المساحة</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold">{uiText(lang, 'authorizedDevices')}</h2>
+              {account && (
+                <button
+                  type="button"
+                  onClick={() => void act(refreshDevices, lang === 'en' ? 'Devices list refreshed' : 'تم تحديث قائمة الأجهزة')}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  <span>{uiText(lang, 'refreshDevices')}</span>
+                </button>
+              )}
+            </div>
             <div className="space-y-2.5">
-              {sync.devices.length === 0 && <p className="text-xs text-slate-500">{account ? 'هذا الجهاز · ' + platform : 'مساحة محلية · ' + platform}</p>}
+              {sync.devices.length === 0 && (
+                <p className="text-xs text-slate-500">
+                  {account ? `${uiText(lang, 'currentDevice')} · ${platform}` : `مساحة محلية · ${platform}`}
+                </p>
+              )}
               {sync.devices.map((dev) => (
                 <div
                   key={dev.id}
                   className="p-3 rounded-xl bg-subtle border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 text-xs"
                 >
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     {dev.platform === 'Android' ? (
-                      <Smartphone className="w-4 h-4 text-emerald-500" />
+                      <Smartphone className="w-4 h-4 text-emerald-500 shrink-0" />
+                    ) : dev.platform === 'Web' || dev.platform === 'Apps Script' ? (
+                      <Globe className="w-4 h-4 text-violet-500 shrink-0" />
                     ) : (
-                      <Laptop className="w-4 h-4 text-sky-500" />
+                      <Laptop className="w-4 h-4 text-sky-500 shrink-0" />
                     )}
-                    <div>
-                      <div className="font-semibold">{dev.name}</div>
-                      <div className="text-[11px] text-slate-500">{dev.lastSeen}</div>
+                    <div className="min-w-0">
+                      <div className="font-semibold flex items-center gap-1.5 flex-wrap">
+                        <span className="truncate">{dev.name}</span>
+                        {dev.current && (
+                          <span className="rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400 px-1.5 py-0.5 text-[10px] font-bold">
+                            {uiText(lang, 'currentDevice')}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-slate-500 truncate">{dev.platform} · {dev.lastSeen}</div>
                     </div>
                   </div>
-                  <span className="text-emerald-500 font-semibold">مفوّض</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-emerald-500 font-semibold hidden sm:inline">{uiText(lang, 'authorized')}</span>
+                    {account && (
+                      <button
+                        type="button"
+                        onClick={() => void act(() => revokeDevice(dev.id), lang === 'en' ? 'Session revoked' : 'تم إنهاء جلسة الجهاز')}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 px-2 py-1 text-[11px] font-semibold transition"
+                      >
+                        <LogOut className="w-3 h-3" />
+                        <span>{uiText(lang, 'revokeSession')}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -499,7 +568,7 @@ export function SyncSettingsApp() {
                 }} />
               </label>
               <label className="px-3 py-2 rounded-xl border border-violet-500/40 text-violet-500 text-xs cursor-pointer">
-                معاينة مجلد Obsidian
+                {uiText(lang, 'markdownFolderPreview')}
                 <input type="file" multiple {...{ webkitdirectory: '' }} disabled={transferring} className="sr-only" onChange={event => {
                   const files = event.currentTarget.files;
                   if (files?.length) void act(() => importFiles(files));
@@ -558,20 +627,157 @@ export function SyncSettingsApp() {
           <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-4">
             <h2 className="text-sm font-bold">الهوية، المظهر وإمكانية الوصول</h2>
 
-            <fieldset className="space-y-2 py-2 border-b border-slate-100 dark:border-slate-800">
-              <legend className="text-xs font-semibold">لون التمييز</legend>
+            <fieldset className="space-y-3 py-2 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center justify-between gap-2">
+                <legend className="text-xs font-semibold">{uiText(lang, 'accentTitle')}</legend>
+                <HzLogoMark className="w-7 h-7 shrink-0" />
+              </div>
               <div className="grid grid-cols-2 min-[390px]:grid-cols-3 xl:grid-cols-4 gap-2">
                 {(Object.entries(ACCENTS) as [Accent, (typeof ACCENTS)[Accent]][]).map(([value, option]) => {
                   const selected = resolveAccent(settings.accent) === value;
-                  return <label key={value} className={`flex gap-2 items-center px-2 py-2 rounded-lg border cursor-pointer text-xs has-focus-visible:ring-2 has-focus-visible:ring-sky-500 ${selected ? 'border-sky-500 bg-sky-500/10' : 'border-slate-200 dark:border-slate-700'}`}>
+                  const swatch = value === 'custom' ? resolveAccentHex('custom', settings.customAccentHex) : option.swatch;
+                  return <label key={value} className={`flex gap-2 items-center px-2 py-2 rounded-lg border cursor-pointer text-xs has-focus-visible:ring-2 has-focus-visible:ring-sky-500 ${selected ? 'border-sky-500 bg-sky-500/10 font-semibold' : 'border-slate-200 dark:border-slate-700'}`}>
                     <input type="radio" name="accent" value={value} checked={selected} onChange={() => updateSettings({ accent: value })}
                       className="sr-only" />
-                    <span aria-hidden="true" className="size-3.5 rounded-full shrink-0 border border-black/10 dark:border-white/20" style={{ backgroundColor: option.swatch }} />
-                    <span>{option.label}</span>
+                    <span aria-hidden="true" className="size-3.5 rounded-full shrink-0 border border-black/10 dark:border-white/20" style={{ backgroundColor: swatch }} />
+                    <span>{lang === 'en' ? option.labelEn : option.label}</span>
                   </label>;
                 })}
               </div>
+              {resolveAccent(settings.accent) === 'custom' && (
+                <div className="flex items-center justify-between gap-3 rounded-xl bg-subtle border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs">
+                  <span className="font-medium">{uiText(lang, 'customColorLabel')}</span>
+                  <ColorField
+                    aria-label={uiText(lang, 'customColorLabel')}
+                    className="w-20 cursor-pointer"
+                    value={resolveAccentHex('custom', settings.customAccentHex)}
+                    onValueChange={hex => updateSettings({ accent: 'custom', customAccentHex: hex })}
+                  />
+                </div>
+              )}
             </fieldset>
+
+            {/* Language Switcher */}
+            <div className="flex items-center justify-between text-xs py-2 border-b border-slate-100 dark:border-slate-800 gap-3">
+              <div>
+                <div className="font-semibold">{uiText(lang, 'languageTitle')}</div>
+                <div className="text-slate-500 dark:text-slate-400">{uiText(lang, 'languageDesc')}</div>
+              </div>
+              <div className="flex gap-1 p-1 rounded-lg bg-muted shrink-0">
+                <button
+                  type="button"
+                  aria-pressed={lang === 'ar'}
+                  onClick={() => updateSettings({ language: 'ar' })}
+                  className={`px-3 py-1 rounded ${lang === 'ar' ? 'bg-sky-600 text-white font-semibold' : ''}`}
+                >
+                  العربية
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={lang === 'en'}
+                  onClick={() => updateSettings({ language: 'en' })}
+                  className={`px-3 py-1 rounded ${lang === 'en' ? 'bg-sky-600 text-white font-semibold' : ''}`}
+                >
+                  English
+                </button>
+              </div>
+            </div>
+
+            {/* Bottom Bar Customization & Reordering */}
+            <div className="space-y-3 py-2 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-semibold">{uiText(lang, 'dockTitle')}</div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">{uiText(lang, 'dockDesc')}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => updateSettings({ dockApps: DEFAULT_DOCK_APPS })}
+                  className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 underline shrink-0"
+                >
+                  {uiText(lang, 'dockReset')}
+                </button>
+              </div>
+              <div className="space-y-1.5">
+                {dockSelection.map((appId, idx) => {
+                  const meta = getAppMeta(appId);
+                  return (
+                    <div key={appId} className="flex items-center justify-between gap-2 rounded-xl bg-subtle border border-slate-200/80 dark:border-slate-800 px-3 py-2 text-xs">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span style={{ color: meta.accent }}>
+                          <DynamicIcon name={meta.iconName} className="w-4 h-4" />
+                        </span>
+                        <span className="font-semibold truncate">{appFullTitle(meta, lang)}</span>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          aria-label="تحريك لأعلى"
+                          onClick={() => moveDockApp(idx, -1)}
+                          className="p-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-30"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === dockSelection.length - 1}
+                          aria-label="تحريك لأسفل"
+                          onClick={() => moveDockApp(idx, 1)}
+                          className="p-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-30"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={dockSelection.length <= 2}
+                          aria-label="إزالة من الشريط"
+                          onClick={() => toggleDockApp(appId)}
+                          className="p-1 rounded border border-rose-500/30 text-rose-500 disabled:opacity-30"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {dockSelection.length < 5 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {APP_REGISTRY.filter(a => !dockSelection.includes(a.id)).map(app => (
+                    <button
+                      key={app.id}
+                      type="button"
+                      onClick={() => toggleDockApp(app.id)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-sky-500 text-[11px]"
+                    >
+                      <span style={{ color: app.accent }}>
+                        <DynamicIcon name={app.iconName} className="w-3.5 h-3.5" />
+                      </span>
+                      <span>+ {appDisplayName(app, lang)}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Replay Onboarding Tour */}
+            <div className="flex items-center justify-between text-xs py-2 border-b border-slate-100 dark:border-slate-800 gap-2">
+              <div>
+                <div className="font-semibold">{lang === 'en' ? 'Guided Tour' : 'الجولة الإرشادية السريعة'}</div>
+                <div className="text-slate-500 dark:text-slate-400">
+                  {lang === 'en' ? 'Replay the welcome customization and all-apps guide' : 'أعد عرض جولة التخصيص وشرح كل التطبيقات'}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReplayTour(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-400 font-semibold shrink-0"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{lang === 'en' ? 'Start Tour' : 'بدء الجولة'}</span>
+              </button>
+            </div>
 
 
             <div className="flex items-center justify-between text-xs py-2 border-b border-slate-100 dark:border-slate-800">

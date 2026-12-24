@@ -6,7 +6,8 @@ import { accruedTransactions, activeTransactions, saveTransactionRecord, transfe
 import { EMPTY_FOCUS, financeWidgetData, taskSuccessor, walletBalances } from '../vault/widgetActions';
 import { acknowledgeWidgetActions, drainWidgetActions, syncAndroidWorkspace, publishAndroidWidgets, saveWidgetCalendar } from '../vault/backgroundSync';
 import { createCropAttachment, encodeRecord, isAttachmentPath, jpegPrefix } from '../vault/markdown';
-import { ACCENTS, resolveAccent } from '../data/accents';
+import { ACCENTS, applyAccentToDocument, resolveAccent } from '../data/accents';
+import { applyFavicon, buildAccentIconPngDataUrl } from '../data/appIcon';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   INITIAL_BOOKS,
@@ -67,7 +68,19 @@ import {
 } from '../utils/lifeOsLogic';
 import { playLifeOsSound } from '../utils/sound';
 import { isActiveRecord, MarkdownVault, useActiveRecords, useRecords, useVaultValue } from '../vault/vault';
-import { googleCalendar, googleConfigured, googleTarget, googleWorkspaceScope, isAppsScriptWeb, type GoogleAccount } from '../vault/google';
+import {
+  currentDeviceId,
+  googleCalendar,
+  googleConfigured,
+  googleTarget,
+  googleWorkspaceScope,
+  heartbeatAuthorizedDevice,
+  isAppsScriptWeb,
+  listAuthorizedDevices,
+  resetCurrentDeviceId,
+  revokeAuthorizedDevice,
+  type GoogleAccount,
+} from '../vault/google';
 import { classifySyncError, type SyncRecoveryAction } from '../vault/syncErrors';
 import { directoryVault, nativeRequest, nativeVault, platform, storeDirectory } from '../vault/platform';
 import { APP_REGISTRY } from '../data/appRegistry';
@@ -146,6 +159,8 @@ interface LifeOSContextValue {
   account?: GoogleAccount;
   connectAccount: () => Promise<boolean>;
   syncNow: () => Promise<SyncNowResult>;
+  refreshDevices: () => Promise<void>;
+  revokeDevice: (deviceId: string) => Promise<void>;
   vault: MarkdownVault;
   attachFolder: () => Promise<void>;
   reloadFolder: () => Promise<void>;
@@ -319,6 +334,63 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   });
   const [googleEvents, setGoogleEvents] = useState<CalendarEventItem[]>([]);
   const activeSyncsRef = useRef(0);
+
+  const refreshDevices = useCallback(async () => {
+    if (!account || demo || viewing) return;
+    try {
+      await heartbeatAuthorizedDevice(account);
+      const list = await listAuthorizedDevices(account);
+      const me = currentDeviceId();
+      setSync(previous => ({
+        ...previous,
+        devices: list.map(dev => ({
+          id: dev.id,
+          name: dev.name,
+          platform: dev.platform,
+          lastSeen: dev.lastSeenMs ? new Date(dev.lastSeenMs).toLocaleString('ar-EG') : 'الآن',
+          authorized: dev.authorized,
+          current: dev.id === me,
+        })),
+      }));
+    } catch (error) {
+      const msg = (error as Error)?.message ?? '';
+      if (msg.includes('إنهاء جلسة هذا الجهاز')) {
+        resetCurrentDeviceId();
+        setSync(previous => ({
+          ...previous,
+          syncing: false,
+          synced: false,
+          syncError: msg,
+          syncErrorAction: 'relink',
+        }));
+      }
+    }
+  }, [account, demo, viewing]);
+
+  const revokeDevice = useCallback(async (deviceId: string) => {
+    if (!account || demo || viewing) return;
+    await revokeAuthorizedDevice(account, deviceId);
+    const me = currentDeviceId();
+    if (deviceId === me) {
+      resetCurrentDeviceId();
+      setSync(previous => ({
+        ...previous,
+        devices: previous.devices.filter(d => d.id !== deviceId),
+        syncError: 'تم إنهاء جلسة هذا الجهاز. سجّل الدخول مجددًا.',
+        syncErrorAction: 'relink',
+      }));
+      return;
+    }
+    setSync(previous => ({
+      ...previous,
+      devices: previous.devices.filter(d => d.id !== deviceId),
+    }));
+  }, [account, demo, viewing]);
+
+  useEffect(() => {
+    if (!account || demo || viewing) return;
+    void refreshDevices();
+  }, [account, demo, viewing, refreshDevices]);
   const syncNow = useCallback(async (): Promise<SyncNowResult> => {
     if (demo) {
       activeSyncsRef.current += 1;
@@ -696,7 +768,7 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
   const soundRef = useRef(settings.soundEnabled);
   soundRef.current = settings.soundEnabled;
 
-  // Apply the appearance and accessibility settings to the document.
+  // Apply the appearance, language, dynamic icon, and accessibility settings to the document.
   useEffect(() => {
     const html = document.documentElement;
     if (settings.theme === 'dark') {
@@ -705,14 +777,23 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
       html.classList.remove('dark');
     }
     const accent = resolveAccent(settings.accent);
-    html.style.setProperty('--hz-accent-tint', ACCENTS[accent].swatch);
-    html.dataset.accent = accent;
+    const accentHex = applyAccentToDocument(accent, settings.customAccentHex);
+    html.style.setProperty('--hz-accent-tint', accentHex);
+    const lang = settings.language === 'en' ? 'en' : 'ar';
+    html.lang = lang;
+    html.dir = lang === 'en' ? 'ltr' : 'rtl';
+    applyFavicon(accentHex);
+    if (platform !== 'Web' && !viewing) {
+      void buildAccentIconPngDataUrl(accentHex, 128).then(png => {
+        if (png) void nativeRequest('system.icon', { hex: accentHex, png }).catch(() => {});
+      });
+    }
     const appearance = settings.theme + '.' + accent;
     if (!viewing) localStorage.setItem('hz-welcome-appearance', appearance);
     if (!viewing && window.hzGoogle?.cloud) document.cookie = '__Host-hz-appearance=' + appearance + '; Path=/; Secure; SameSite=Lax; Max-Age=31536000';
     html.setAttribute('data-reduced-motion', String(settings.reducedMotion));
     html.setAttribute('data-font-scale', settings.fontScale);
-  }, [settings.theme, settings.reducedMotion, settings.fontScale, settings.accent, viewing]);
+  }, [settings.theme, settings.reducedMotion, settings.fontScale, settings.accent, settings.customAccentHex, settings.language, viewing]);
 
   // Keep URL query params cleanly synced so user has direct links for every variant
   useEffect(() => {
@@ -1706,6 +1787,8 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
     account,
     connectAccount: handleConnectAccount,
     syncNow,
+    refreshDevices,
+    revokeDevice,
     vault,
     attachFolder,
     reloadFolder,

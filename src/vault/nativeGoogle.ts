@@ -354,6 +354,15 @@ export async function nativeGoogleRpc(operation: string, account: string, payloa
   if (operation === 'contacts.upsert') {
     return authedBrokerRequest(account, '/contacts/upsert', { contact: payload });
   }
+  if (operation === 'devices.heartbeat') {
+    return authedBrokerRequest(account, '/devices/heartbeat', payload as Record<string, unknown>);
+  }
+  if (operation === 'devices.list') {
+    return authedBrokerRequest(account, '/devices/list', {});
+  }
+  if (operation === 'devices.revoke') {
+    return authedBrokerRequest(account, '/devices/revoke', { deviceId: (payload as { deviceId: string }).deviceId });
+  }
   if (operation === 'calendar.list') {
     const { start, end } = payload as { start: string; end: string };
     return pages(account, '/calendar/v3/calendars/primary/events', {

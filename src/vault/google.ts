@@ -330,3 +330,59 @@ export async function pickDrivePdf(account: GoogleAccount): Promise<DrivePdfRef 
     dialog.setVisible(true);
   });
 }
+
+export interface AuthorizedDeviceRecord {
+  id: string;
+  name: string;
+  platform: 'Web' | 'Apps Script' | 'Linux' | 'Windows' | 'Android';
+  lastSeenMs: number;
+  authorized: boolean;
+}
+
+export function currentDevicePlatform(): AuthorizedDeviceRecord['platform'] {
+  if (isAppsScriptWeb()) return 'Apps Script';
+  return platform;
+}
+
+export function currentDeviceId(): string {
+  const key = 'hz-device-id';
+  let id = localStorage.getItem(key);
+  if (!id || !/^[A-Za-z0-9._-]{6,100}$/.test(id)) {
+    const plat = currentDevicePlatform().toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    id = `${plat}-${crypto.randomUUID().slice(0, 12)}`;
+    localStorage.setItem(key, id);
+  }
+  return id;
+}
+
+export function resetCurrentDeviceId(): void {
+  localStorage.removeItem('hz-device-id');
+}
+
+export function currentDeviceName(): string {
+  const plat = currentDevicePlatform();
+  if (plat === 'Apps Script') return 'Google Apps Script (Web)';
+  if (plat === 'Web') return 'Cloud Run (Web)';
+  if (plat === 'Android') return 'Android · HZ Life OS';
+  if (plat === 'Linux') return 'Linux · Flatpak';
+  if (plat === 'Windows') return 'Windows · Desktop';
+  return plat;
+}
+
+export async function heartbeatAuthorizedDevice(account: GoogleAccount): Promise<{ revoked: boolean }> {
+  const payload = {
+    deviceId: currentDeviceId(),
+    platform: currentDevicePlatform(),
+    name: currentDeviceName(),
+  };
+  return googleRpc<{ revoked: boolean }>('devices.heartbeat', account.id, payload);
+}
+
+export async function listAuthorizedDevices(account: GoogleAccount): Promise<AuthorizedDeviceRecord[]> {
+  const res = await googleRpc<{ devices?: AuthorizedDeviceRecord[] }>('devices.list', account.id);
+  return Array.isArray(res?.devices) ? res.devices : [];
+}
+
+export async function revokeAuthorizedDevice(account: GoogleAccount, deviceId: string): Promise<{ revoked: boolean }> {
+  return googleRpc<{ revoked: boolean }>('devices.revoke', account.id, { deviceId });
+}

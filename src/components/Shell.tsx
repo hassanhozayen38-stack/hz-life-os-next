@@ -27,12 +27,14 @@ import {
   X,
 } from 'lucide-react';
 import { APP_REGISTRY, getAppMeta } from '../data/appRegistry';
+import { appDisplayName, appFullTitle, DEFAULT_DOCK_APPS, uiText } from '../i18n';
 import { useLifeOS } from '../store/LifeOSContext';
 import type { AppId, Subtask, TaskItem } from '../types/lifeos';
 import { todayIso, validateTaskTitle } from '../utils/lifeOsLogic';
 import { reloadWebSession, relinkWebSession } from '../vault/google';
 import { nativeRequest, platform } from '../vault/platform';
 import { DynamicIcon, HzLogoMark } from './BrandMark';
+import { OnboardingTour } from './OnboardingTour';
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const {
@@ -75,9 +77,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [manualSyncing, setManualSyncing] = useState(false);
   const [relinking, setRelinking] = useState(false);
   const [notifStatus, setNotifStatus] = useState<NotificationStatus>({});
+  const lang = settings.language === 'en' ? 'en' : 'ar';
   const currentMeta = getAppMeta(activeApp);
   const unreadNotifCount = notifications.filter((n) => n.status === 'upcoming').length;
-  const dockApps = APP_REGISTRY.filter((a) => a.dockFavorite);
+  const dockIds = settings.dockApps?.length ? settings.dockApps : DEFAULT_DOCK_APPS;
+  const dockApps = dockIds
+    .map((id) => APP_REGISTRY.find((a) => a.id === id))
+    .filter((a): a is NonNullable<typeof a> => Boolean(a));
 
   useEffect(() => {
     if (!notificationsOpen) return;
@@ -191,7 +197,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <div className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
                 <span aria-hidden="true">/</span>
                 <span className="font-semibold text-slate-900 dark:text-white whitespace-nowrap truncate max-w-[110px] sm:max-w-none">
-                  {currentMeta.nameAr}
+                  {appFullTitle(currentMeta, lang)}
                 </span>
               </div>
             )}
@@ -411,10 +417,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
       {/* Persistent Favorites Dock (visible inside Home, Apps, and Detail Screens) */}
       <nav
-        aria-label="شريط المفضّلة الثابت"
+        aria-label={lang === 'en' ? 'Favorites Dock' : 'شريط المفضّلة الثابت'}
         className="fixed bottom-0 inset-x-0 z-40 h-16 bg-dock/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800/90"
       >
-        <div className="max-w-3xl mx-auto h-full px-1 sm:px-4 grid grid-cols-6 items-center gap-0.5 sm:gap-1">
+        <div
+          className="max-w-3xl mx-auto h-full px-1 sm:px-4 grid items-center gap-0.5 sm:gap-1"
+          style={{ gridTemplateColumns: `repeat(${dockApps.length + 1}, minmax(0, 1fr))` }}
+        >
           {dockApps.map((app) => {
             const isActive = activeApp === app.id && !allAppsOpen;
             return (
@@ -425,13 +434,23 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 aria-current={isActive ? 'page' : undefined}
                 className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors px-0.5 ${
                   isActive
-                    ? 'text-sky-600 dark:text-sky-400 bg-sky-500/10 font-semibold'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    ? 'font-semibold text-slate-900 dark:text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-muted/60'
                 }`}
+                style={
+                  isActive
+                    ? { backgroundColor: `color-mix(in srgb, ${app.accent} 16%, transparent)` }
+                    : undefined
+                }
               >
-                <DynamicIcon name={app.iconName} className="w-5 h-5" />
-                <span className="text-[10px] sm:text-[11px] leading-tight truncate max-w-full">
-                  {app.id === 'home' ? 'اليوم' : app.nameAr}
+                <span style={{ color: app.accent }} className="transition-transform">
+                  <DynamicIcon name={app.iconName} className="w-5 h-5" />
+                </span>
+                <span
+                  className="text-[10px] sm:text-[11px] leading-tight truncate max-w-full"
+                  style={isActive ? { color: app.accent } : undefined}
+                >
+                  {appDisplayName(app, lang)}
                 </span>
               </button>
             );
@@ -443,14 +462,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
             className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors px-0.5 ${
               allAppsOpen
                 ? 'text-violet-600 dark:text-violet-400 bg-violet-500/12 font-semibold'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-muted/60'
             }`}
           >
-            <Grid2x2 className="w-5 h-5" />
-            <span className="text-[10px] sm:text-[11px] leading-tight whitespace-nowrap">كل التطبيقات</span>
+            <Grid2x2 className="w-5 h-5 text-violet-500" />
+            <span className="text-[10px] sm:text-[11px] leading-tight whitespace-nowrap">{uiText(lang, 'allApps')}</span>
           </button>
         </div>
       </nav>
+      <OnboardingTour />
 
       {/* All Apps Grid / Quick Switcher Overlay */}
       {allAppsOpen && (

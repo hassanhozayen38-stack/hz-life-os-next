@@ -119,31 +119,36 @@ export function HzLogoMark({ className = 'w-8 h-8' }: { className?: string }) {
       aria-hidden="true"
     >
       <rect width="40" height="40" rx="11" fill="url(#hz-bg)" />
-      <rect x="1" y="1" width="38" height="38" rx="10" stroke="url(#hz-stroke)" strokeOpacity="0.45" strokeWidth="1.2" />
+      <rect
+        x="1"
+        y="1"
+        width="38"
+        height="38"
+        rx="10"
+        style={{ stroke: 'var(--hz-accent-tint, #0ea5e9)' }}
+        strokeOpacity="0.65"
+        strokeWidth="1.4"
+      />
       <path
         d="M11 12V28M11 20H19M19 12V28"
-        stroke="#E0F2FE"
+        stroke="#FFFFFF"
         strokeWidth="2.6"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <path
         d="M22.5 13H30L22.5 27H30"
-        stroke="#38BDF8"
+        style={{ stroke: 'var(--hz-accent-tint, #38BDF8)' }}
         strokeWidth="2.6"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="30" cy="13" r="1.6" fill="#A78BFA" />
+      <circle cx="30" cy="13" r="1.8" fill="#FFFFFF" fillOpacity="0.9" />
       <defs>
         <linearGradient id="hz-bg" x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#0F172A" />
-          <stop offset="0.6" stopColor="#172554" />
-          <stop offset="1" stopColor="#2E1065" />
-        </linearGradient>
-        <linearGradient id="hz-stroke" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#38BDF8" />
-          <stop offset="1" stopColor="#8B5CF6" />
+          <stop style={{ stopColor: 'color-mix(in srgb, var(--hz-accent-tint, #0ea5e9) 34%, #0f172a)' }} />
+          <stop offset="0.65" style={{ stopColor: 'color-mix(in srgb, var(--hz-accent-tint, #0ea5e9) 22%, #090d1a)' }} />
+          <stop offset="1" style={{ stopColor: '#090d1a' }} />
         </linearGradient>
       </defs>
     </svg>

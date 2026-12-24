@@ -214,6 +214,31 @@ public final class MainActivity extends Activity {
                         runOnUiThread(() -> { readerFullscreen = active; updateFullscreen(); });
                         break;
                     }
+                    case "system.icon": {
+                        String hex = data.optString("hex", "#0ea5e9");
+                        String png = data.optString("png", "");
+                        runOnUiThread(() -> {
+                            try {
+                                int color = android.graphics.Color.parseColor(hex);
+                                android.graphics.Bitmap bmp = null;
+                                if (png.startsWith("data:image/png;base64,")) {
+                                    byte[] rawPng = android.util.Base64.decode(png.substring("data:image/png;base64,".length()), android.util.Base64.DEFAULT);
+                                    bmp = android.graphics.BitmapFactory.decodeByteArray(rawPng, 0, rawPng.length);
+                                }
+                                if (Build.VERSION.SDK_INT >= 33) {
+                                    var builder = new android.app.ActivityManager.TaskDescription.Builder()
+                                        .setLabel("HZ Life OS")
+                                        .setPrimaryColor(color);
+                                    setTaskDescription(builder.build());
+                                } else {
+                                    @SuppressWarnings("deprecation")
+                                    var desc = new android.app.ActivityManager.TaskDescription("HZ Life OS", bmp, color);
+                                    setTaskDescription(desc);
+                                }
+                            } catch (Exception ignored) {}
+                        });
+                        break;
+                    }
                     case "export.text": {
                         int callbackId = id;
                         runOnUiThread(() -> {

@@ -412,7 +412,14 @@ export interface SyncState {
     externalSnippet: string;
     externalEditor: string;
   };
-  devices: { id: string; name: string; platform: 'Web' | 'Linux' | 'Android'; lastSeen: string; authorized: boolean }[];
+  devices: {
+    id: string;
+    name: string;
+    platform: 'Web' | 'Apps Script' | 'Linux' | 'Windows' | 'Android';
+    lastSeen: string;
+    authorized: boolean;
+    current?: boolean;
+  }[];
 }
 
 export type RewardActivityKind = 'gaming' | 'movie' | 'series' | 'custom';
@@ -427,6 +434,10 @@ export interface TaskGamificationConfig {
 export interface AppSettings {
   theme: 'dark' | 'light';
   accent?: Accent;
+  customAccentHex?: string;
+  language?: 'ar' | 'en';
+  dockApps?: AppId[];
+  onboardingCompleted?: boolean;
   fontScale: 'small' | 'normal' | 'large';
   soundEnabled: boolean;
   pdfPageSound?: boolean;

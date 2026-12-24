@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, powerMonitor, protocol, safeStorage, shell, Tray } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, Notification, powerMonitor, protocol, safeStorage, shell, Tray } = require('electron');
 const { createHash, randomUUID } = require('node:crypto');
 const fs = require('node:fs/promises');
 const { resolve, join, dirname, basename, sep } = require('node:path');
@@ -231,6 +231,18 @@ async function handle(operation, payload) {
       return;
     case 'system.clear': return applyReminders('local', []);
     case 'system.fullscreen': win?.setFullScreen(Boolean(payload.active)); return;
+    case 'system.icon': {
+      if (typeof payload?.png === 'string' && payload.png.startsWith('data:image/png;base64,')) {
+        try {
+          const img = nativeImage.createFromDataURL(payload.png);
+          if (!img.isEmpty()) {
+            win?.setIcon(img);
+            tray?.setImage(img.resize({ width: 24, height: 24 }));
+          }
+        } catch {}
+      }
+      return;
+    }
     case 'system.update':
       keepInTray = Boolean(payload.tray);
       applyReminders(payload.scope, payload.reminders);

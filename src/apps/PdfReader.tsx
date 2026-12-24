@@ -1,6 +1,6 @@
 import { TrashRecordButton } from '../components/TrashRecordButton';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
-import { ArrowRight, Bookmark, Camera, ChevronLeft, ChevronRight, Maximize, Minimize, Search, X, ZoomIn, ZoomOut, Volume2, VolumeX } from 'lucide-react';
+import { ArrowRight, Bookmark, Camera, ChevronLeft, ChevronRight, Eye, EyeOff, Maximize, Minimize, Search, X, ZoomIn, ZoomOut, Volume2, VolumeX } from 'lucide-react';
 import { getDocument, PDFWorker, PDFDataRangeTransport, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import PdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker&inline';
 import { useLifeOS } from '../store/LifeOSContext';
@@ -38,6 +38,7 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
   const [rangeIssue, setRangeIssue] = useState('');
   const [buffered, setBuffered] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const [hideToolbar, setHideToolbar] = useState(false);
   const [pageSize, setPageSize] = useState({ width: 1, height: 1 });
   const [autoSpread, setAutoSpread] = useState(true);
   const [viewport, setViewport] = useState(() => ({
@@ -455,6 +456,7 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
 
   const changeFullscreen = (active: boolean) => {
     setFullscreen(active);
+    if (!active) setHideToolbar(false);
     if (active) setCropMode(false);
     if (platform !== 'Web') {
       nativeFullscreen.current = active;
@@ -500,10 +502,11 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
   });
 
   useEffect(() => registerBackHandler(() => {
+    if (fullscreen && hideToolbar) { setHideToolbar(false); return true; }
     if (fullscreen) { changeFullscreen(false); return true; }
     close();
     return true;
-  }), [fullscreen, close]);
+  }), [fullscreen, hideToolbar, close]);
   const point = (event: PointerEvent<HTMLElement>): Point => {
     const bounds = event.currentTarget.getBoundingClientRect();
     return { x: Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width)),
@@ -573,6 +576,18 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
 
   return (
     <div ref={reader} className={fullscreen ? 'fixed inset-0 z-[80] flex flex-col h-dvh w-full overflow-hidden bg-canvas text-slate-900 dark:text-slate-100' : 'space-y-4'}>
+      {fullscreen && hideToolbar && (
+        <button
+          type="button"
+          onClick={() => setHideToolbar(false)}
+          aria-label="إظهار شريط القراءة"
+          className="fixed top-2.5 left-2.5 z-[90] inline-flex items-center gap-1 rounded-full bg-slate-950/55 hover:bg-slate-950/80 text-white backdrop-blur-md px-2.5 py-1.5 text-[11px] font-medium shadow-md transition"
+        >
+          <Eye className="size-3.5" />
+          <span>الشريط</span>
+        </button>
+      )}
+      {(!fullscreen || !hideToolbar) && (
       <div className={fullscreen
         ? 'shrink-0 z-10 bg-surface border-b border-slate-200 dark:border-slate-800 p-2 sm:px-4 flex flex-wrap items-center justify-between gap-2'
         : panel + ' flex flex-wrap items-center justify-between gap-3'}>
@@ -584,9 +599,16 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
             min={1} max={pdf?.numPages ?? 1} value={page} onChange={event => jump(Number(event.target.value) || 1)} />
           <span className="text-xs">/ {pdf?.numPages ?? '…'}</span>
           <button className={button} aria-label="الصفحة التالية" disabled={!readyPage || !pdf || readyPage >= pdf.numPages} onClick={() => turnBy(1)}><ChevronRight className="size-4" /></button>
-          <button className={button} aria-label="تصغير" disabled={view.scale <= 1} onClick={() => zoomBy(1 / 1.25)}><ZoomOut className="size-4" /></button>
-          <button className={button} aria-label="إعادة حجم الصفحة" onClick={() => applyView(1, 0, 0)}>{Math.round(view.scale * 100)}%</button>
-          <button className={button} aria-label="تكبير" disabled={view.scale >= 4 || !readyPage || cropMode} onClick={() => zoomBy(1.25)}><ZoomIn className="size-4" /></button>
+          {platform !== 'Android' && (
+            <>
+              <button className={button} aria-label="تصغير" disabled={view.scale <= 1} onClick={() => zoomBy(1 / 1.25)}><ZoomOut className="size-4" /></button>
+              <button className={button} aria-label="إعادة حجم الصفحة" onClick={() => applyView(1, 0, 0)}>{Math.round(view.scale * 100)}%</button>
+              <button className={button} aria-label="تكبير" disabled={view.scale >= 4 || !readyPage || cropMode} onClick={() => zoomBy(1.25)}><ZoomIn className="size-4" /></button>
+            </>
+          )}
+          {platform === 'Android' && view.scale > 1.02 && (
+            <button className={button} aria-label="إعادة حجم الصفحة" onClick={() => applyView(1, 0, 0)}>{Math.round(view.scale * 100)}%</button>
+          )}
           <button className={button} aria-label="صوت تقليب الصفحة" aria-pressed={turnSound} onClick={() => updateSettings({ pdfPageSound: !turnSound })}>
             {turnSound ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
           </button>
@@ -600,11 +622,22 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
               {autoSpread ? 'صفحتين: مكبّر' : 'صفحتين: كامل'}
             </button>
           )}
+          {fullscreen && (
+            <button
+              className={button}
+              type="button"
+              aria-label="إخفاء الشريط العلوي"
+              onClick={() => setHideToolbar(true)}
+            >
+              <EyeOff className="size-4 inline" />
+            </button>
+          )}
           <button className={button} type="button" aria-label={fullscreen ? 'الخروج من ملء الشاشة' : 'القراءة بملء الشاشة'} aria-pressed={fullscreen} onClick={() => changeFullscreen(!fullscreen)}>
             {fullscreen ? <Minimize className="size-4" /> : <Maximize className="size-4" />}
           </button>
         </div>
       </div>
+      )}
       {failure && <p role="alert" className={panel + ' text-rose-500 text-sm'}>{failure}</p>}
       {rangeIssue && <div role="status" className="flex flex-wrap items-center justify-center gap-2 bg-amber-500/10 text-amber-800 dark:text-amber-200 p-2 text-xs">
         <span>{rangeIssue}</span><button type="button" className="underline" onClick={() => retryRange.current?.()}>أعد التحميل</button>

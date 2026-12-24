@@ -8,6 +8,7 @@ import { GoogleAuth } from 'google-auth-library';
 import { createNativeUpdates } from './native-updates.mjs';
 import { birthdayScope, createBirthdayCalendar } from './birthdays.mjs';
 import { contactsScope, createGoogleContacts } from './contacts.mjs';
+import { createDeviceRegistry } from './devices.mjs';
 import { isAllowedGoogleEmail, isValidGasRedirectUri, parseAllowedEmails, privacyPolicyHtml, termsOfServiceHtml } from './legal.mjs';
 import { stringify } from 'yaml';
 
@@ -35,6 +36,7 @@ const googleContacts = createGoogleContacts();
 const tickets = db.collection('hzOAuthTickets');
 const sessions = db.collection('hzWebSessions');
 const workspaces = db.collection('hzDriveWorkspaces');
+const deviceRegistry = createDeviceRegistry({ db, sessions });
 const root = WEB_ROOT ? resolve(WEB_ROOT) : undefined;
 const redirectUri = PUBLIC_ORIGIN + '/oauth/callback';
 const random = () => randomBytes(32).toString('base64url');
@@ -462,6 +464,23 @@ createServer(async (request, response) => {
     if (url.pathname === '/contacts/upsert') {
       await googleIdentity(body.accessToken);
       return send(response, 200, { contact: await googleContacts.upsert(body.accessToken, body.contact) });
+    }
+    if (url.pathname === '/devices/heartbeat') {
+      const account = await googleIdentity(body.accessToken);
+      const currentWeb = await webSession(request);
+      const result = await deviceRegistry.heartbeat(account, body, currentWeb?.session);
+      if (result.revoked) {
+        return send(response, 401, { error: 'تم إنهاء جلسة هذا الجهاز من جهاز آخر. سجّل الدخول مجددًا.', revoked: true });
+      }
+      return send(response, 200, result);
+    }
+    if (url.pathname === '/devices/list') {
+      const account = await googleIdentity(body.accessToken);
+      return send(response, 200, { devices: await deviceRegistry.list(account) });
+    }
+    if (url.pathname === '/devices/revoke') {
+      const account = await googleIdentity(body.accessToken);
+      return send(response, 200, await deviceRegistry.revoke(account, body.deviceId));
     }
     if (url.pathname === '/native/updates/check' || url.pathname === '/native/updates/download') {
       await googleIdentity(body.accessToken);
