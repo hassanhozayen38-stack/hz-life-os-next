@@ -1,7 +1,7 @@
 import { DateField } from './DateTimePicker';
 import { notificationStatus, openNotificationGuide, sendWebNotification, taskNotificationHint, type NotificationStatus } from './NotificationGuide';
 import { finishReminders, parseTaskDuration, reminderDraft, TaskDurationField, TaskReminderFields, TaskSubtaskFields } from './TaskPlanningFields';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Bell,
@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { APP_REGISTRY, getAppMeta } from '../data/appRegistry';
 import { appDisplayName, appFullTitle, DEFAULT_DOCK_APPS, uiText } from '../i18n';
+import { translateDomSubtreeToEnglish } from '../i18n/enTranslator';
 import { useLifeOS } from '../store/LifeOSContext';
 import type { AppId, Subtask, TaskItem } from '../types/lifeos';
 import { todayIso, validateTaskTitle } from '../utils/lifeOsLogic';
@@ -78,6 +79,29 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [relinking, setRelinking] = useState(false);
   const [notifStatus, setNotifStatus] = useState<NotificationStatus>({});
   const lang = settings.language === 'en' ? 'en' : 'ar';
+
+  useLayoutEffect(() => {
+    if (lang !== 'en') return;
+    const root = document.body;
+    translateDomSubtreeToEnglish(root);
+    let scheduled = false;
+    const obs = new MutationObserver(mutations => {
+      if (scheduled) return;
+      scheduled = true;
+      queueMicrotask(() => {
+        scheduled = false;
+        for (const m of mutations) {
+          if (m.type === 'characterData' && m.target) {
+            translateDomSubtreeToEnglish(m.target);
+          } else if (m.type === 'childList') {
+            for (const node of m.addedNodes) translateDomSubtreeToEnglish(node);
+          }
+        }
+      });
+    });
+    obs.observe(root, { childList: true, subtree: true, characterData: true });
+    return () => obs.disconnect();
+  }, [lang, activeApp]);
   const currentMeta = getAppMeta(activeApp);
   const unreadNotifCount = notifications.filter((n) => n.status === 'upcoming').length;
   const dockIds = settings.dockApps?.length ? settings.dockApps : DEFAULT_DOCK_APPS;

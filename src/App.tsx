@@ -25,7 +25,8 @@ import { ACCENTS, resolveAccent } from './data/accents';
 import { DEMO_DATA, LifeOSProvider, useLifeOS } from './store/LifeOSContext';
 
 function AppRouter({ account }: { account?: string }) {
-  const { activeApp } = useLifeOS();
+  const { activeApp, settings } = useLifeOS();
+  const lang = settings.language === 'en' ? 'en' : 'ar';
 
   const renderApp = () => {
     switch (activeApp) {
@@ -58,7 +59,7 @@ function AppRouter({ account }: { account?: string }) {
     }
   };
 
-  return <Shell><NativeUpdateControl account={account} />{renderApp()}<NotificationGuide /></Shell>;
+  return <Shell key={lang}><NativeUpdateControl account={account} />{renderApp()}<NotificationGuide /></Shell>;
 }
 
 function SharedWorkspaceLink({ account }: { account: GoogleAccount }) {

@@ -2,6 +2,14 @@
 
 > ملاحظة: نُقل سجل التسليم الداخلي من `README.md` إلى هذا الملف حتى تبقى صفحة GitHub الرئيسية (`README.md`) نظيفة وجاهزة للجمهور دون روابط نسخ الويب.
 
+## ملخص التسليم — 24 ديسمبر 2026 (`v0.13.3` / Android `versionCode 37`)
+
+- **ما تم تنفيذه والتحقق منه في `v0.13.3`:**
+  1. بناء محرك ترجمة إنجليزية شامل للتطبيق بالكامل ([enTranslator.ts](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/src/i18n/enTranslator.ts)) وربطه مع [Shell.tsx](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/src/components/Shell.tsx) و[App.tsx](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/src/App.tsx) (`<Shell key={lang}>`) لترجمة **جميع الـ 12 تطبيقًا بالكامل** (الرئيسية، المهام، التقويم، العادات، مكتبتي، PARA، التركيز، المعرفة وSRS، الماليات بجميع تبويباتها: المعاملات وتقارير المصاريف والأقسام والميزانيات والديون، العلاقات، اليوميات، والمزامنة والإعدادات بجميع تبويباتها) بالإضافة إلى القوائم والنوافذ المنبثقة وتلميحات الأدوات والبحث السريع ومركز التنبيهات.
+  2. إجراء فحص آلي حي على المتصفح لكل الصفحات الـ 12 وجميع التبويبات الفرعية والنوافذ في الوضع الإنجليزي (`0` تسربات لواجهة المستخدم) مع التحقق من العودة الفورية النظيفة للغة العربية (`dir="rtl"`, `lang="ar"`) دون أي فقدان.
+  3. نجاح كامل الاختبارات: `tsc --noEmit` (0 أخطاء)، اختبارات `src/` (**74/74**)، واختبارات `platforms/` (**21/21**).
+  4. بناء ونشر `v0.13.3` على جميع المنصات (Cloud Run، Apps Script، Android APK/AAB `versionCode 37`، Windows Setup `.exe` + Portable `.zip`، Linux Arch/AUR `.pkg.tar.zst` + `.deb` + `Flatpak` + `tar.gz`، وإضافة المتصفح) وتحديث GitHub Release `v0.13.3` بدون أي حزم ويب.
+
 ## ملخص التسليم — 24 ديسمبر 2026 (`v0.13.1` / Android `versionCode 35`)
 
 - **ما تم تنفيذه في `v0.13.1`:**
