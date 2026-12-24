@@ -11,7 +11,7 @@ provides=('hz-life-os')
 conflicts=('hz-life-os')
 options=('!strip' '!debug')
 source=("HZ-Life-OS-linux-x86_64-${pkgver}.tar.gz::https://github.com/hassanhozayen38-stack/hz-life-os-next/releases/download/v${pkgver}/HZ-Life-OS-linux-x86_64-${pkgver}.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('976f1cf82c9cebefdbea853d6856d039e0e92c6827c3c375ee3eeb8d620ba7e0')
 
 package() {
   install -dm755 "${pkgdir}/opt/hz-life-os"
