@@ -2,7 +2,17 @@
 
 > ملاحظة: نُقل سجل التسليم الداخلي من `README.md` إلى هذا الملف حتى تبقى صفحة GitHub الرئيسية (`README.md`) نظيفة وجاهزة للجمهور دون روابط نسخ الويب.
 
-## ملخص التسليم — 24 ديسمبر 2026 (`v0.13.0` / Android `versionCode 34`)
+## ملخص التسليم — 24 ديسمبر 2026 (`v0.13.1` / Android `versionCode 35`)
+
+- **ما تم تنفيذه في `v0.13.1`:**
+  1. إزالة أيقونة `HZ Life OS` القديمة المتبقية من اختبار Wine السابق (`~/.local/share/applications/wine/Programs/HZ Life OS.desktop` وأيقوناتها ومجلد `build/windows-smoke-*`).
+  2. استكمال ترجمة القوائم والنوافذ بين العربية والإنجليزية (`Shell.tsx`، `appRegistry.ts`، `SyncSettingsApp.tsx`، `HomeDashboard.tsx`، `NativeUpdateControl.tsx`).
+  3. إخفاء اختصارات لوحة المفاتيح بالكامل على تطبيق المحمول (`Android` والشاشات الضيقة).
+  4. نقل صندوق تحديث التطبيق من أعلى الإعدادات إلى تبويبة منفصلة (`التحديثات` / `Updates`) على المنصات الأصلية، مع إبقاء البانر العلوي ظاهرًا تلقائيًا فقط عند وجود تحديث جديد متاح.
+  5. قارئ PDF ([PdfReader.tsx](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/src/apps/PdfReader.tsx) و[sound.ts](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/src/utils/sound.ts)): الاحتفاظ بمستوى التكبير عند تقليب الصفحات مع استمرار أنميشن طيّ الصفحة ثلاثي الأبعاد، تحويل زر إظهار الشريط إلى أيقونة العين فقط بدون كلمة «الشريط»، وتطوير صوت تقليب الصفحة باستخدام ضجيج وردي متعدد المراحل ليكون واقعيًا وهادئًا.
+  6. حقل الوقت ([DateTimePicker.tsx](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/src/components/DateTimePicker.tsx)): إدخال يدوي مباشر بنظام `AM/PM` على سطح المكتب، وويدجت ساعة تفاعلي (اختيار الساعة أولًا ثم الدقيقة + `AM/PM`) على الموبايل.
+
+## ملخص التسليم السابق — 24 ديسمبر 2026 (`v0.13.0` / Android `versionCode 34`)
 
 - **الطلب الحالي المعتمد من المستخدم:**
   1. بناء جميع النسخ المتبقية ما عدا iOS: **macOS (Apple Silicon + Intel)**، **Windows ARM64**، **Linux ARM64**، وحزم Linux الكاملة (**`.deb`**, **`.rpm` / dnf**, **`AppImage`**, **`AUR PKGBUILD + .SRCINFO`**, **`Flathub manifest`**)، و**إضافة المتصفح (Chrome / Edge Manifest V3)**.

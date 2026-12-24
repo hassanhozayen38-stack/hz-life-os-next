@@ -261,7 +261,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               className="h-9 w-9 sm:w-auto sm:px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-muted dark:hover:bg-strong/80 flex items-center justify-center gap-1.5 text-slate-600 dark:text-slate-300 transition-colors"
             >
               <Search className="w-4 h-4" />
-              <span className="hidden xl:inline text-xs text-slate-500 dark:text-slate-400">بحث...</span>
+              <span className="hidden xl:inline text-xs text-slate-500 dark:text-slate-400">{uiText(lang, 'searchPlaceholder')}</span>
             </button>
 
             <button
@@ -304,7 +304,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               className="h-9 w-9 sm:w-auto sm:px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
-              <span className="hidden sm:inline">إضافة</span>
+              <span className="hidden sm:inline">{uiText(lang, 'quickAdd')}</span>
             </button>
           </div>
         </div>
@@ -487,15 +487,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
           >
             <div className="flex items-center justify-between gap-3 mb-4">
               <div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">كل تطبيقات HZ Life OS</h2>
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">{uiText(lang, 'allAppsTitle')}</h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  انتقل فورًا لأي تطبيق مع الاحتفاظ بنفس البيانات الحية
+                  {uiText(lang, 'allAppsSubtitle')}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setAllAppsOpen(false)}
-                aria-label="إغلاق شبكة التطبيقات"
+                aria-label={lang === 'en' ? 'Close all apps' : 'إغلاق شبكة التطبيقات'}
                 className="w-9 h-9 rounded-lg hover:bg-muted dark:hover:bg-strong flex items-center justify-center"
               >
                 <X className="w-5 h-5" />
@@ -510,7 +510,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     key={app.id}
                     type="button"
                     onClick={() => navigateToApp(app.id)}
-                    className={`p-3.5 rounded-xl border text-right flex flex-col gap-2 transition-colors ${
+                    className={`p-3.5 rounded-xl border ${lang === 'en' ? 'text-left' : 'text-right'} flex flex-col gap-2 transition-colors ${
                       isCurrent
                         ? 'border-sky-500 bg-sky-500/10'
                         : 'border-slate-200 dark:border-slate-800 bg-subtle/70 dark:bg-subtle hover:border-sky-500/50'
@@ -523,9 +523,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       <DynamicIcon name={app.iconName} className="w-5 h-5" />
                     </div>
                     <div>
-                      <div className="text-sm font-bold text-slate-900 dark:text-white">{app.nameAr}</div>
+                      <div className="text-sm font-bold text-slate-900 dark:text-white">{appFullTitle(app, lang)}</div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
-                        {app.shortDesc}
+                        {lang === 'en' ? app.shortDescEn : app.shortDesc}
                       </div>
                     </div>
                   </button>
@@ -534,18 +534,22 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </div>
 
             <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-              <button
-                type="button"
-                onClick={() => {
-                  setAllAppsOpen(false);
-                  setShortcutsOpen(true);
-                }}
-                className="flex items-center gap-1.5 hover:text-sky-500"
-              >
-                <Keyboard className="w-4 h-4" />
-                <span>اختصارات لوحة المفاتيح (?)</span>
-              </button>
-              <span className="text-[11px] text-slate-400">HZ Life OS · شريط المفضّلة الثابت</span>
+              {platform !== 'Android' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAllAppsOpen(false);
+                    setShortcutsOpen(true);
+                  }}
+                  className="hidden sm:flex items-center gap-1.5 hover:text-sky-500"
+                >
+                  <Keyboard className="w-4 h-4" />
+                  <span>{lang === 'en' ? 'Keyboard Shortcuts (?)' : 'اختصارات لوحة المفاتيح (?)'}</span>
+                </button>
+              )}
+              <span className="text-[11px] text-slate-400">
+                {lang === 'en' ? 'HZ Life OS · Favorites Dock' : 'HZ Life OS · شريط المفضّلة الثابت'}
+              </span>
             </div>
           </div>
         </div>
@@ -554,6 +558,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {/* Global Search Modal (Ctrl+K) */}
       {searchOpen && (
         <GlobalSearchModal
+          lang={lang}
           onClose={() => setSearchOpen(false)}
           tasks={tasks}
           notes={notes}
@@ -567,6 +572,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {/* Global Quick Add Modal (Ctrl+N) */}
       {quickAddOpen && (
         <GlobalQuickAddModal
+          lang={lang}
           onClose={() => setQuickAddOpen(false)}
           onAddTask={task => {
             addTask(task);
@@ -598,9 +604,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
           >
             <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-200 dark:border-slate-800">
               <div>
-                <h2 className="text-base font-bold text-slate-900 dark:text-white">مركز التنبيهات</h2>
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">{lang === 'en' ? 'Notification Center' : 'مركز التنبيهات'}</h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  التنبيهات القادمة والحديثة مع فتح السجل المصدر
+                  {lang === 'en' ? 'Upcoming & recent alerts with source quick-open' : 'التنبيهات القادمة والحديثة مع فتح السجل المصدر'}
                 </p>
               </div>
               <button
@@ -765,7 +771,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <div className="space-y-2.5 flex-1">
               {notifications.filter((n) => n.status !== 'done').length === 0 ? (
                 <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-                  لا توجد تنبيهات معلّقة الآن.
+                  {uiText(lang, 'noPendingNotifications')}
                 </div>
               ) : (
                 notifications
@@ -822,8 +828,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Keyboard Shortcuts Modal (?) */}
-      {shortcutsOpen && (
+      {/* Keyboard Shortcuts Modal (?) — desktop only */}
+      {shortcutsOpen && platform !== 'Android' && (
         <div
           className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setShortcutsOpen(false)}
@@ -831,29 +837,38 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="اختصارات لوحة المفاتيح"
+            aria-label={lang === 'en' ? 'Keyboard Shortcuts' : 'اختصارات لوحة المفاتيح'}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-md rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-5 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold">اختصارات الكمبيوتر</h2>
+              <h2 className="text-base font-bold">{lang === 'en' ? 'Keyboard Shortcuts' : 'اختصارات الكمبيوتر'}</h2>
               <button
                 type="button"
                 onClick={() => setShortcutsOpen(false)}
-                aria-label="إغلاق الاختصارات"
+                aria-label={lang === 'en' ? 'Close shortcuts' : 'إغلاق الاختصارات'}
                 className="w-8 h-8 rounded-lg hover:bg-muted dark:hover:bg-strong flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="space-y-2 text-sm">
-              {[
-                ['Ctrl / Cmd + K', 'فتح البحث العام والانتقال بين التطبيقات'],
-                ['Ctrl / Cmd + N', 'إضافة سريعة (مهمة أو فكرة للوارد)'],
-                ['Enter', 'تسجيل المهمة فورًا داخل حقل الإضافة السريعة'],
-                ['?', 'عرض أو إخفاء نافذة الاختصارات'],
-                ['Esc', 'إغلاق أي نافذة أو لوحة تفاصيل مفتوحة'],
-              ].map(([keys, desc]) => (
+              {(lang === 'en'
+                ? [
+                    ['Ctrl / Cmd + K', 'Open global search & switch apps'],
+                    ['Ctrl / Cmd + N', 'Quick add (task or inbox note)'],
+                    ['Enter', 'Save task immediately in Quick Add'],
+                    ['?', 'Show or hide keyboard shortcuts'],
+                    ['Esc', 'Close any open modal or detail panel'],
+                  ]
+                : [
+                    ['Ctrl / Cmd + K', 'فتح البحث العام والانتقال بين التطبيقات'],
+                    ['Ctrl / Cmd + N', 'إضافة سريعة (مهمة أو فكرة للوارد)'],
+                    ['Enter', 'تسجيل المهمة فورًا داخل حقل الإضافة السريعة'],
+                    ['?', 'عرض أو إخفاء نافذة الاختصارات'],
+                    ['Esc', 'إغلاق أي نافذة أو لوحة تفاصيل مفتوحة'],
+                  ]
+              ).map(([keys, desc]) => (
                 <div
                   key={keys}
                   className="flex items-center justify-between gap-3 py-2 border-b border-slate-200/70 dark:border-slate-800 last:border-0"
@@ -914,6 +929,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 }
 
 function GlobalSearchModal({
+  lang,
   onClose,
   tasks,
   notes,
@@ -922,6 +938,7 @@ function GlobalSearchModal({
   people,
   onNavigate,
 }: {
+  lang: 'ar' | 'en';
   onClose: () => void;
   tasks: ReturnType<typeof useLifeOS>['tasks'];
   notes: ReturnType<typeof useLifeOS>['notes'];
@@ -931,6 +948,7 @@ function GlobalSearchModal({
   onNavigate: ReturnType<typeof useLifeOS>['navigateToApp'];
 }) {
   const [q, setQ] = useState('');
+  const en = lang === 'en';
 
   const results = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -938,14 +956,19 @@ function GlobalSearchModal({
 
     for (const app of APP_REGISTRY) {
       if (!term || app.nameAr.toLowerCase().includes(term) || app.nameEn.toLowerCase().includes(term)) {
-        out.push({ id: `app-${app.id}`, title: app.nameAr, subtitle: `تطبيق · ${app.nameEn}`, app: app.id });
+        out.push({
+          id: `app-${app.id}`,
+          title: appFullTitle(app, lang),
+          subtitle: en ? `App · ${app.nameAr}` : `تطبيق · ${app.nameEn}`,
+          app: app.id,
+        });
       }
     }
 
     if (term) {
       for (const t of tasks.filter((x) => !x.deletedAt)) {
         if (t.title.toLowerCase().includes(term) || t.tags.some((tg) => tg.toLowerCase().includes(term))) {
-          out.push({ id: t.id, title: t.title, subtitle: 'مهمة', app: 'tasks', itemId: t.id });
+          out.push({ id: t.id, title: t.title, subtitle: en ? 'Task' : 'مهمة', app: 'tasks', itemId: t.id });
         }
       }
       for (const p of paraItems) {
@@ -955,23 +978,23 @@ function GlobalSearchModal({
       }
       for (const b of books) {
         if (b.title.toLowerCase().includes(term) || b.author.toLowerCase().includes(term) || b.isbn.includes(term)) {
-          out.push({ id: b.id, title: b.title, subtitle: `كتاب · ${b.author}`, app: 'library', itemId: b.id });
+          out.push({ id: b.id, title: b.title, subtitle: `${en ? 'Book' : 'كتاب'} · ${b.author}`, app: 'library', itemId: b.id });
         }
       }
       for (const n of notes.filter((x) => !x.deletedAt)) {
         if (n.title.toLowerCase().includes(term) || n.content.toLowerCase().includes(term)) {
-          out.push({ id: n.id, title: n.title, subtitle: `ملاحظة · ${n.category}`, app: 'knowledge', itemId: n.id });
+          out.push({ id: n.id, title: n.title, subtitle: `${en ? 'Note' : 'ملاحظة'} · ${n.category}`, app: 'knowledge', itemId: n.id });
         }
       }
       for (const per of people) {
         if (per.name.toLowerCase().includes(term)) {
-          out.push({ id: per.id, title: per.name, subtitle: `علاقات · ${per.relation}`, app: 'relationships', itemId: per.id });
+          out.push({ id: per.id, title: per.name, subtitle: `${en ? 'Person' : 'علاقات'} · ${per.relation}`, app: 'relationships', itemId: per.id });
         }
       }
     }
 
     return out.slice(0, 12);
-  }, [q, tasks, notes, books, paraItems, people]);
+  }, [q, tasks, notes, books, paraItems, people, lang, en]);
 
   return (
     <div
@@ -981,7 +1004,7 @@ function GlobalSearchModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="البحث العام في HZ Life OS"
+        aria-label={en ? 'Global Search' : 'البحث العام في HZ Life OS'}
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-xl rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden"
       >
@@ -991,13 +1014,13 @@ function GlobalSearchModal({
             autoFocus
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="ابحث في المهام، الكتب، الملاحظات، PARA، الأشخاص أو افتح تطبيقًا..."
+            placeholder={en ? 'Search tasks, books, notes, PARA, people or open an app...' : 'ابحث في المهام، الكتب، الملاحظات، PARA، الأشخاص أو افتح تطبيقًا...'}
             className="flex-1 bg-transparent text-sm outline-none text-slate-900 dark:text-white placeholder:text-slate-400"
           />
           <button
             type="button"
             onClick={onClose}
-            aria-label="إغلاق البحث"
+            aria-label={en ? 'Close search' : 'إغلاق البحث'}
             className="w-8 h-8 rounded-lg hover:bg-muted dark:hover:bg-strong flex items-center justify-center"
           >
             <X className="w-4 h-4" />
@@ -1007,8 +1030,12 @@ function GlobalSearchModal({
         <div className="max-h-80 overflow-y-auto p-2">
           {results.length === 0 ? (
             <div className="py-10 text-center space-y-1">
-              <div className="text-sm font-medium text-slate-700 dark:text-slate-300">لا توجد نتائج مطابقة لـ «{q}»</div>
-              <p className="text-xs text-slate-500">جرّب البحث باسم كتاب، مشروع، وسم، أو تطبيق.</p>
+              <div className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                {en ? `No results matching "${q}"` : `لا توجد نتائج مطابقة لـ «${q}»`}
+              </div>
+              <p className="text-xs text-slate-500">
+                {en ? 'Try searching for a book, project, tag, or app.' : 'جرّب البحث باسم كتاب، مشروع، وسم، أو تطبيق.'}
+              </p>
             </div>
           ) : (
             results.map((r) => (
@@ -1019,7 +1046,7 @@ function GlobalSearchModal({
                   onNavigate(r.app, { focusItemId: r.itemId });
                   onClose();
                 }}
-                className="w-full text-right px-3 py-2.5 rounded-xl hover:bg-muted dark:hover:bg-strong/80 flex items-center justify-between gap-3 transition-colors"
+                className={`w-full ${en ? 'text-left' : 'text-right'} px-3 py-2.5 rounded-xl hover:bg-muted dark:hover:bg-strong/80 flex items-center justify-between gap-3 transition-colors`}
               >
                 <span className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{r.title}</span>
                 <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0">{r.subtitle}</span>
@@ -1033,18 +1060,21 @@ function GlobalSearchModal({
 }
 
 function GlobalQuickAddModal({
+  lang,
   onClose,
   onAddTask,
   onAddCapture,
   onOpenInbox,
   onStartFocus,
 }: {
+  lang: 'ar' | 'en';
   onClose: () => void;
   onAddTask: (task: Partial<TaskItem> & { title: string }) => void;
   onAddCapture: (text: string) => void;
   onOpenInbox: () => void;
   onStartFocus: () => void;
 }) {
+  const en = lang === 'en';
   const [mode, setMode] = useState<'task' | 'capture'>('task');
   const [text, setText] = useState('');
   const [dueDate, setDueDate] = useState(todayIso);
@@ -1095,7 +1125,7 @@ function GlobalQuickAddModal({
                 mode === 'task' ? 'bg-surface dark:bg-sky-600 text-sky-700 dark:text-white' : 'text-slate-600 dark:text-slate-400'
               }`}
             >
-              مهمة سريعة
+              {en ? 'Quick Task' : 'مهمة سريعة'}
             </button>
             <button
               type="button"
@@ -1104,13 +1134,13 @@ function GlobalQuickAddModal({
                 mode === 'capture' ? 'bg-surface dark:bg-violet-600 text-violet-700 dark:text-white' : 'text-slate-600 dark:text-slate-400'
               }`}
             >
-              ملاحظة سريعة
+              {en ? 'Quick Note' : 'ملاحظة سريعة'}
             </button>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="إغلاق الإضافة السريعة"
+            aria-label={en ? 'Close quick add' : 'إغلاق الإضافة السريعة'}
             className="w-8 h-8 rounded-lg hover:bg-muted dark:hover:bg-strong flex items-center justify-center"
           >
             <X className="w-4 h-4" />
@@ -1119,24 +1149,24 @@ function GlobalQuickAddModal({
 
         <div>
           <label htmlFor="quick-add-input" className="sr-only">
-            العنوان
+            {en ? 'Title' : 'العنوان'}
           </label>
           {mode === 'task' ? <input
             key="task" id="quick-add-input" autoFocus value={text}
             onChange={event => { setText(event.target.value); setError(null); }}
-            placeholder="عنوان المهمة" className="w-full px-3.5 py-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-sky-500"
+            placeholder={en ? 'Task title' : 'عنوان المهمة'} className="w-full px-3.5 py-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-sky-500"
           /> : <textarea
             key="capture" id="quick-add-input" autoFocus value={text} rows={4}
             onChange={event => { setText(event.target.value); setError(null); }}
-            placeholder="اكتب فكرة أو الصق رابطًا" className="w-full px-3.5 py-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-sky-500"
+            placeholder={en ? 'Write an idea or paste a link' : 'اكتب فكرة أو الصق رابطًا'} className="w-full px-3.5 py-3 rounded-xl bg-inset border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-sky-500"
           />}
           {error && <p className="text-xs text-rose-500 mt-1.5">{error}</p>}
         </div>
 
         {mode === 'task' && <div className="space-y-3">
           <TaskDurationField value={duration} change={setDuration} />
-          <label className="flex flex-wrap items-center gap-2 text-xs font-semibold">تاريخ الاستحقاق
-            <DateField aria-label="تاريخ الاستحقاق" value={dueDate} onValueChange={setDueDate}
+          <label className="flex flex-wrap items-center gap-2 text-xs font-semibold">{en ? 'Due Date' : 'تاريخ الاستحقاق'}
+            <DateField aria-label={en ? 'Due Date' : 'تاريخ الاستحقاق'} value={dueDate} onValueChange={setDueDate}
               className="rounded-lg border border-slate-500/30 bg-inset px-2 py-2" />
           </label>
           <TaskReminderFields rows={reminders} change={setReminders} />
@@ -1144,7 +1174,7 @@ function GlobalQuickAddModal({
         </div>}
         <div className="flex flex-wrap items-center justify-between gap-3">
           {mode === 'capture' && (
-            <button type="button" onClick={onOpenInbox} className="text-xs text-sky-600 dark:text-sky-400 underline">افتح صندوق الوارد</button>
+            <button type="button" onClick={onOpenInbox} className="text-xs text-sky-600 dark:text-sky-400 underline">{en ? 'Open Inbox' : 'افتح صندوق الوارد'}</button>
           )}
 
           <div className="flex items-center gap-2">
@@ -1156,13 +1186,13 @@ function GlobalQuickAddModal({
               }}
               className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-muted dark:hover:bg-strong"
             >
-              بدء تركيز سريع
+              {en ? 'Start Quick Focus' : 'بدء تركيز سريع'}
             </button>
             <button
               type="submit"
               className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
             >
-              {mode === 'task' ? 'إضافة المهمة' : 'حفظ الملاحظة'}
+              {mode === 'task' ? (en ? 'Add Task' : 'إضافة المهمة') : (en ? 'Save Note' : 'حفظ الملاحظة')}
             </button>
           </div>
         </div>

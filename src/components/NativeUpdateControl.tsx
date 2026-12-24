@@ -10,7 +10,8 @@ const target: UpdatePlatform | undefined = platform === 'Android' ? 'android'
 type InstallState = 'idle' | 'installing' | 'permission' | 'confirmation' | 'restarting' | 'failed';
 
 export function NativeUpdateControl({ account, settings = false }: { account?: string; settings?: boolean }) {
-  const { connectAccount, pushToast } = useLifeOS();
+  const { connectAccount, pushToast, settings: appSettings } = useLifeOS();
+  const en = appSettings.language === 'en';
   const [installed, setInstalled] = useState('');
   const [release, setRelease] = useState<NativeRelease | null>(null);
   const [status, setStatus] = useState('');
@@ -34,7 +35,7 @@ export function NativeUpdateControl({ account, settings = false }: { account?: s
       if (alive()) {
         setNeedsRelink(false);
         setRelease(result.update);
-        if (manual && !result.update) setStatus('أنت على أحدث إصدار متاح.');
+        if (manual && !result.update) setStatus(en ? 'You are on the latest available version.' : 'أنت على أحدث إصدار متاح.');
       }
     } catch (error) {
       const classified = classifySyncError(error);
@@ -143,24 +144,30 @@ export function NativeUpdateControl({ account, settings = false }: { account?: s
   }, [release]);
 
   if (!target || (!settings && !release)) return null;
-  return <section aria-label="تحديث التطبيق" className="mb-4 rounded-2xl border border-border bg-surface p-4">
+  return <section aria-label={en ? 'App Updates' : 'تحديث التطبيق'} className="mb-4 rounded-2xl border border-border bg-surface p-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <p className="font-semibold">{release ? `تحديث HZ Life OS ${release.version} متاح` : 'تحديث التطبيق'}</p>
-        {installed && <p className="text-sm opacity-70">الإصدار المثبّت <bdi>{installed}</bdi></p>}
+        <p className="font-semibold">
+          {release
+            ? (en ? `HZ Life OS ${release.version} update is available` : `تحديث HZ Life OS ${release.version} متاح`)
+            : (en ? 'App Updates' : 'تحديث التطبيق')}
+        </p>
+        {installed && <p className="text-sm opacity-70">{en ? 'Installed version' : 'الإصدار المثبّت'} <bdi>{installed}</bdi></p>}
       </div>
       <div className="flex flex-wrap gap-2">
         {needsRelink && account && <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 px-3 py-2 text-white disabled:opacity-60" disabled={relinking} onClick={() => void handleRelink()}>
-          {relinking ? 'جارٍ التجديد…' : 'تجديد ربط Google'}
+          {relinking ? (en ? 'Renewing…' : 'جارٍ التجديد…') : (en ? 'Reconnect Google' : 'تجديد ربط Google')}
         </button>}
         {release && <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-3 py-2 text-white disabled:opacity-60" disabled={installing || systemInstall} onClick={() => void install()}>
-          <Download size={17} /> {installing || systemInstall ? 'جارٍ التحديث…' : 'تنزيل وتثبيت التحديث'}
+          <Download size={17} /> {installing || systemInstall ? (en ? 'Updating…' : 'جارٍ التحديث…') : (en ? 'Download & Install Update' : 'تنزيل وتثبيت التحديث')}
         </button>}
         {settings && account && <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-muted px-3 py-2 disabled:opacity-60" disabled={checking || installing || systemInstall || relinking} onClick={() => void check(true)}>
-          <RefreshCw size={17} /> فحص التحديثات
+          <RefreshCw size={17} /> {en ? 'Check for Updates' : 'فحص التحديثات'}
         </button>}
       </div>
     </div>
-    <p role="status" className="text-sm opacity-80">{status || (settings && !account ? 'سجّل الدخول بحساب Google لتنزيل تحديثات GitHub الخاصة.' : '')}</p>
+    <p role="status" className="text-sm opacity-80">
+      {status || (settings && !account ? (en ? 'Sign in with Google to download private GitHub updates.' : 'سجّل الدخول بحساب Google لتنزيل تحديثات GitHub الخاصة.') : '')}
+    </p>
   </section>;
 }

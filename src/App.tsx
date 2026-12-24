@@ -58,7 +58,7 @@ function AppRouter({ account }: { account?: string }) {
     }
   };
 
-  return <Shell><NativeUpdateControl account={account} settings={activeApp === 'settings'} />{renderApp()}<NotificationGuide /></Shell>;
+  return <Shell><NativeUpdateControl account={account} />{renderApp()}<NotificationGuide /></Shell>;
 }
 
 function SharedWorkspaceLink({ account }: { account: GoogleAccount }) {

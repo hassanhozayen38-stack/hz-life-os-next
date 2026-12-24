@@ -1,4 +1,5 @@
 import { openNotificationGuide } from '../components/NotificationGuide';
+import { NativeUpdateControl } from '../components/NativeUpdateControl';
 import { DynamicIcon, HzLogoMark } from '../components/BrandMark';
 import { ColorField } from '../components/ColorPicker';
 import { OnboardingTour } from '../components/OnboardingTour';
@@ -82,10 +83,11 @@ export function SyncSettingsApp() {
     pushToast,
   } = useLifeOS();
 
-  const [tab, setTab] = useState<'sync' | 'vault' | 'preferences' | 'widgets' | 'trash'>('sync');
+  const [tab, setTab] = useState<'sync' | 'vault' | 'preferences' | 'updates' | 'widgets' | 'trash'>('sync');
   const [replayTour, setReplayTour] = useState(false);
   const [vaultPathInfo, setVaultPathInfo] = useState<{ path: string; base: string; isCustom: boolean } | null>(null);
   const isDesktop = platform === 'Linux' || platform === 'Windows';
+  const hasNativeUpdates = platform === 'Android' || platform === 'Linux' || platform === 'Windows';
   const scopeKey = account ? account.id + (window.hzGoogle?.shared ? ':shared' : '') : 'local';
   React.useEffect(() => {
     if (!isDesktop) return;
@@ -322,6 +324,7 @@ export function SyncSettingsApp() {
           ['sync', uiText(lang, 'tabSync')],
           ['vault', uiText(lang, 'tabVault')],
           ['preferences', uiText(lang, 'tabCustomize')],
+          ...(hasNativeUpdates ? [['updates', uiText(lang, 'tabUpdates')] as const] : []),
           ['widgets', uiText(lang, 'tabWidgets')],
           ['trash', `${uiText(lang, 'tabTrash')} (${totalTrash})`],
         ] as const).map(([id, label]) => (
@@ -338,6 +341,13 @@ export function SyncSettingsApp() {
         ))}
       </div>
 
+      {/* TAB: Dedicated App Updates tab on native platforms */}
+      {tab === 'updates' && hasNativeUpdates && (
+        <div className="max-w-2xl">
+          <NativeUpdateControl account={account?.id} settings />
+        </div>
+      )}
+
       {/* TAB 1: Google Link Flow, Status, Offline/Errors/Conflicts & Devices */}
       {tab === 'sync' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -349,10 +359,14 @@ export function SyncSettingsApp() {
                 </div>
                 <div>
                   <h2 className="text-base font-bold">
-                    {sync.connected ? `مرتبط بـ ${sync.email}` : 'ربط مساحة العمل بحساب Google'}
+                    {sync.connected
+                      ? (lang === 'en' ? `Connected to ${sync.email}` : `مرتبط بـ ${sync.email}`)
+                      : (lang === 'en' ? 'Connect workspace to Google' : 'ربط مساحة العمل بحساب Google')}
                   </h2>
                   <p className="text-xs text-slate-500">
-                    المساحة: {sync.workspaceName} · الوجهة: {sync.driveFolder}
+                    {lang === 'en'
+                      ? `Workspace: ${sync.workspaceName} · Folder: ${sync.driveFolder}`
+                      : `المساحة: ${sync.workspaceName} · الوجهة: ${sync.driveFolder}`}
                   </p>
                 </div>
               </div>
@@ -363,7 +377,7 @@ export function SyncSettingsApp() {
                   onClick={handleConnect} disabled={busy}
                   className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shrink-0"
                 >
-                  ربط حساب Google
+                  {lang === 'en' ? 'Connect Google Account' : 'ربط حساب Google'}
                 </button>
               ) : (
                 <button
@@ -373,7 +387,7 @@ export function SyncSettingsApp() {
                   className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${sync.syncing ? 'animate-spin' : ''}`} />
-                  <span>{sync.syncing ? 'جارٍ المزامنة...' : 'مزامنة الآن'}</span>
+                  <span>{sync.syncing ? (lang === 'en' ? 'Syncing...' : 'جارٍ المزامنة...') : (lang === 'en' ? 'Sync Now' : 'مزامنة الآن')}</span>
                 </button>
               )}
             </div>
@@ -381,16 +395,16 @@ export function SyncSettingsApp() {
             {/* Live Sync Status Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
               <div className="p-3 rounded-xl bg-subtle border border-slate-200/80 dark:border-slate-800">
-                <div className="text-slate-500">آخر نجاح</div>
+                <div className="text-slate-500">{lang === 'en' ? 'Last Synced' : 'آخر نجاح'}</div>
                 <div className="font-semibold mt-1">{sync.lastSyncAt}</div>
               </div>
               <div className="p-3 rounded-xl bg-subtle border border-slate-200/80 dark:border-slate-800">
-                <div className="text-slate-500">تعديلات معلّقة</div>
+                <div className="text-slate-500">{lang === 'en' ? 'Pending Changes' : 'تعديلات معلّقة'}</div>
                 <div className="font-mono-num font-bold text-base mt-0.5">{sync.pendingCount}</div>
               </div>
               <div className="p-3 rounded-xl bg-subtle border border-slate-200/80 dark:border-slate-800">
-                <div className="text-slate-500">وضع الشبكة</div>
-                <div className="font-semibold mt-1">{sync.offline ? 'أوفلاين محلي' : 'متصل'}</div>
+                <div className="text-slate-500">{lang === 'en' ? 'Network Status' : 'وضع الشبكة'}</div>
+                <div className="font-semibold mt-1">{sync.offline ? (lang === 'en' ? 'Offline (Local)' : 'أوفلاين محلي') : (lang === 'en' ? 'Online' : 'متصل')}</div>
               </div>
             </div>
 
@@ -574,19 +588,19 @@ export function SyncSettingsApp() {
             <div className="flex items-center gap-2.5">
               <FolderSync className="w-5 h-5 text-violet-400" />
               <div>
-                <h2 className="text-sm font-bold">ملفات Markdown المحلية والسحابية</h2>
-                <p className="text-xs text-slate-500">{snapshot.files.length} ملفات</p>
+                <h2 className="text-sm font-bold">{lang === 'en' ? 'Local & Cloud Markdown Files' : 'ملفات Markdown المحلية والسحابية'}</h2>
+                <p className="text-xs text-slate-500">{lang === 'en' ? `${snapshot.files.length} files` : `${snapshot.files.length} ملفات`}</p>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
               <button className="px-3 py-2 rounded-xl bg-sky-600 text-white text-xs" onClick={() => void act(attachFolder)}>
-                {platform === 'Web' ? 'اختيار مجلد Markdown' : 'فتح مجلد Markdown'}
+                {platform === 'Web' ? (lang === 'en' ? 'Select Markdown Folder' : 'اختيار مجلد Markdown') : (lang === 'en' ? 'Open Markdown Folder' : 'فتح مجلد Markdown')}
               </button>
-              <button className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs" onClick={() => void act(reloadFolder, 'تمت مراجعة ملفات Markdown')}>
-                إعادة قراءة بعد تعديل خارجي / AI
+              <button className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs" onClick={() => void act(reloadFolder, lang === 'en' ? 'Markdown files reloaded' : 'تمت مراجعة ملفات Markdown')}>
+                {lang === 'en' ? 'Reload External Changes' : 'إعادة قراءة بعد تعديل خارجي / AI'}
               </button>
               <label className="px-3 py-2 rounded-xl border border-violet-500/40 text-violet-500 text-xs cursor-pointer">
-                استيراد ملفات أو استعادة نسخة
+                {lang === 'en' ? 'Import Files or Backup' : 'استيراد ملفات أو استعادة نسخة'}
                 <input type="file" accept=".md,.jpg,.json" multiple disabled={transferring} className="sr-only" onChange={event => {
                   const files = event.currentTarget.files;
                   if (files?.length) void act(() => importFiles(files));
@@ -650,7 +664,7 @@ export function SyncSettingsApp() {
       {tab === 'preferences' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-4">
-            <h2 className="text-sm font-bold">الهوية، المظهر وإمكانية الوصول</h2>
+            <h2 className="text-sm font-bold">{lang === 'en' ? 'Identity, Appearance & Accessibility' : 'الهوية، المظهر وإمكانية الوصول'}</h2>
 
             <fieldset className="space-y-3 py-2 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center justify-between gap-2">
@@ -873,8 +887,10 @@ export function SyncSettingsApp() {
 
             <div className="flex items-center justify-between text-xs py-2 border-b border-slate-100 dark:border-slate-800">
               <div>
-                <div className="font-semibold">المظهر</div>
-                <div className="text-slate-500 dark:text-slate-400">يتدرّج لون الخلفية والبطاقات حسب الوضع المختار</div>
+                <div className="font-semibold">{lang === 'en' ? 'Theme' : 'المظهر'}</div>
+                <div className="text-slate-500 dark:text-slate-400">
+                  {lang === 'en' ? 'Adapts surface and card colors to your selected mode' : 'يتدرّج لون الخلفية والبطاقات حسب الوضع المختار'}
+                </div>
               </div>
               <div className="flex gap-1 p-1 rounded-lg bg-muted">
                 <button
@@ -883,7 +899,7 @@ export function SyncSettingsApp() {
                   onClick={() => updateSettings({ theme: 'dark' })}
                   className={`px-3 py-1 rounded ${settings.theme === 'dark' ? 'bg-sky-600 text-white font-semibold' : ''}`}
                 >
-                  داكن
+                  {lang === 'en' ? 'Dark' : 'داكن'}
                 </button>
                 <button
                   type="button"
@@ -891,21 +907,21 @@ export function SyncSettingsApp() {
                   onClick={() => updateSettings({ theme: 'light' })}
                   className={`px-3 py-1 rounded ${settings.theme === 'light' ? 'bg-sky-600 text-white font-semibold' : ''}`}
                 >
-                  فاتح
+                  {lang === 'en' ? 'Light' : 'فاتح'}
                 </button>
               </div>
             </div>
 
             <div className="flex items-center justify-between text-xs py-2 border-b border-slate-100 dark:border-slate-800">
               <div>
-                <div className="font-semibold">حجم الخط</div>
-                <div className="text-slate-500">تكييف مريح للويب ولينكس وأندرويد</div>
+                <div className="font-semibold">{lang === 'en' ? 'Font Size' : 'حجم الخط'}</div>
+                <div className="text-slate-500">{lang === 'en' ? 'Comfortable scaling across Desktop & Mobile' : 'تكييف مريح للويب ولينكس وأندرويد'}</div>
               </div>
               <div className="flex gap-1 p-1 rounded-lg bg-muted">
                 {([
-                  ['small', 'مضغوط'],
-                  ['normal', 'قياسي'],
-                  ['large', 'مريح'],
+                  ['small', lang === 'en' ? 'Compact' : 'مضغوط'],
+                  ['normal', lang === 'en' ? 'Default' : 'قياسي'],
+                  ['large', lang === 'en' ? 'Large' : 'مريح'],
                 ] as const).map(([sc, label]) => (
                   <button
                     key={sc}
@@ -921,20 +937,20 @@ export function SyncSettingsApp() {
 
             {[
               {
-                label: 'تقليل الحركة (Reduced Motion)',
-                desc: 'تعطيل الانتقالات السريعة والحركات لتجربة هادئة',
+                label: lang === 'en' ? 'Reduced Motion' : 'تقليل الحركة (Reduced Motion)',
+                desc: lang === 'en' ? 'Disable fast transitions and animations for a calmer feel' : 'تعطيل الانتقالات السريعة والحركات لتجربة هادئة',
                 val: settings.reducedMotion,
                 toggle: () => updateSettings({ reducedMotion: !settings.reducedMotion }),
               },
               {
-                label: 'أصوات HZ Life OS التفاعلية',
-                desc: 'نغمة خفيفة عند إكمال المهام والعادات وانتهاء التركيز',
+                label: lang === 'en' ? 'Interactive Sounds' : 'أصوات HZ Life OS التفاعلية',
+                desc: lang === 'en' ? 'Subtle tones when completing tasks, habits & Pomodoro' : 'نغمة خفيفة عند إكمال المهام والعادات وانتهاء التركيز',
                 val: settings.soundEnabled,
                 toggle: () => updateSettings({ soundEnabled: !settings.soundEnabled }),
               },
               {
-                label: 'إخفاء الماليات والمعلومات الخاصة افتراضيًا',
-                desc: 'تُخفى الأرقام في الرئيسية والويدجت والإشعارات حتى تضغط إظهار',
+                label: lang === 'en' ? 'Hide Finances & Private Data by Default' : 'إخفاء الماليات والمعلومات الخاصة افتراضيًا',
+                desc: lang === 'en' ? 'Masks amounts on Home, widgets & notifications until revealed' : 'تُخفى الأرقام في الرئيسية والويدجت والإشعارات حتى تضغط إظهار',
                 val: settings.privacyHidden,
                 toggle: () => updateSettings({ privacyHidden: !settings.privacyHidden }),
               },
@@ -954,7 +970,7 @@ export function SyncSettingsApp() {
                     row.val ? 'bg-sky-600 text-white' : 'bg-strong text-slate-600 dark:text-slate-300'
                   }`}
                 >
-                  {row.val ? 'مفعّل' : 'مغلق'}
+                  {row.val ? (lang === 'en' ? 'On' : 'مفعّل') : (lang === 'en' ? 'Off' : 'مغلق')}
                 </button>
               </div>
             ))}
@@ -964,20 +980,24 @@ export function SyncSettingsApp() {
           <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-4">
             <h2 className="text-sm font-bold flex items-center gap-2">
               <Shield className="w-4 h-4 text-sky-500" />
-              <span>معاينة حالات النظام (التحميل، عدم الاتصال، الخطأ)</span>
+              <span>{lang === 'en' ? 'System States Preview (Loading, Offline, Error)' : 'معاينة حالات النظام (التحميل، عدم الاتصال، الخطأ)'}</span>
             </h2>
             <p className="text-xs text-slate-500 leading-relaxed">
-              جرّب كيف يتعامل HZ Life OS بصريًا مع حالات التحميل أو انقطاع الشبكة أو أخطاء المزامنة في أي نسخة تصميم.
+              {lang === 'en'
+                ? 'Preview how HZ Life OS visually handles loading skeletons, offline mode, or sync errors.'
+                : 'جرّب كيف يتعامل HZ Life OS بصريًا مع حالات التحميل أو انقطاع الشبكة أو أخطاء المزامنة في أي نسخة تصميم.'}
             </p>
-            <button type="button" className="px-3 py-2 rounded-lg bg-sky-600 text-white text-xs" onClick={openNotificationGuide}>إعداد الإشعارات</button>
+            <button type="button" className="px-3 py-2 rounded-lg bg-sky-600 text-white text-xs" onClick={openNotificationGuide}>
+              {lang === 'en' ? 'Notification Settings' : 'إعداد الإشعارات'}
+            </button>
             {platform === 'Linux' && <label className="flex gap-2 text-xs"><input type="checkbox" checked={settings.linuxTrayEnabled}
-              onChange={event => updateSettings({ linuxTrayEnabled: event.target.checked })} /> تابع المزامنة والتنبيهات من Tray عند إغلاق النافذة</label>}
+              onChange={event => updateSettings({ linuxTrayEnabled: event.target.checked })} /> {lang === 'en' ? 'Keep syncing and sending reminders from System Tray after closing window' : 'تابع المزامنة والتنبيهات من Tray عند إغلاق النافذة'}</label>}
             <div className="grid grid-cols-2 gap-2.5 text-xs">
               {([
-                ['normal', 'الحالة الطبيعية', CheckCircle2],
-                ['loading', 'حالة التحميل (Skeleton)', HardDrive],
-                ['offline', 'حالة عدم الاتصال (Offline)', WifiOff],
-                ['error', 'حالة خطأ الشبكة', AlertTriangle],
+                ['normal', lang === 'en' ? 'Normal State' : 'الحالة الطبيعية', CheckCircle2],
+                ['loading', lang === 'en' ? 'Loading (Skeleton)' : 'حالة التحميل (Skeleton)', HardDrive],
+                ['offline', lang === 'en' ? 'Offline State' : 'حالة عدم الاتصال (Offline)', WifiOff],
+                ['error', lang === 'en' ? 'Network Error' : 'حالة خطأ الشبكة', AlertTriangle],
               ] as const).map(([stateKey, label, Icon]) => (
                 <button
                   key={stateKey}
@@ -1092,20 +1112,20 @@ export function SyncSettingsApp() {
         <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-surface p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-base font-bold">
-              <Trash2 className="size-4 text-slate-400" /> {debtTrash ? 'سلة الديون' : 'السلة والاستعادة'}
+              <Trash2 className="size-4 text-slate-400" /> {debtTrash ? (lang === 'en' ? 'Debt Trash' : 'سلة الديون') : (lang === 'en' ? 'Trash & Restore' : 'السلة والاستعادة')}
             </h2>
             {debtTrash && <button type="button" className="rounded-lg bg-subtle px-3 py-2 text-xs"
-              onClick={() => navigateToApp('finances', { focusItemId: 'debts' })}>الرجوع للديون</button>}
+              onClick={() => navigateToApp('finances', { focusItemId: 'debts' })}>{lang === 'en' ? 'Back to Debts' : 'الرجوع للديون'}</button>}
             {visibleTrash.length > 0 && (
               <button type="button" className="px-3 py-2 rounded-lg border border-rose-600/35 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-500/10"
                 onClick={() => setPurge({ items: visibleTrash, all: true })}>
-                {debtTrash ? 'إفراغ سلة الديون' : 'إفراغ السلة'}
+                {debtTrash ? (lang === 'en' ? 'Empty Debt Trash' : 'إفراغ سلة الديون') : (lang === 'en' ? 'Empty Trash' : 'إفراغ السلة')}
               </button>
             )}
           </div>
 
           {visibleTrash.length === 0 ? (
-            <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">السلة فارغة حاليًا.</p>
+            <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">{lang === 'en' ? 'Trash is empty.' : 'السلة فارغة حاليًا.'}</p>
           ) : (
             <ul className="space-y-2">
               {visibleTrash.map(({ file, title, record }, index) => (

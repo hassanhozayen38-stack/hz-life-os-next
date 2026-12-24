@@ -25,24 +25,58 @@ export function playLifeOsSound(cue: SoundCue, enabled: boolean): void {
   try {
     const now = ctx.currentTime;
     if (cue === 'paper') {
-      const duration = 0.22;
-      const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * duration), ctx.sampleRate);
-      const samples = buffer.getChannelData(0);
-      for (let i = 0; i < samples.length; i++) {
-        const t = i / samples.length;
-        samples[i] = (Math.random() * 2 - 1) * (0.7 + 0.3 * Math.cos(t * 79)) * Math.sin(Math.PI * t) ** 1.5;
+      // Realistic multi-stage book page flip: soft pink-filtered paper lift + airy arc + gentle settle
+      const sr = ctx.sampleRate;
+      const duration = 0.34;
+      const len = Math.floor(sr * duration);
+      const buffer = ctx.createBuffer(1, len, sr);
+      const out = buffer.getChannelData(0);
+
+      // Paul Kellet pink-noise filter for natural organic paper fiber texture (no harsh white-noise hiss)
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < len; i++) {
+        const t = i / len;
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        const pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.095;
+        b6 = white * 0.115926;
+
+        // 3 natural physical envelopes: finger lift (0..0.18), smooth page sweep (0.12..0.78), soft paper settle (0.72..1.0)
+        const lift = t < 0.2 ? Math.sin((t / 0.2) * Math.PI) * 0.42 : 0;
+        const sweep = t > 0.1 && t < 0.82 ? Math.sin(((t - 0.1) / 0.72) * Math.PI) ** 1.35 * 1.0 : 0;
+        const settle = t > 0.7 ? Math.sin(((t - 0.7) / 0.3) * Math.PI) ** 1.8 * 0.48 : 0;
+        out[i] = pink * (lift + sweep + settle);
       }
-      const paper = ctx.createBufferSource();
-      const filter = ctx.createBiquadFilter();
+
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+
+      // Warm resonant paper-body bandpass + gentle high-frequency rolloff
+      const body = ctx.createBiquadFilter();
+      body.type = 'bandpass';
+      body.frequency.setValueAtTime(1650, now);
+      body.frequency.exponentialRampToValueAtTime(1150, now + 0.11);
+      body.frequency.exponentialRampToValueAtTime(520, now + duration);
+      body.Q.value = 0.85;
+
+      const soften = ctx.createBiquadFilter();
+      soften.type = 'lowpass';
+      soften.frequency.setValueAtTime(2800, now);
+      soften.frequency.exponentialRampToValueAtTime(1200, now + duration);
+
       const volume = ctx.createGain();
-      paper.buffer = buffer;
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(3200, now);
-      filter.frequency.exponentialRampToValueAtTime(950, now + duration);
-      filter.Q.value = 0.65;
-      volume.gain.value = 0.22;
-      paper.connect(filter).connect(volume).connect(ctx.destination);
-      paper.start(now);
+      volume.gain.setValueAtTime(0.001, now);
+      volume.gain.linearRampToValueAtTime(0.32, now + 0.045);
+      volume.gain.setValueAtTime(0.32, now + 0.22);
+      volume.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      src.connect(body).connect(soften).connect(volume).connect(ctx.destination);
+      src.start(now);
       return;
     }
     const osc = ctx.createOscillator();

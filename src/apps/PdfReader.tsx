@@ -272,7 +272,7 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
     if (target < 1 || target > pdf.numPages) return;
     pendingEntryEdge.current = direction >= 0 ? 'right' : 'left';
     playLifeOsSound('paper', turnSound);
-    if (viewRef.current.scale > 1 || reducedMotion()) {
+    if (reducedMotion()) {
       jump(target);
       return;
     }
@@ -307,9 +307,15 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
 
   useLayoutEffect(() => {
     if (!readyPage || !stage.current) return;
+    const keepScale = Math.max(1, Math.min(4, viewRef.current.scale));
     const frameW = pageFrame.current?.clientWidth || stage.current.clientWidth;
-    const startX = spreadEntryX(stage.current.clientWidth, 1, spreadFitActive, pendingEntryEdge.current, frameW);
-    const next = { scale: 1, x: startX, y: 0 };
+    const frameH = pageFrame.current?.clientHeight || stage.current.clientHeight;
+    const { boundX, boundY } = spreadBounds(stage.current.clientWidth, stage.current.clientHeight, keepScale, spreadFitActive, frameW, frameH);
+    const startX = spreadFitActive
+      ? spreadEntryX(stage.current.clientWidth, keepScale, true, pendingEntryEdge.current, frameW)
+      : Math.max(-boundX, Math.min(boundX, viewRef.current.x));
+    const startY = keepScale > 1 ? boundY : 0;
+    const next = { scale: keepScale, x: startX, y: startY };
     viewRef.current = next;
     setView(next);
   }, [readyPage, spreadFitActive, viewport.width, viewport.height, fullscreen]);
@@ -389,7 +395,7 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
       }
       const edgeDir = edgeOverscrollDirection(position.x, boundX, stepDx);
       if (edgeDir !== 0 && Math.abs(stepDx) >= Math.abs(stepDy) * 0.8) {
-        if (position.scale <= 1 && spreadFitRef.current && readyPage + edgeDir >= 1 && readyPage + edgeDir <= pdf.numPages) {
+        if (readyPage + edgeDir >= 1 && readyPage + edgeDir <= pdf.numPages) {
           pendingEntryEdge.current = edgeDir > 0 ? 'right' : 'left';
           edgeTurnStart.current = { x: before.x, y: before.y, started: event.timeStamp, direction: edgeDir };
           const progress = reducedMotion() ? 0 : pageTurnProgress(Math.abs(stepDx), frameW);
@@ -581,10 +587,9 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
           type="button"
           onClick={() => setHideToolbar(false)}
           aria-label="إظهار شريط القراءة"
-          className="fixed top-2.5 left-2.5 z-[90] inline-flex items-center gap-1 rounded-full bg-slate-950/55 hover:bg-slate-950/80 text-white backdrop-blur-md px-2.5 py-1.5 text-[11px] font-medium shadow-md transition"
+          className="fixed top-2.5 left-2.5 z-[90] inline-flex items-center justify-center size-9 rounded-full bg-slate-950/55 hover:bg-slate-950/80 text-white backdrop-blur-md shadow-md transition"
         >
-          <Eye className="size-3.5" />
-          <span>الشريط</span>
+          <Eye className="size-4" />
         </button>
       )}
       {(!fullscreen || !hideToolbar) && (
@@ -685,7 +690,10 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
                 className="absolute inset-0 size-full object-contain bg-white rounded-sm"
                 ref={previewCanvas}
                 aria-hidden="true"
-                style={{ visibility: visibleTurn ? 'visible' : 'hidden' }}
+                style={{
+                  visibility: visibleTurn ? 'visible' : 'hidden',
+                  transform: !spreadFitActive && view.scale > 1 ? `translate(${view.x}px, ${view.y}px) scale(${view.scale})` : undefined,
+                }}
               />
               <div
                 className={spreadFitActive ? 'absolute top-0 bottom-0 -left-1/2 w-[200%]' : 'absolute inset-0'}
@@ -702,7 +710,10 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
                 className="absolute inset-0 size-full pointer-events-none"
                 ref={curl}
                 aria-hidden="true"
-                style={{ visibility: visibleTurn ? 'visible' : 'hidden' }}
+                style={{
+                  visibility: visibleTurn ? 'visible' : 'hidden',
+                  transform: !spreadFitActive && view.scale > 1 ? `translate(${view.x}px, ${view.y}px) scale(${view.scale})` : undefined,
+                }}
               />
               {cropMode && <div aria-label="تحديد جزء من الصفحة" className="absolute inset-0 cursor-crosshair touch-none"
                 onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); start.current = point(event); setCrop(undefined); }}

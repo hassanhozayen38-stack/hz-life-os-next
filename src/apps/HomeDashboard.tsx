@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { DynamicIcon } from '../components/BrandMark';
 import { APP_REGISTRY } from '../data/appRegistry';
+import { appFullTitle } from '../i18n';
 import { useLifeOS } from '../store/LifeOSContext';
 import type { AppId, PriorityLevel } from '../types/lifeos';
 import {
@@ -670,16 +671,18 @@ export function HomeDashboard() {
   // =========================================================================
   // VARIANT 1: FAVORITES DOCK DASHBOARD ("مساحتي اليوم")
   // =========================================================================
+  const lang = settings.language === 'en' ? 'en' : 'ar';
+  const en = lang === 'en';
   return (
     <div className="space-y-6">
       {/* Header Row with Date, Quick Add, and Customize Cards button */}
       <section className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-sky-600 dark:text-sky-400">
-            {dateLabel} · {upcomingNotifs} تنبيهات قادمة
+            {dateLabel} · {en ? `${upcomingNotifs} upcoming alerts` : `${upcomingNotifs} تنبيهات قادمة`}
           </p>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-0.5">
-            مساحتي اليوم
+            {en ? 'My Space Today' : 'مساحتي اليوم'}
           </h1>
         </div>
 
@@ -691,8 +694,8 @@ export function HomeDashboard() {
                 setQuickTaskTitle(e.target.value);
                 setQuickTaskErr(null);
               }}
-              placeholder="إضافة مهمة سريعة لليوم (Enter)..."
-              aria-label="إضافة مهمة سريعة لليوم"
+              placeholder={en ? 'Quick add a task for today (Enter)...' : 'إضافة مهمة سريعة لليوم (Enter)...'}
+              aria-label={en ? 'Quick add a task for today' : 'إضافة مهمة سريعة لليوم'}
               className="flex-1 min-w-0 sm:w-72 h-10 px-3.5 rounded-xl bg-surface border border-slate-200 dark:border-slate-800 text-sm outline-none focus:border-sky-500"
             />
             <button
@@ -700,7 +703,7 @@ export function HomeDashboard() {
               className="h-10 px-3.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
-              <span>أضف</span>
+              <span>{en ? 'Add' : 'أضف'}</span>
             </button>
           </form>
 
@@ -714,7 +717,7 @@ export function HomeDashboard() {
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>تخصيص البطاقات</span>
+            <span>{en ? 'Customize Cards' : 'تخصيص البطاقات'}</span>
           </button>
         </div>
       </section>
@@ -724,13 +727,13 @@ export function HomeDashboard() {
       {customizing && (
         <section className="p-4 rounded-2xl border border-sky-500/35 bg-sky-500/5 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold">اختر البطاقات الظاهرة في «مساحتي اليوم»</span>
+            <span className="text-sm font-semibold">{en ? 'Choose cards shown on Today' : 'اختر البطاقات الظاهرة في «مساحتي اليوم»'}</span>
             <button
               type="button"
               onClick={() => setCustomizing(false)}
               className="text-xs text-sky-600 dark:text-sky-400 font-semibold"
             >
-              تم
+              {en ? 'Done' : 'تم'}
             </button>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -757,7 +760,7 @@ export function HomeDashboard() {
       )}
 
       {/* Quick App Shortcuts Row */}
-      <section aria-label="اختصارات التطبيقات الأساسية" className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+      <section aria-label={en ? 'Core App Shortcuts' : 'اختصارات التطبيقات الأساسية'} className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
         {(['tasks', 'calendar', 'para', 'focus', 'knowledge', 'finances'] as AppId[]).map((appId) => {
           const meta = APP_REGISTRY.find((a) => a.id === appId)!;
           return (
@@ -773,7 +776,7 @@ export function HomeDashboard() {
               >
                 <DynamicIcon name={meta.iconName} className="w-4 h-4" />
               </div>
-              <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">{meta.nameAr}</span>
+              <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">{appFullTitle(meta, lang)}</span>
             </button>
           );
         })}
@@ -782,8 +785,8 @@ export function HomeDashboard() {
       {/* SECTION A: Immediate Action Cards (Clear visual distinction: bright border accent & action buttons) */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold text-sky-600 dark:text-sky-400">إجراءات فورية لليوم</h2>
-          <span className="text-xs text-slate-500">يمكن تنفيذها مباشرة من الرئيسية</span>
+          <h2 className="text-xs font-semibold text-sky-600 dark:text-sky-400">{en ? 'Immediate Actions for Today' : 'إجراءات فورية لليوم'}</h2>
+          <span className="text-xs text-slate-500">{en ? 'Actionable directly from Home' : 'يمكن تنفيذها مباشرة من الرئيسية'}</span>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
@@ -794,7 +797,7 @@ export function HomeDashboard() {
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-bold flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-sky-500" />
-                    <span>مهام اليوم</span>
+                    <span>{en ? "Today's Tasks" : 'مهام اليوم'}</span>
                     <span className="text-xs font-mono-num text-slate-500">
                       ({doneTodayTasks}/{todayTasks.length})
                     </span>
@@ -804,7 +807,7 @@ export function HomeDashboard() {
                     onClick={() => navigateToApp('tasks')}
                     className="text-xs text-sky-600 dark:text-sky-400 hover:underline"
                   >
-                    عرض الكل
+                    {en ? 'View All' : 'عرض الكل'}
                   </button>
                 </div>
 
