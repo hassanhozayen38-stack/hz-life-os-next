@@ -22,8 +22,8 @@ SFX_MOD="$SFX_CACHE/7zSD.sfx"
 
 if [ ! -f "$SFX_MOD" ]; then
   echo "Downloading official 7-Zip LZMA SDK SFX module..."
-  LZMA_7Z="$SFX_CACHE/lzma2409.7z"
-  curl -fSL --retry 3 "https://www.7-zip.org/a/lzma2409.7z" -o "$LZMA_7Z"
+  LZMA_7Z="$SFX_CACHE/lzma2606.7z"
+  curl -fSL --retry 3 "https://github.com/ip7z/7zip/releases/download/26.06/lzma2606.7z" -o "$LZMA_7Z"
   7z e -y "$LZMA_7Z" "bin/7zSD.sfx" -o"$SFX_CACHE" >/dev/null
   rm -f "$LZMA_7Z"
 fi
