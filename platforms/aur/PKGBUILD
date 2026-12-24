@@ -1,0 +1,34 @@
+# Maintainer: Hassan Hozayen <hassanhozayen38@gmail.com>
+pkgname=hz-life-os-bin
+pkgver=0.13.0
+pkgrel=1
+pkgdesc="HZ Life OS — Personal Life Management & Markdown Workspace (Tasks, Finances, Library, Habits, Calendar)"
+arch=('x86_64')
+url="https://github.com/hassanhozayen38-stack/hz-life-os-next"
+license=('MIT')
+depends=('gtk3' 'nss' 'libxss' 'libsecret' 'alsa-lib' 'libnotify')
+provides=('hz-life-os')
+conflicts=('hz-life-os')
+options=('!strip' '!debug')
+source=("HZ-Life-OS-linux-x86_64-${pkgver}.tar.gz::https://github.com/hassanhozayen38-stack/hz-life-os-next/releases/download/v${pkgver}/HZ-Life-OS-linux-x86_64-${pkgver}.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+  install -dm755 "${pkgdir}/opt/hz-life-os"
+  cp -a "${srcdir}/hz-life-os/." "${pkgdir}/opt/hz-life-os/"
+  install -dm755 "${pkgdir}/usr/bin"
+  ln -sf /opt/hz-life-os/hz-life-os "${pkgdir}/usr/bin/hz-life-os"
+  install -Dm644 "${srcdir}/hz-life-os/resources/app/hz-logo.png" \
+    "${pkgdir}/usr/share/icons/hicolor/256x256/apps/io.github.hassanhozayen38_stack.HZLifeOS.png"
+  install -Dm644 /dev/stdin "${pkgdir}/usr/share/applications/io.github.hassanhozayen38_stack.HZLifeOS.desktop" << 'EOF'
+[Desktop Entry]
+Type=Application
+Name=HZ Life OS
+Comment=Personal Life OS — Tasks, Finances, Library, Habits & Markdown Vault
+Exec=/usr/bin/hz-life-os %U
+Icon=io.github.hassanhozayen38_stack.HZLifeOS
+Terminal=false
+Categories=Office;Utility;
+StartupWMClass=HZ Life OS
+EOF
+}

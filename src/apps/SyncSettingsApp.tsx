@@ -84,6 +84,31 @@ export function SyncSettingsApp() {
 
   const [tab, setTab] = useState<'sync' | 'vault' | 'preferences' | 'widgets' | 'trash'>('sync');
   const [replayTour, setReplayTour] = useState(false);
+  const [vaultPathInfo, setVaultPathInfo] = useState<{ path: string; base: string; isCustom: boolean } | null>(null);
+  const isDesktop = platform === 'Linux' || platform === 'Windows';
+  const scopeKey = account ? account.id + (window.hzGoogle?.shared ? ':shared' : '') : 'local';
+  React.useEffect(() => {
+    if (!isDesktop) return;
+    void nativeRequest<{ path: string; base: string; isCustom: boolean }>('vault.path.get', { scope: scopeKey })
+      .then(info => { if (info) setVaultPathInfo(info); })
+      .catch(() => {});
+  }, [isDesktop, scopeKey]);
+  const chooseVaultPath = async () => {
+    const updated = await nativeRequest<{ path: string; base: string; isCustom: boolean } | null>('vault.path.choose', { scope: scopeKey });
+    if (updated) {
+      setVaultPathInfo(updated);
+      await reloadFolder();
+      pushToast({ message: lang === 'en' ? 'Markdown folder updated' : 'تم تحديث مسار ملفات Markdown بنجاح', tone: 'success' });
+    }
+  };
+  const resetVaultPath = async () => {
+    const updated = await nativeRequest<{ path: string; base: string; isCustom: boolean }>('vault.path.reset', { scope: scopeKey });
+    if (updated) {
+      setVaultPathInfo(updated);
+      await reloadFolder();
+      pushToast({ message: lang === 'en' ? 'Default Markdown folder restored' : 'تمت استعادة مسار الملفات الافتراضي', tone: 'success' });
+    }
+  };
   const lang = settings.language === 'en' ? 'en' : 'ar';
   const dockSelection: AppId[] = settings.dockApps?.length ? settings.dockApps : DEFAULT_DOCK_APPS;
   const toggleDockApp = (id: AppId) => {
@@ -760,6 +785,72 @@ export function SyncSettingsApp() {
                 </div>
               )}
             </div>
+
+            {/* Desktop Autostart, Background Mode & Custom Local Markdown Path */}
+            {isDesktop && (
+              <div className="space-y-3 py-2 border-b border-slate-100 dark:border-slate-800">
+                <div className="text-xs font-bold">{lang === 'en' ? 'Desktop Startup & Local Markdown Path' : 'تشغيل سطح المكتب ومسار ملفات Markdown'}</div>
+                <label className="flex items-center justify-between gap-3 text-xs cursor-pointer">
+                  <div>
+                    <div className="font-semibold">{lang === 'en' ? 'Launch automatically on system startup' : 'تشغيل تلقائي عند فتح النظام'}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {lang === 'en' ? 'Start HZ Life OS automatically when you sign in to your computer' : 'يبدأ التطبيق تلقائيًا مع تشغيل الجهاز لتبقى التذكيرات والمزامنة جاهزة'}
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(settings.desktopAutostart)}
+                    onChange={e => updateSettings({ desktopAutostart: e.target.checked })}
+                    className="size-4 accent-sky-600"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between gap-3 text-xs cursor-pointer">
+                  <div>
+                    <div className="font-semibold">{lang === 'en' ? 'Start minimized in background (System Tray)' : 'البدء في الخلفية (System Tray)'}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {lang === 'en' ? 'Run quietly in the tray when launching automatically' : 'يفتح في منطقة الإشعارات بالخلفية بدون فتح النافذة'}
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(settings.desktopStartHidden)}
+                    onChange={e => updateSettings({ desktopStartHidden: e.target.checked, linuxTrayEnabled: true })}
+                    className="size-4 accent-sky-600"
+                  />
+                </label>
+
+                <div className="rounded-xl bg-subtle border border-slate-200 dark:border-slate-800 p-3 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold">{lang === 'en' ? 'Local Markdown Folder' : 'مسار ملفات Markdown المحلية'}</span>
+                    {vaultPathInfo?.isCustom && (
+                      <button type="button" onClick={() => void act(resetVaultPath)} className="text-[11px] text-sky-600 dark:text-sky-400 underline">
+                        {lang === 'en' ? 'Reset Default' : 'استعادة الافتراضي'}
+                      </button>
+                    )}
+                  </div>
+                  <div dir="ltr" className="font-mono text-[11px] text-slate-500 dark:text-slate-400 break-all bg-inset rounded-lg px-2.5 py-1.5 border border-slate-200/70 dark:border-slate-800">
+                    {vaultPathInfo?.path ?? '~/Documents/HZ Life OS'}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void act(chooseVaultPath)}
+                      className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold"
+                    >
+                      {lang === 'en' ? 'Change Folder' : 'تغيير مسار الملفات'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void act(attachFolder)}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold"
+                    >
+                      {lang === 'en' ? 'Open Folder' : 'فتح المجلد'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Replay Onboarding Tour */}
             <div className="flex items-center justify-between text-xs py-2 border-b border-slate-100 dark:border-slate-800 gap-2">

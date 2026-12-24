@@ -1,90 +1,106 @@
+<div align="center">
+
+<img src="platforms/android/app/src/main/res/drawable/hz_logo.png" alt="HZ Life OS" width="96" height="96" />
+
 # HZ Life OS
 
-## ملخص التسليم للنموذج التالي — 24 ديسمبر 2026
+**مساحتك الشخصية المتكاملة لإدارة الحياة اليومية بملفات Markdown خاصة ومزامنة سحابية عبر Google Drive**
+**Your All-in-One Bilingual (Arabic & English) Personal Life OS — Local-First Markdown + Google Drive Sync**
 
-- **عن المشروع:** تطبيق عربي لإدارة الحياة الشخصية، مبني بواجهة مشتركة للويب وWindows وLinux وAndroid. يشمل المهام والعادات والكتب والمعرفة والعلاقات واليوميات والماليات والتقويم والمزامنة.
-- **الطلب الحالي المعتمد من المستخدم (24 ديسمبر 2026 — تخصيص التطبيق، اللغة، الشريط السفلي، الأيقونة المتوافقة مع اللون، الأجهزة المفوّضة وإنهاء الجلسات، وتحسين شريط قارئ PDF):**
-  1. **قارئ PDF:** إضافة زر إخفاء الشريط العلوي بالكامل في وضع ملء الشاشة (ليظهر الكتاب فقط) مع زر عائم لإرجاعه، وإزالة زري التكبير/التصغير (`+`/`-`) في نسخة Android فقط للاعتماد على إيماءة الـ Pinch.
-  2. **إعادة تسمية تبويبات الإعدادات:** تغيير «المظهر والخصوصية والحالات» إلى **«تخصيص التطبيق»**، وإزالة كلمة **Obsidian / أوبسيديان** من تبويب **«ملفات Markdown»**.
-  3. **تخصيص التطبيق:** إضافة تبديل لغة التطبيق (**العربية / English**)، وتخصيص وترتيب التطبيقات الظاهرة في الشريط السفلي، وتلوين أيقونات الشريط السفلي بلون كل تطبيق المميز.
-  4. **لون تمييز مخصص + أيقونة ديناميكية:** إضافة خيار **«مخصص»** بكل درجات الألوان للون التمييز، وتوليد أيقونة التطبيق بلون التمييز المختار للشعار الداخلي وأيقونة المتصفح (Favicon) وأيقونة النافذة والـ Tray على Linux/Windows ولون/أيقونة Android Recents (`TaskDescription`).
-  5. **الأجهزة المفوّضة وإنهاء الجلسات:** تسجيل جميع الأجهزة والمنصات (Web, Apps Script, Linux, Windows, Android) في Firestore عبر الوسيط مع إتاحة زر **«إنهاء الجلسة»** لإيقاف أي جهاز عن بُعد.
-  6. اختبار الكل ونشر الإصدار **`0.12.0`** (`versionCode 33`) على جميع المنصات.
-- **الحالة الجارية:**
-  - **آخر خطوة مكتملة (`0.12.0` / Android `versionCode 33` — 24 ديسمبر 2026):**
-    1. **قارئ PDF (`src/apps/PdfReader.tsx`):** إضافة زر إخفاء الشريط العلوي بالكامل في ملء الشاشة (`hideToolbar`) مع زر عائم لإرجاعه، وإزالة زري `+`/`-` على Android فقط للاعتماد على إيماءة التكبير.
-    2. **تخصيص التطبيق واللغة والشريط السفلي (`src/apps/SyncSettingsApp.tsx`, `src/components/Shell.tsx`, `src/i18n.ts`, `src/data/accents.ts`):** تغيير عنوان التبويب إلى **«تخصيص التطبيق»** وإزالة كلمة Obsidian من **«ملفات Markdown»**، وإضافة تبديل اللغة (**العربية / English**)، وتخصيص وترتيب الشريط السفلي، وتلوين أيقونات الشريط السفلي بلون كل تطبيق المميز.
-    3. **لون التمييز المخصص والأيقونة الديناميكية (`src/data/appIcon.ts`, `src/components/BrandMark.tsx`, `platforms/linux/main.cjs`, `MainActivity.java`):** إضافة خيار **«مخصص»** بكل درجات الألوان وتحديث الشعار الداخلي وFavicon المتصفح وأيقونة نافذة/Tray لينكس وويندوز وAndroid Recents (`TaskDescription`) تلقائيًا.
-    4. **الأجهزة المفوّضة وإنهاء الجلسات (`platforms/google-broker/devices.mjs`, `server.mjs`, `Code.gs`, `src/vault/google.ts`, `LifeOSContext.tsx`):** سجل أجهزة موحّد عبر Firestore يعرض جميع المنصات (Web, Apps Script, Linux, Windows, Android) مع زر **«إنهاء الجلسة»** لإيقاف أي جهاز عن بُعد.
-    5. **جولة البدء والتخصيص للمستخدمين الجدد (`src/components/OnboardingTour.tsx`):** جولة تلقائية من 3 خطوات عند أول تسجيل بحساب Gmail جديد (تخصيص سريع + شرح مبسط لكل الـ 12 تطبيقًا) مع زر لإعادة تشغيلها من «تخصيص التطبيق».
-    6. **التحقق المنفذ فعليًا:** اجتياز `tsc --noEmit` و`74/74` في `src/` و`21/21` في `platforms/`، وتوقيع APK (`apksigner verify` ناجح).
-  - **ما يجري الآن (`0.12.0` / Android `versionCode 33` — مكتمل ومنشور بالكامل):** لا يوجد عمل مفتوح حاليًا؛ اكتمل النشر والتحقق عبر **جميع النسخ**:
-    - **Google Cloud Run الحي:** المراجعة **`hz-life-os-custom-0120b`** بـ 100% من المرور (`GET /` و`GET /assets/index-DcLFwMTK.js` = `200`).
-    - **Google Apps Script الحي:** النشر `@31` على الرابط المعتاد.
-    - **GitHub Releases (`latest`):** إصدار **`v0.12.0`** (`2a03be1`) بجميع الحزم الـ 9 (`uploaded`) ونجاح `distribution.yml` (`51607083176`) و`native-updates.yml` (`51607823157`).
-    - **Linux Flatpak المحلي:** محدّث إلى `0.12.0`.
-  - **ما بقي:** لا شيء.
-  - **الخطوة التالية الدقيقة:** انتظار طلب التطوير التالي من المستخدم.
-- **آخر ما أُنجز سابقًا (`0.11.0` / Android `versionCode 30` — 16 ديسمبر 2026):**
-  - إضافة كتالوج أشكال الكروت المصرية للبنوك وشركات التمويل والدفع والترقية التلقائية للمحافظ الحالية، ونشر **`v0.11.0`** (`e3b02b3` / `fa86d97`) على Cloud Run (`hz-life-os-cards-0110b`) وApps Script (`@28`) وGitHub Releases (`v0.11.0` بجميع الحزم الـ 9) وLinux Flatpak المحلي.
-- **آخر ما أُنجز سابقًا (`0.10.6` / Android `versionCode 29` — 12 ديسمبر 2026):**
-  - إصلاح «تجديد ربط حساب Google» وتحديث Android التلقائي، ونشر **`v0.10.6`** (`4bfd31c`) على Cloud Run (`hz-life-os-relink-0106`) وApps Script (`@27`) وGitHub Releases (`v0.10.6` بجميع الحزم الـ 9) وLinux Flatpak المحلي.
-- **آخر ما أُنجز سابقًا (`0.10.5` / Android `versionCode 28` — 11 ديسمبر 2026):**
-  - تمرير OAuth Callback لنسخة Apps Script عبر `script.google.com` (`doGet` -> `/oauth/gas-callback`) لتجاوز حظر Zscaler لـ `*.run.app`، وإضافة رابط Apps Script في **Authorized redirect URIs** بـ Google Cloud Console، ونشر `v0.10.5` على Cloud Run (`hz-life-os-gas-oauth-0105`) وApps Script (`@26`) وGitHub Releases (`v0.10.5` بجميع الحزم الـ 9) وLinux Flatpak المحلي.
-  - القاعدة الدائمة المعتمدة من المستخدم وموثّقة في `AGENTS.md`: كل تعديل يُطبّق افتراضيًا على جميع النسخ ثم يُختبر ثم يُنشر على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي، مع إرفاق رابط تحميل ملف الـ APK المباشر للإصدار الجديد تلقائيًا في الرد النهائي بعد كل نشر.
+[![Latest Release](https://img.shields.io/github/v/release/hassanhozayen38-stack/hz-life-os-next?style=for-the-badge&logo=github&color=0ea5e9&label=Latest)](https://github.com/hassanhozayen38-stack/hz-life-os-next/releases/latest)
+[![License](https://img.shields.io/badge/License-MIT-10b981?style=for-the-badge)](LICENSE)
+[![Platforms](https://img.shields.io/badge/Android%20%7C%20Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Extension-6366f1?style=for-the-badge)](#تحميل-وتثبيت-التطبيق--download--install)
 
-### بنية بيانات المستخدم وتعديل ملفات Markdown
+</div>
 
-- بيانات المستخدم ليست قاعدة بيانات ثابتة داخل الشيفرة. لكل سجل ملف Markdown مستقل مع YAML front matter؛ `hz_id` هوية ثابتة، و`hz_type` نوع السجل، و`hz_schema` إصدار الصيغة، وروابط مثل `projectId` و`areaId` و`bookId` تحفظ الارتباطات.
-- مسارات بيانات التشغيل تتغير حسب المنصة والحساب: IndexedDB أو مجلد يختاره المستخدم على الويب، مجلد Vault محلي في Linux/Android، أو مجلد `My Drive / HZ Life OS` للمزامنة السحابية. لا تفترض أن بيانات المستخدم موجودة في `src/data`؛ افحص `docs/markdown.md` ومسار Vault/المزامنة الفعلي.
-- قصاصات PDF JPEG مرفقات منفصلة مرتبطة بملاحظات الكتب/المعرفة. سجل الكتاب قد يشير إلى PDF في Drive، واليوميات قد تشير إلى Photos أو معاينة Drive. النسخ الاحتياطية تشمل نصوص Markdown النشطة وبيانات المرفقات بحسب ما يشرحه دليل Markdown.
-- **الشات الثانية (إدارة البيانات):** تنفذ طلبات المستخدم التي تغير سجلاته وملفات Markdown فقط، مثل إضافة أو تعديل أو تنظيم المحتوى. قبل التغيير تحدد الحساب وVault الصحيح ونوع السجل وروابطه، وتحافظ على `hz_id` والمعرّفات والعلاقات والتواريخ والمرفقات وسلامة YAML والنص. لا تطور التطبيق ولا تغيّر الشيفرة أو مخطط البيانات من تلقاء نفسها. تراجع `docs/markdown.md` والمستندات المرتبطة قبل التعديل، وتتأكد من التغييرات الناتجة دون كشف محتوى خاص في المخرجات.
-- مراجع أساسية: `docs/markdown.md` لهندسة الملفات، `docs/deployment.md` و`docs/cloud-run.md` للنشر والنقل، `docs/feature-matrix.md` و`docs/acceptance.md` لحالة الوظائف والتحقق. اقرأ أحدث التعديلات في Git لأن بعض الأدلة قد تكون أقدم من المصدر الحالي.
-- **مجلد المشروع:** `/home/hassanhozayen/Projects/Personal Life OS`، والمستودع التطبيقي داخله `/home/hassanhozayen/Projects/Personal Life OS/hz-life-os-next`.
+---
 
-مساحة شخصية بالعربي لتسجيل المهام والعادات واليوميات والماليات، وقراءة الكتب ومتابعة الملاحظات. بيانات السجلات بصيغة Markdown وبتتزامن مع مساحة خاصة في Google Drive لما تربط حسابك.
+## تحميل وتثبيت التطبيق · Download & Install
 
-## تشغيل التطبيق وتنزيل النسخ
+اختر نظام التشغيل الخاص بك لتحميل أحدث إصدار مباشرة من [صفحة الإصدارات (Releases)](https://github.com/hassanhozayen38-stack/hz-life-os-next/releases/latest):
 
-- **الويب الحالي** هو نسخة [Google Apps Script](https://script.google.com/macros/s/AKfycbwcUwddtT6TjVE97dAIrmhg8tn9M3AHp_kgBYSXoIbKC2TOx9Hb7GV2xfVSzqwJBE9M/exec) لحساب المالك.
-- **ويندوز x64** استخدم `HZ-Life-OS-windows-x64-<version>.zip`. فك الضغط وشغّل `HZ Life OS.exe` من المجلد الناتج.
-- **لينكس x64** ثبّت `HZ-Life-OS-linux-x86_64-<version>.flatpak` مع Freedesktop Runtime ‏25.08.
-- **أندرويد** ثبّت [آخر تحديث لأندرويد](https://github.com/hassanhozayen38-stack/hz-life-os-next/releases/latest) باستخدام ملف `APK`. حزمة `AAB` مخصصة للتوزيع عبر متجر التطبيقات.
-- **Google Cloud Run** افتح [نسخة الويب التجريبية الخاصة](https://hz-life-os-992900006219.us-central1.run.app/) بالحساب المسموح له. حزمة `HZ-Life-OS-cloud-run-<version>.zip` للنشر من المصدر. راجع [خطوات تشغيل Cloud Run](docs/cloud-run.md).
-- **Apps Script** حزمة `HZ-Life-OS-apps-script-<version>.zip` لإعادة نشر النسخة الحالية. راجع [دليل Apps Script والتوقيع](docs/deployment.md).
+<div align="center">
 
-[صفحة Releases](https://github.com/hassanhozayen38-stack/hz-life-os-next/releases) تعرض الحزم المرفوعة للإصدارات. ويمكن تحميل مخرجات البناء المتاحة من [GitHub Actions](https://github.com/hassanhozayen38-stack/hz-life-os-next/actions). تحتاج تسجيل الدخول بحساب له صلاحية قراءة المستودع الخاص.
+| المنصة · Platform | التحميل المباشر · Download |
+| :--- | :--- |
+| **Android** | [![Download APK](https://img.shields.io/badge/Android-APK%20Download-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/hassanhozayen38-stack/hz-life-os-next/releases/latest) |
+| **Windows** | [![Windows x64](https://img.shields.io/badge/Windows-x64%20Portable-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/hassanhozayen38-stack/hz-life-os-next/releases/latest) [![Windows ARM64](https://img.shields.io/badge/Windows-ARM64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/hassanhozayen38-stack/hz-life-os-next/releases/latest) |
+| **macOS** | [![macOS Apple Silicon](https://img.shields.io/badge/macOS-Apple%20Silicon%20(ARM64)-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/hassanhozayen38-stack/hz-life-os-next/releases/latest) [![macOS Intel](https://img.shields.io/badge/macOS-Intel%20(x64)-555555?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/hassanhozayen38-stack/hz-life-os-next/releases/latest) |
+| **Linux** | [![Arch / AUR](https://img.shields.io/badge/Arch%20%2F%20CachyOS-AUR%20(hz--life--os--bin)-1793D1?style=for-the-badge&logo=archlinux&logoColor=white)](#arch--cachyos-aur) [![Flatpak](https://img.shields.io/badge/Linux-Flatpak-4A86CF?style=for-the-badge&logo=flathub&logoColor=white)](https://github.com/hassanhozayen38-stack/hz-life-os-next/releases/latest) [![AppImage](https://img.shields.io/badge/Linux-AppImage-2C3E50?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/hassanhozayen38-stack/hz-life-os-next/releases/latest) [![Debian / Ubuntu .deb](https://img.shields.io/badge/Ubuntu%20%2F%20Debian-.deb-A81D33?style=for-the-badge&logo=debian&logoColor=white)](https://github.com/hassanhozayen38-stack/hz-life-os-next/releases/latest) [![Fedora / dnf .rpm](https://img.shields.io/badge/Fedora%20%2F%20dnf-.rpm-51A2DA?style=for-the-badge&logo=fedora&logoColor=white)](https://github.com/hassanhozayen38-stack/hz-life-os-next/releases/latest) |
+| **Browser Extension** | [![Chrome / Edge Extension](https://img.shields.io/badge/Chrome%20%2F%20Edge-Quick%20Capture-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/hassanhozayen38-stack/hz-life-os-next/releases/latest) |
 
-### تحديث النسخ المثبّتة
+</div>
 
-بعد تثبيت الإصدار 0.8.0 مرة واحدة، النسخ المثبّتة تفحص GitHub تلقائيًا بعد تسجيل الدخول بحساب Google. تقدر تفحص يدويًا من **المزامنة والإعدادات**. زر **تنزيل وتثبيت التحديث** يتحقق من الحزمة ويحدّث التطبيق مع الحفاظ على بياناته.
+### أوامر التثبيت السريع على Linux
 
-- **أندرويد** قد يطلب أندرويد السماح بالتثبيت من HZ Life OS أو تأكيد التحديث. التطبيق يسلّم الحزمة مباشرةً لمثبّت النظام، فمش هتلاقي APK إضافي في التنزيلات.
-- **لينكس** فعّل التحديث مرة واحدة بفك ملف `HZ-Life-OS-linux-updater-0.8.0.zip` وتشغيل `bash install-update-helper.sh` في مجلده. الأداة تعمل بصلاحيات المستخدم وتحتاج Flatpak مثبتًا للمستخدم وخدمة systemd للمستخدم.
-- **ويندوز** فك ملف الإصدار في مجلد مخصص للتطبيق، وشغّله من مكان تقدر تكتب فيه. التحديث يستبدل ملفات النسخة المحمولة ويعيد فتحها تلقائيًا. بياناتك في مجلد المستخدم تظل متاحة.
+#### Arch / CachyOS (AUR)
+```bash
+paru -S hz-life-os-bin
+# أو باستخدام yay
+yay -S hz-life-os-bin
+```
 
-## مشاركة الماليات
+#### Ubuntu / Debian (`.deb`)
+```bash
+sudo apt install ./HZ-Life-OS-linux-amd64-*.deb
+```
 
-من صفحة الماليات اضغط **رابط مشاهدة** وافتح Cloud Run بالحساب المالك. أنشئ الرابط بكلمة سر خاصة به، ثم شارك الرابط وكلمة السر بشكل منفصل. المشاهد يفتح الأقسام والتقارير والبيانات المتزامنة بوضع القراءة فقط. تقدر توقف الرابط أو تستبدله من نفس الشاشة. صلاحيته لحد ٣٠ يوم، حسب انتهاء جلسة المالك.
+#### Fedora / RHEL (`.rpm` / `dnf`)
+```bash
+sudo dnf install ./HZ-Life-OS-linux-x86_64-*.rpm
+```
 
-## المزامنة ونقل مساحة موجودة
+#### AppImage (أي توزيعة Linux)
+```bash
+chmod +x HZ-Life-OS-linux-x86_64-*.AppImage
+./HZ-Life-OS-linux-x86_64-*.AppImage
+```
 
-لو بياناتك الحالية بدأت على Apps Script، اعمل مزامنة من الرابط اللي بتستخدمه. افتح [رابط Apps Script الخاص بتجربة نقل البيانات](https://script.google.com/macros/s/AKfycbx9xCTlNh7C5NkjtgEKdcUrO7K0o1joaygqAVi8BdVoEShKcs5yqPRVcJRM-wwLaDWI/exec)، وسجّل بنفس الحساب وبعدين اختار تنزيل نسخة نقل من **المزامنة والإعدادات**. نسخة النقل تشمل سجلات Markdown وقصاصات القراءة وصور اليوميات المخزّنة في Drive. ملفات PDF بتفضل في Drive، وتحتاج منح تطبيق Google الجديد وصولًا لنفس الملفات إذا كان التفويض القديم لا يشملها. ابدأ بالتحقق على Cloud Run قبل تحويل عملاء لينكس وويندوز وأندرويد إلى نفس مساحة Drive. [دليل ملفات البيانات](docs/markdown.md) · [ترتيب نقل البيانات](docs/cloud-run.md#نقل-المساحة-الحالية)
+#### Flatpak
+```bash
+flatpak install --user HZ-Life-OS-linux-x86_64-*.flatpak
+```
 
-## البناء من المصدر
+#### إضافة المتصفح (Chrome / Edge / Brave)
+1. فك ضغط `HZ-Life-OS-browser-extension-*.zip`.
+2. افتح `chrome://extensions` (أو `edge://extensions`) وفعّل **Developer mode**.
+3. اضغط **Load unpacked** واختر المجلد الناتج.
 
-الواجهة مشتركة بين المتصفح وويندوز ولينكس وأندرويد. يلزم Node.js 24 وnpm لبنائها. للأندرويد يلزم أيضًا JDK 21 وGradle وAndroid SDK 36.
+---
 
-```sh
+## ماذا يقدّم HZ Life OS؟ · Features Overview
+
+تطبيق واحد يجمع كل جوانب حياتك اليومية بتجربة سريعة تدعم **العربية (RTL)** و**الإنجليزية (LTR)** وتعمل **بدون إنترنت** مع مزامنة فورية بين أجهزتك عبر حساب Google الخاص بك:
+
+| الوحدة · Module | أبرز المزايا · Key Highlights |
+| :--- | :--- |
+| **مساحتي اليوم · Home** | لوحة يومية شاملة لمهام اليوم، العادات، مواعيد التقويم، القراءة، الملخص المالي، وجلسات التركيز. |
+| **المهام والمشاريع · Tasks & PARA** | قوائم مهام وتذكيرات مرنة ومهام فرعية وتنظيم كامل بأسلوب **Projects / Areas / Resources / Archives**. |
+| **التقويم · Calendar** | عرض شهري وأسبوعي ويومي مع مزامنة **Google Calendar** وتذكيرات أعياد الميلاد. |
+| **العادات والتركيز · Habits & Pomodoro** | تتبع السلاسل اليومية والأهداف الكمية + مؤقت تركيز بومودورو يعمل في الخلفية والإشعارات. |
+| **الماليات · Finances** | أشكال كروت البنوك وشركات التمويل والدفع الإلكتروني (Visa / Mastercard / Meeza)، تتبع المعاملات والتحويلات، الميزانيات، والديون والأقساط. |
+| **مكتبتي وقارئ PDF · Library** | قارئ كتب PDF مدمج بأنيميشن تقليب الصفحات، دعم تلقائي لكتب الصفحتين (2-up Spread)، قصاصات الصور، والاقتباسات والملاحظات. |
+| **المعرفة والمراجعة · Knowledge & SRS** | ملاحظات بصيغة Markdown مع روابط داخلية وبطاقات مراجعة متباعدة (**Spaced Repetition**). |
+| **العلاقات واليوميات · Relationships & Journal** | إدارة جهات الاتصال والمزامنة مع **Google Contacts** + تدوين يومياتك مع المزاج والامتنان وصور **Google Photos**. |
+| **تخصيص كامل · Full Customization** | وضع داكن/فاتح، لون تمييز مخصص بأي درجة لون مع تحديث أيقونة التطبيق تلقائيًا، تخصيص وترتيب الشريط السفلي، وتشغيل تلقائي في الخلفية على سطح المكتب. |
+
+---
+
+## خصوصية كاملة وملفات Markdown تحت سيطرتك · Local-First & Private
+
+- **ملفاتك ملكك 100%:** كل سجل (مهمة، ملاحظة، كتاب، معاملة، تدوينة) محفوظ كملف **Markdown** مستقل بـ YAML Frontmatter داخل مجلد ظاهر على جهازك (`~/Documents/HZ Life OS` ويمكنك تغييره لأي مسار من **الإعدادات ← تخصيص التطبيق**).
+- **مزامنة خاصة عبر Google Drive:** عند ربط حساب Google الخاص بك، تُخزَّن ملفاتك داخل مساحة Drive الخاصة بك وحدك، مع إدارة كاملة للأجهزة المفوّضة وإمكانية **إنهاء جلسة أي جهاز** عن بُعد في أي وقت.
+- **تحديثات تلقائية:** النسخ المثبّتة على Android وLinux وWindows تفحص الإصدارات الجديدة تلقائيًا وتتيح التحديث بضغطة واحدة مع الحفاظ الكامل على بياناتك.
+
+---
+
+## البناء من المصدر · Build from Source
+
+يتطلب البناء من المصدر Node.js 24 وnpm (وJDK 21 + Android SDK 36 لنسخة Android):
+
+```bash
 npm ci
 npm run lint
 npm test
-npm run dev
-npm run build:gas
+npm run build
 ```
-
-يبني `python3 scripts/package-web-desktop.py` حزمتي Cloud Run وApps Script بعد بناء الواجهة. مرّر `--electron` مع حزمة Electron ‏45.5.0 الرسمية لويندوز x64 لبناء نسخة ويندوز. راجع [دليل بناء لينكس وأندرويد](docs/deployment.md) و[نتائج الاختبار](docs/acceptance.md).
-
-## تعليمات استمرارية العمل لأي AI
-
-هذا الملف هو سجل التسليم الحي للمشروع. حدّث هذا README لحظيًا أثناء سير العمل، لا في نهايته فقط: سجّل الطلب والخطة فور فهمهما، ثم حدّثه بعد كل مرحلة أو تغيير مهم، وبعد التحقق، وقبل أي تسليم أو انقطاع أو اقتراب من حد السياق/الكوتة. سجّل آخر خطوة مكتملة، والملفات التي تغيرت، وما يجري الآن، وما بقي، والخطوة التالية الدقيقة التي يستطيع نموذج آخر تنفيذها. إذا لم تستطع حفظ التحديث أثناء التنفيذ، افعل ذلك عند أول فرصة وقبل الانتقال إلى عمل آخر. حدّث حالة التسليم الحالية بدل تراكم معلومات قديمة متعارضة، وانقل ما لم يعد جاريًا إلى سجل موجز عند الحاجة. ميّز بوضوح بين الخطة المقترحة والخطة التي وافق عليها المستخدم وبين ما نُفّذ فعلًا؛ لا تكتب أن تغييرًا أو اختبارًا أو نشرًا نجح دون دليل. لا تضع أسرارًا أو بيانات شخصية للمستخدم في README. حافظ على التوثيق التقني الموجود، واجعل تحديث الاستمرارية بالعربية الواضحة ما لم يطلب المستخدم لغة أخرى.

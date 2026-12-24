@@ -46,9 +46,103 @@ async function registerWindowsNotifications() {
   })) throw new Error('Could not register the HZ Life OS notification shortcut');
 }
 
-function rootFor(scope) {
-  if (typeof scope !== 'string' || scope.length > 254) throw new Error('معرّف مساحة غير صالح');
+const startHiddenArg = process.argv.includes('--hidden');
+const vaultConfigFile = () => join(app.getPath('userData'), 'vault-config.json');
+let cachedVaultBase = null;
+
+function defaultVaultBase() {
+  try {
+    return join(app.getPath('documents'), 'HZ Life OS');
+  } catch {
+    return join(app.getPath('home'), 'HZ Life OS');
+  }
+}
+
+function safeScopeFolder(scope) {
+  if (typeof scope !== 'string' || !scope || scope.length > 254) throw new Error('معرّف مساحة غير صالح');
+  const cleaned = scope.replace(/[^a-zA-Z0-9@._-]+/g, '_').replace(/^\.+/, '').slice(0, 96);
+  return cleaned || 'local';
+}
+
+function legacyRootFor(scope) {
   return join(app.getPath('userData'), 'Vault', createHash('sha256').update(scope).digest('hex'));
+}
+
+async function loadVaultBase() {
+  if (cachedVaultBase !== null) return cachedVaultBase;
+  try {
+    const raw = JSON.parse(await fs.readFile(vaultConfigFile(), 'utf8'));
+    if (typeof raw?.base === 'string' && raw.base.trim()) {
+      cachedVaultBase = raw.base.trim();
+      return cachedVaultBase;
+    }
+  } catch {}
+  cachedVaultBase = '';
+  return cachedVaultBase;
+}
+
+async function copyDirRecursive(src, dst) {
+  await fs.mkdir(dst, { recursive: true, mode: 0o700 });
+  const entries = await fs.readdir(src, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    if (entry.name.startsWith('.') || entry.isSymbolicLink()) continue;
+    const from = join(src, entry.name);
+    const to = join(dst, entry.name);
+    if (entry.isDirectory()) {
+      await copyDirRecursive(from, to);
+    } else if (entry.isFile()) {
+      try {
+        await fs.copyFile(from, to, fs.constants.COPYFILE_EXCL);
+      } catch {}
+    }
+  }
+}
+
+async function rootFor(scope) {
+  const custom = await loadVaultBase();
+  const base = custom || defaultVaultBase();
+  const target = join(base, safeScopeFolder(scope));
+  const targetExists = await fs.stat(target).then(() => true).catch(() => false);
+  if (!targetExists) {
+    const legacy = legacyRootFor(scope);
+    const legacyExists = await fs.stat(legacy).then(() => true).catch(() => false);
+    if (legacyExists) {
+      await copyDirRecursive(legacy, target).catch(() => {});
+    }
+  }
+  return target;
+}
+
+async function configureAutostart(enabled, hidden) {
+  const execPath = process.env.APPIMAGE || process.execPath;
+  if (process.platform === 'linux') {
+    const autostartDir = join(app.getPath('home'), '.config', 'autostart');
+    const desktopFile = join(autostartDir, 'hz-life-os.desktop');
+    if (!enabled) {
+      await fs.rm(desktopFile, { force: true }).catch(() => {});
+      return;
+    }
+    await fs.mkdir(autostartDir, { recursive: true });
+    const execLine = hidden ? `"${execPath}" --hidden` : `"${execPath}"`;
+    const content = [
+      '[Desktop Entry]',
+      'Type=Application',
+      'Name=HZ Life OS',
+      'Comment=Personal Life OS',
+      `Exec=${execLine}`,
+      'Icon=io.github.hassanhozayen38_stack.HZLifeOS',
+      'Terminal=false',
+      'X-GNOME-Autostart-enabled=true',
+      '',
+    ].join('\n');
+    await fs.writeFile(desktopFile, content, 'utf8');
+    return;
+  }
+  app.setLoginItemSettings({
+    openAtLogin: Boolean(enabled),
+    openAsHidden: Boolean(hidden),
+    args: hidden ? ['--hidden'] : [],
+  });
 }
 
 function absolute(root, file) {
@@ -162,9 +256,10 @@ function makeTray() {
   } catch { keepInTray = false; }
 }
 
-function createWindow() {
+function createWindow(show = true) {
   win = new BrowserWindow({
     width: 1440, height: 920, minWidth: 390, minHeight: 580, title: 'HZ Life OS', icon,
+    show,
     autoHideMenuBar: true, backgroundColor: '#090e1a',
     webPreferences: { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
   });
@@ -191,14 +286,51 @@ function createWindow() {
 async function handle(operation, payload) {
   const accountFile = join(app.getPath('userData'), 'google-session');
   switch (operation) {
-    case 'vault.list': return listVault(rootFor(payload.scope));
-    case 'vault.write': return writeVault(rootFor(payload.scope), payload.changes);
+    case 'vault.list': return listVault(await rootFor(payload.scope));
+    case 'vault.write': return writeVault(await rootFor(payload.scope), payload.changes);
     case 'vault.open': {
-      const folder = rootFor(payload.scope);
+      const folder = await rootFor(payload.scope);
       await fs.mkdir(folder, { recursive: true, mode: 0o700 });
       const error = await shell.openPath(folder);
       if (error) throw new Error(error);
       return;
+    }
+    case 'vault.path.get': {
+      const custom = await loadVaultBase();
+      const folder = await rootFor(payload.scope);
+      return { path: folder, base: custom || defaultVaultBase(), isCustom: Boolean(custom) };
+    }
+    case 'vault.path.choose': {
+      const result = await dialog.showOpenDialog(win, {
+        title: 'اختر مجلد حفظ ملفات Markdown',
+        properties: ['openDirectory', 'createDirectory'],
+      });
+      if (result.canceled || !result.filePaths?.[0]) return null;
+      const oldFolder = await rootFor(payload.scope);
+      const nextBase = result.filePaths[0];
+      cachedVaultBase = nextBase;
+      await atomicWrite(vaultConfigFile(), JSON.stringify({ base: nextBase }));
+      const nextFolder = await rootFor(payload.scope);
+      if (oldFolder !== nextFolder) {
+        const hasOld = await fs.stat(oldFolder).then(() => true).catch(() => false);
+        if (hasOld) await copyDirRecursive(oldFolder, nextFolder).catch(() => {});
+      }
+      return { path: nextFolder, base: nextBase, isCustom: true };
+    }
+    case 'vault.path.reset': {
+      const oldFolder = await rootFor(payload.scope);
+      cachedVaultBase = '';
+      await fs.rm(vaultConfigFile(), { force: true }).catch(() => {});
+      const nextFolder = await rootFor(payload.scope);
+      if (oldFolder !== nextFolder) {
+        const hasOld = await fs.stat(oldFolder).then(() => true).catch(() => false);
+        if (hasOld) await copyDirRecursive(oldFolder, nextFolder).catch(() => {});
+      }
+      return { path: nextFolder, base: defaultVaultBase(), isCustom: false };
+    }
+    case 'system.autostart': {
+      await configureAutostart(Boolean(payload?.enabled), Boolean(payload?.hidden));
+      return { enabled: Boolean(payload?.enabled), hidden: Boolean(payload?.hidden) };
     }
     case 'google.session.get':
       try {
@@ -291,7 +423,7 @@ else {
       return next;
     });
     makeTray();
-    createWindow();
+    createWindow(!startHiddenArg);
     win.webContents.once('did-finish-load', () => void nativeUpdate.acknowledgeWindowsUpdate().catch(() => {}));
   });
 }

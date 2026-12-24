@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>HZ Life OS — Quick Capture</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="badge">HZ</span>
+      <div>
+        <h1>HZ Life OS</h1>
+        <p>الالتقاط السريع · Quick Capture</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="body">
+    <label class="field">
+      <span>النوع / Type</span>
+      <select id="kind">
+        <option value="task">مهمة · Task</option>
+        <option value="inbox">ملاحظة سريعة · Inbox</option>
+        <option value="knowledge">مرجع / رابط · Knowledge</option>
+      </select>
+    </label>
+
+    <label class="field">
+      <span>العنوان / Title</span>
+      <input id="title" type="text" placeholder="عنوان المهمة أو الرابط..." />
+    </label>
+
+    <label class="field">
+      <span>ملاحظة / URL</span>
+      <textarea id="note" rows="3" placeholder="تفاصيل إضافية أو رابط الصفحة..."></textarea>
+    </label>
+
+    <div class="actions">
+      <button id="saveBtn" class="primary" type="button">حفظ في القائمة</button>
+      <button id="copyBtn" class="secondary" type="button">نسخ Markdown</button>
+    </div>
+
+    <p id="status" class="status" role="status"></p>
+
+    <section class="queue">
+      <div class="queue-head">
+        <span>المحفوظات الأخيرة</span>
+        <button id="clearBtn" class="link" type="button">مسح</button>
+      </div>
+      <ul id="list"></ul>
+    </section>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

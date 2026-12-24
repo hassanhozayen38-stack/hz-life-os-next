@@ -445,6 +445,8 @@ export interface AppSettings {
   privacyHidden: boolean;
   androidNotificationsGranted: boolean;
   linuxTrayEnabled: boolean;
+  desktopAutostart?: boolean;
+  desktopStartHidden?: boolean;
   visibleDashboardCards: string[];
   taskGamification: TaskGamificationConfig;
 }

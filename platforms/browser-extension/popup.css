@@ -1,0 +1,45 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  width: 340px;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: #0b1120;
+  color: #f1f5f9;
+  font-size: 13px;
+}
+.top {
+  padding: 12px 14px;
+  background: #111827;
+  border-bottom: 1px solid #1e293b;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.badge {
+  width: 32px; height: 32px; border-radius: 9px;
+  background: linear-gradient(135deg, #0ea5e9, #0369a1);
+  display: grid; place-items: center; font-weight: 900; color: #fff; font-size: 13px;
+}
+h1 { font-size: 14px; font-weight: 800; }
+.brand p { font-size: 11px; color: #94a3b8; }
+.body { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #cbd5e1; }
+input, select, textarea {
+  width: 100%; border-radius: 8px; border: 1px solid #334155;
+  background: #0f172a; color: #f8fafc; padding: 8px; font: inherit; font-size: 12px;
+}
+.actions { display: flex; gap: 8px; }
+button {
+  cursor: pointer; border-radius: 8px; font: inherit; font-size: 12px; font-weight: 700; padding: 8px 10px;
+}
+.primary { flex: 1; border: none; background: #0284c7; color: #fff; }
+.primary:hover { background: #0369a1; }
+.secondary { border: 1px solid #334155; background: #1e293b; color: #e2e8f0; }
+.status { font-size: 11px; color: #34d399; min-height: 15px; }
+.queue { border-top: 1px solid #1e293b; padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.queue-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #94a3b8; }
+.link { background: none; border: none; color: #f87171; padding: 0; font-size: 11px; }
+#list { list-style: none; display: flex; flex-direction: column; gap: 6px; max-height: 130px; overflow-y: auto; }
+#list li {
+  background: #111827; border: 1px solid #1e293b; border-radius: 8px; padding: 6px 8px;
+  font-size: 11px; display: flex; flex-direction: column; gap: 2px;
+}
+#list li strong { color: #f8fafc; }
+#list li span { color: #94a3b8; word-break: break-all; }

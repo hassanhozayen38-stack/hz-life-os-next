@@ -788,12 +788,18 @@ export function LifeOSProvider({ children, account, connectAccount, vault, demo 
         if (png) void nativeRequest('system.icon', { hex: accentHex, png }).catch(() => {});
       });
     }
+    if ((platform === 'Linux' || platform === 'Windows') && !viewing) {
+      void nativeRequest('system.autostart', {
+        enabled: Boolean(settings.desktopAutostart),
+        hidden: Boolean(settings.desktopStartHidden),
+      }).catch(() => {});
+    }
     const appearance = settings.theme + '.' + accent;
     if (!viewing) localStorage.setItem('hz-welcome-appearance', appearance);
     if (!viewing && window.hzGoogle?.cloud) document.cookie = '__Host-hz-appearance=' + appearance + '; Path=/; Secure; SameSite=Lax; Max-Age=31536000';
     html.setAttribute('data-reduced-motion', String(settings.reducedMotion));
     html.setAttribute('data-font-scale', settings.fontScale);
-  }, [settings.theme, settings.reducedMotion, settings.fontScale, settings.accent, settings.customAccentHex, settings.language, viewing]);
+  }, [settings.theme, settings.reducedMotion, settings.fontScale, settings.accent, settings.customAccentHex, settings.language, settings.desktopAutostart, settings.desktopStartHidden, viewing]);
 
   // Keep URL query params cleanly synced so user has direct links for every variant
   useEffect(() => {
