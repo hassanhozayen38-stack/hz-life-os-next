@@ -10,7 +10,7 @@ import { drawPdfCurl } from './pdfCurl';
 import { playLifeOsSound } from '../utils/sound';
 import { nativeRequest, platform, registerBackHandler } from '../vault/platform';
 import { completePageTurn, pageTurnProgress, PDF_CHUNK, PdfSessionBytes } from '../vault/pdfSession';
-import { edgeOverscrollDirection, isLandscapeSpread, shouldUseSpreadFit, spreadBounds, spreadEntryX } from './pdfSpread';
+import { edgeOverscrollDirection, isLandscapeSpread, shouldUseSpreadFit, spreadBounds, spreadEntryX, spreadVisibleSliceX } from './pdfSpread';
 
 const button = 'px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-semibold hover:bg-muted dark:hover:bg-strong disabled:opacity-40';
 const panel = 'rounded-2xl bg-surface border border-slate-200 dark:border-slate-800 p-4';
@@ -49,11 +49,14 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
   const [view, setView] = useState({ scale: 1, x: 0, y: 0 });
   const viewRef = useRef(view);
   const stage = useRef<HTMLDivElement>(null);
+  const pageFrame = useRef<HTMLDivElement>(null);
   const curl = useRef<HTMLCanvasElement>(null);
+  const curlSnapshot = useRef<HTMLCanvasElement | null>(null);
   const pointers = useRef(new Map<number, Point>());
   const pinch = useRef<{ distance: number; view: typeof view; center: Point }>(undefined);
   const pendingEntryEdge = useRef<'right' | 'left'>('right');
   const overscrollRef = useRef(0);
+  const edgeTurnStart = useRef<{ x: number; y: number; started: number; direction: number } | undefined>(undefined);
   const isSpreadPage = isLandscapeSpread(pageSize.width, pageSize.height);
   const spreadFitActive = autoSpread && shouldUseSpreadFit(pageSize.width, pageSize.height, viewport.width, viewport.height);
   const spreadFitRef = useRef(spreadFitActive);
@@ -195,18 +198,29 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
   }, [pdf, page, renderImage, updateTurn]);
 
   const previewTarget = turn?.target;
+  const previewDirection = turn?.direction ?? 1;
   useEffect(() => {
     if (!pdf || !previewTarget) return;
     let disposed = false;
     void renderImage(previewTarget).then(image => {
       const surface = previewCanvas.current;
       if (disposed || !surface) return;
-      surface.width = image.width; surface.height = image.height;
-      surface.getContext('2d')?.drawImage(image, 0, 0);
+      const spreadTarget = autoSpread && shouldUseSpreadFit(image.width, image.height, viewport.width, viewport.height);
+      if (spreadTarget) {
+        const halfW = Math.ceil(image.width / 2);
+        const sx = previewDirection >= 0 ? image.width - halfW : 0;
+        surface.width = halfW;
+        surface.height = image.height;
+        surface.getContext('2d')?.drawImage(image, sx, 0, halfW, image.height, 0, 0, halfW, image.height);
+      } else {
+        surface.width = image.width;
+        surface.height = image.height;
+        surface.getContext('2d')?.drawImage(image, 0, 0);
+      }
       setPreviewReady(previewTarget);
     }).catch(() => {});
     return () => { disposed = true; };
-  }, [pdf, previewTarget, renderImage]);
+  }, [pdf, previewTarget, previewDirection, autoSpread, viewport.width, viewport.height, renderImage]);
 
   useEffect(() => {
     if (!pdf || !readyPage) return;
@@ -257,7 +271,7 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
     if (target < 1 || target > pdf.numPages) return;
     pendingEntryEdge.current = direction >= 0 ? 'right' : 'left';
     playLifeOsSound('paper', turnSound);
-    if (spreadFitRef.current || viewRef.current.scale > 1 || reducedMotion()) {
+    if (viewRef.current.scale > 1 || reducedMotion()) {
       jump(target);
       return;
     }
@@ -274,8 +288,11 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
   const applyView = useCallback((scale: number, x: number, y: number) => {
     const element = stage.current;
     if (!element) return;
+    const frame = pageFrame.current;
+    const frameW = frame?.clientWidth || element.clientWidth;
+    const frameH = frame?.clientHeight || element.clientHeight;
     const zoom = Math.max(1, Math.min(4, scale));
-    const { boundX, boundY } = spreadBounds(element.clientWidth, element.clientHeight, zoom, spreadFitRef.current);
+    const { boundX, boundY } = spreadBounds(element.clientWidth, element.clientHeight, zoom, spreadFitRef.current, frameW, frameH);
     const next = { scale: zoom, x: Math.max(-boundX, Math.min(boundX, x)), y: Math.max(-boundY, Math.min(boundY, y)) };
     viewRef.current = next;
     setView(next);
@@ -289,7 +306,8 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
 
   useLayoutEffect(() => {
     if (!readyPage || !stage.current) return;
-    const startX = spreadEntryX(stage.current.clientWidth, 1, spreadFitActive, pendingEntryEdge.current);
+    const frameW = pageFrame.current?.clientWidth || stage.current.clientWidth;
+    const startX = spreadEntryX(stage.current.clientWidth, 1, spreadFitActive, pendingEntryEdge.current, frameW);
     const next = { scale: 1, x: startX, y: 0 };
     viewRef.current = next;
     setView(next);
@@ -346,12 +364,38 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
       const stepDx = event.clientX - before.x;
       const stepDy = event.clientY - before.y;
       const element = stage.current;
+      const frame = pageFrame.current;
+      const frameW = frame?.clientWidth || element?.clientWidth || 1;
+      const frameH = frame?.clientHeight || element?.clientHeight || 1;
       const { boundX, boundY } = element
-        ? spreadBounds(element.clientWidth, element.clientHeight, position.scale, spreadFitRef.current)
+        ? spreadBounds(element.clientWidth, element.clientHeight, position.scale, spreadFitRef.current, frameW, frameH)
         : { boundX: 0, boundY: 0 };
+      const edgeTurn = edgeTurnStart.current;
+      if (edgeTurn) {
+        const dx = event.clientX - edgeTurn.x;
+        const dy = event.clientY - edgeTurn.y;
+        const dist = Math.max(0, dx * edgeTurn.direction);
+        if (dist <= 0) {
+          edgeTurnStart.current = undefined;
+          updateTurn();
+          applyView(position.scale, position.x + stepDx, position.y + stepDy);
+        } else {
+          const progress = reducedMotion() ? 0 : pageTurnProgress(dist, frameW);
+          const slant = Math.max(-0.4, Math.min(0.4, (dy / frameW) * edgeTurn.direction));
+          updateTurn({ target: readyPage + edgeTurn.direction, direction: edgeTurn.direction, progress, slant });
+        }
+        return;
+      }
       const edgeDir = edgeOverscrollDirection(position.x, boundX, stepDx);
       if (edgeDir !== 0 && Math.abs(stepDx) >= Math.abs(stepDy) * 0.8) {
-        overscrollRef.current += stepDx;
+        if (position.scale <= 1 && spreadFitRef.current && readyPage + edgeDir >= 1 && readyPage + edgeDir <= pdf.numPages) {
+          pendingEntryEdge.current = edgeDir > 0 ? 'right' : 'left';
+          edgeTurnStart.current = { x: before.x, y: before.y, started: event.timeStamp, direction: edgeDir };
+          const progress = reducedMotion() ? 0 : pageTurnProgress(Math.abs(stepDx), frameW);
+          updateTurn({ target: readyPage + edgeDir, direction: edgeDir, progress, slant: 0 });
+        } else {
+          overscrollRef.current += stepDx;
+        }
       } else {
         overscrollRef.current = 0;
         if (boundY <= 0 && Math.abs(stepDy) > Math.abs(stepDx) * 1.4 && event.pointerType === 'touch') {
@@ -389,6 +433,14 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
     const active = gesture.current;
     if (!active || active.id !== event.pointerId) return;
     gesture.current = undefined;
+    const edgeTurn = edgeTurnStart.current;
+    edgeTurnStart.current = undefined;
+    if (edgeTurn && turnRef.current) {
+      const frameW = pageFrame.current?.clientWidth || active.width;
+      const distance = Math.max(0, (event.clientX - edgeTurn.x) * edgeTurn.direction);
+      settle(turnRef.current, !cancelled && completePageTurn(distance, frameW, event.timeStamp - edgeTurn.started));
+      return;
+    }
     const overscroll = overscrollRef.current;
     overscrollRef.current = 0;
     if (!cancelled && (viewRef.current.scale > 1 || spreadFitRef.current) && Math.abs(overscroll) >= Math.max(55, active.width * 0.16)) {
@@ -499,14 +551,30 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
   const folds = visibleTurn?.progress ?? 0;
   useLayoutEffect(() => {
     if (visibleTurn && curl.current && canvas.current) {
-      drawPdfCurl(curl.current, canvas.current, visibleTurn.progress, visibleTurn.direction, visibleTurn.slant ?? 0);
+      if (spreadFitActive) {
+        const src = canvas.current;
+        const halfW = Math.ceil(src.width / 2);
+        const frameW = pageFrame.current?.clientWidth || stage.current?.clientWidth || 1;
+        const stageW = stage.current?.clientWidth || frameW;
+        const { boundX } = spreadBounds(stageW, 0, viewRef.current.scale, true, frameW, 0);
+        const sx = spreadVisibleSliceX(src.width, viewRef.current.x, boundX);
+        const snap = (curlSnapshot.current ??= document.createElement('canvas'));
+        if (snap.width !== halfW) snap.width = halfW;
+        if (snap.height !== src.height) snap.height = src.height;
+        snap.getContext('2d')?.drawImage(src, sx, 0, halfW, src.height, 0, 0, halfW, src.height);
+        drawPdfCurl(curl.current, snap, visibleTurn.progress, visibleTurn.direction, visibleTurn.slant ?? 0);
+      } else {
+        drawPdfCurl(curl.current, canvas.current, visibleTurn.progress, visibleTurn.direction, visibleTurn.slant ?? 0);
+      }
     }
-  }, [visibleTurn]);
+  }, [visibleTurn, spreadFitActive]);
+
+  const frameRatio = (spreadFitActive ? pageSize.width / 2 : pageSize.width) / Math.max(1, pageSize.height);
 
   return (
-    <div ref={reader} className={fullscreen ? 'fixed inset-0 z-[80] h-dvh w-full overflow-y-auto bg-canvas text-slate-900 dark:text-slate-100' : 'space-y-4'}>
+    <div ref={reader} className={fullscreen ? 'fixed inset-0 z-[80] flex flex-col h-dvh w-full overflow-hidden bg-canvas text-slate-900 dark:text-slate-100' : 'space-y-4'}>
       <div className={fullscreen
-        ? 'sticky top-0 z-10 bg-surface border-b border-slate-200 dark:border-slate-800 p-2 sm:px-4 flex flex-wrap items-center justify-between gap-2'
+        ? 'shrink-0 z-10 bg-surface border-b border-slate-200 dark:border-slate-800 p-2 sm:px-4 flex flex-wrap items-center justify-between gap-2'
         : panel + ' flex flex-wrap items-center justify-between gap-3'}>
         <button className={button} onClick={close}><ArrowRight className="size-4 inline" /> المكتبة</button>
         <h1 className="font-bold text-base min-w-0 truncate max-w-[45vw]">{book.title}</h1>
@@ -542,8 +610,8 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
         <span>{rangeIssue}</span><button type="button" className="underline" onClick={() => retryRange.current?.()}>أعد التحميل</button>
       </div>}
       {!failure && !readyPage && <p className="text-sm text-slate-500">جارٍ تحميل الصفحة…</p>}
-      <div className={fullscreen ? 'px-2 py-2 overflow-x-clip' : 'grid grid-cols-1 xl:grid-cols-12 gap-4 items-start'}>
-        <section className={fullscreen ? '' : panel + ' xl:col-span-8 space-y-3'}>
+      <div className={fullscreen ? 'flex-1 min-h-0 flex flex-col px-1.5 py-1.5 overflow-hidden' : 'grid grid-cols-1 xl:grid-cols-12 gap-4 items-start'}>
+        <section className={fullscreen ? 'flex-1 min-h-0 flex flex-col' : panel + ' xl:col-span-8 space-y-3'}>
           {!fullscreen && <div className="flex flex-wrap items-center gap-2">
             <button className={button} disabled={!readyPage || Boolean(editId)} onClick={() => { applyView(1, 0, 0); setCropMode(!cropMode); setCrop(undefined); }}><Camera className="size-4 inline" /> اقتصاص الصفحة</button>
             <button className={button} disabled={!readyPage} onClick={() => updateBook(book.id, {
@@ -553,35 +621,65 @@ export function PdfReader({ book, localFile, close }: { book: BookItem; localFil
             {!localFile && buffered && <span className="text-xs text-slate-500 dark:text-slate-400" role="status">الكتاب جاهز للقراءة مؤقتًا أثناء فتحه</span>}
           </div>}
           {cropMode && <p className="text-xs text-slate-500">اسحب على الصفحة لتحديد الجزء المطلوب ثم احفظ القصاصة.</p>}
-          <div ref={stage} className="pdf-page-stage relative mx-auto max-w-full overflow-hidden touch-none" dir="ltr"
+          <div
+            ref={stage}
+            className={`pdf-page-stage relative mx-auto max-w-full overflow-hidden touch-none flex items-center justify-center ${fullscreen ? 'flex-1 min-h-0 w-full' : ''}`}
+            dir="ltr"
             data-turn-progress={folds.toFixed(3)}
-            style={{
-              aspectRatio: spreadFitActive ? `${pageSize.width / 2}/${pageSize.height}` : `${pageSize.width}/${pageSize.height}`,
-              width: !readyPage
-                ? 1
-                : fullscreen
-                  ? `min(100%, calc((100dvh - 7rem) * ${(spreadFitActive ? pageSize.width / 2 : pageSize.width) / pageSize.height}))`
-                  : spreadFitActive
-                    ? `min(100%, calc((100dvh - 9.5rem) * ${(pageSize.width / 2) / pageSize.height}))`
-                    : pageSize.width,
+            style={fullscreen ? undefined : {
+              width: !readyPage ? 1 : spreadFitActive ? '100%' : pageSize.width,
+              height: !readyPage ? 1 : view.scale > 1 ? 'min(calc(100dvh - 8.5rem), 760px)' : undefined,
+              aspectRatio: !readyPage || view.scale > 1 ? undefined : `${frameRatio}`,
             }}
-            onPointerDown={beginSwipe} onPointerMove={trackSwipe} onPointerUp={endSwipe} onPointerCancel={event => endSwipe(event, true)}>
-            <canvas className="absolute inset-0 size-full object-contain bg-white rounded-sm" ref={previewCanvas} aria-hidden="true" style={{ visibility: visibleTurn ? 'visible' : 'hidden' }} />
+            onPointerDown={beginSwipe}
+            onPointerMove={trackSwipe}
+            onPointerUp={endSwipe}
+            onPointerCancel={event => endSwipe(event, true)}
+          >
             <div
-              className={spreadFitActive ? 'absolute top-0 bottom-0 -left-1/2 w-[200%]' : 'absolute inset-0'}
-              style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
+              ref={pageFrame}
+              className="relative max-h-full max-w-full shrink-0"
+              style={{
+                aspectRatio: `${frameRatio}`,
+                width: !readyPage ? 1 : fullscreen
+                  ? `min(100%, calc((100dvh - 6.5rem) * ${frameRatio}))`
+                  : view.scale > 1
+                    ? `min(100%, calc((100dvh - 8.5rem) * ${frameRatio}))`
+                    : '100%',
+              }}
             >
-              <canvas className="absolute inset-0 size-full bg-white rounded-sm" ref={canvas} aria-label="صفحة PDF" style={{ visibility: visibleTurn ? 'hidden' : 'visible' }} />
-              <canvas className="absolute inset-0 size-full pointer-events-none" ref={curl} aria-hidden="true" style={{ visibility: visibleTurn ? 'visible' : 'hidden' }} />
+              <canvas
+                className="absolute inset-0 size-full object-contain bg-white rounded-sm"
+                ref={previewCanvas}
+                aria-hidden="true"
+                style={{ visibility: visibleTurn ? 'visible' : 'hidden' }}
+              />
+              <div
+                className={spreadFitActive ? 'absolute top-0 bottom-0 -left-1/2 w-[200%]' : 'absolute inset-0'}
+                style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
+              >
+                <canvas
+                  className="absolute inset-0 size-full bg-white rounded-sm"
+                  ref={canvas}
+                  aria-label="صفحة PDF"
+                  style={{ visibility: visibleTurn ? 'hidden' : 'visible' }}
+                />
+              </div>
+              <canvas
+                className="absolute inset-0 size-full pointer-events-none"
+                ref={curl}
+                aria-hidden="true"
+                style={{ visibility: visibleTurn ? 'visible' : 'hidden' }}
+              />
+              {cropMode && <div aria-label="تحديد جزء من الصفحة" className="absolute inset-0 cursor-crosshair touch-none"
+                onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); start.current = point(event); setCrop(undefined); }}
+                onPointerMove={move} onPointerUp={event => { move(event); start.current = undefined; }}
+                onPointerCancel={() => { start.current = undefined; setCrop(undefined); }}>
+                {crop && <div className="absolute border-2 border-sky-500 bg-sky-500/15 pointer-events-none" style={{
+                  left: `${crop.x * 100}%`, top: `${crop.y * 100}%`, width: `${crop.width * 100}%`, height: `${crop.height * 100}%`,
+                }} />}
+              </div>}
             </div>
-            {cropMode && <div aria-label="تحديد جزء من الصفحة" className="absolute inset-0 cursor-crosshair touch-none"
-              onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); start.current = point(event); setCrop(undefined); }}
-              onPointerMove={move} onPointerUp={event => { move(event); start.current = undefined; }}
-              onPointerCancel={() => { start.current = undefined; setCrop(undefined); }}>
-              {crop && <div className="absolute border-2 border-sky-500 bg-sky-500/15 pointer-events-none" style={{
-                left: `${crop.x * 100}%`, top: `${crop.y * 100}%`, width: `${crop.width * 100}%`, height: `${crop.height * 100}%`,
-              }} />}
-            </div>}
           </div>
           {!fullscreen && pageText && <details className="text-xs rounded-xl border border-slate-200 dark:border-slate-800 p-3">
             <summary>نص الصفحة للاقتباس</summary><p dir="auto" className="mt-2 select-text whitespace-pre-wrap" onMouseUp={() => {

@@ -3,31 +3,15 @@
 ## ملخص التسليم للنموذج التالي — 24 ديسمبر 2026
 
 - **عن المشروع:** تطبيق عربي لإدارة الحياة الشخصية، مبني بواجهة مشتركة للويب وWindows وLinux وAndroid. يشمل المهام والعادات والكتب والمعرفة والعلاقات واليوميات والماليات والتقويم والمزامنة.
-- **الطلب الحالي المعتمد من المستخدم (24 ديسمبر 2026 — إصلاح تنبيهات المهام المبكرة + رجوع وتدوير Android + قارئ PDF للصفحات المزدوجة + فتح التسجيل لأي Gmail):**
-  1. إصلاح ظهور تذكير المهمة في قائمة **التنبيهات** قبل موعده الفعلي (مثال: مهمة يوم الأحد بتذكير قبلها بيوم ظهرت فورًا يوم الخميس).
-  2. إصلاح إيماءة الرجوع (Back Gesture) في تطبيق Android بحيث ترجع للصفحة/القسم السابق أو تغلق الكتاب/النافذة بدل الخروج المباشر من التطبيق.
-  3. تحسين قارئ كتب PDF للصفحات الأفقية المزدوجة (صفحتين في صفحة واحدة) بحيث يفتح مكبّرًا بملء الشاشة تلقائيًا، ويتيح السحب يمينًا ويسارًا بين نصفي الصفحة، وعند الوصول للحافة والسحب مجددًا يقلب للصفحة التالية/السابقة.
-  4. إصلاح خروج تطبيق Android من الكتاب المفتوح عند تدوير الهاتف بالعرض (`configChanges`).
-  5. السماح لأي حساب Gmail بالتسجيل في التطبيق بدون حصره على حسابين (`ALLOWED_GOOGLE_EMAILS=*` دون أي تكلفة إضافية) ونشر الإصدار **`0.11.1`** (`versionCode 31`) على جميع المنصات.
-- **الخطة المعتمدة (الإصدار `0.11.1` / Android `versionCode 31`):**
-  1. إضافة `buildDueNotifications` في `src/vault/summaries.ts` واستخدامها في `src/store/LifeOSContext.tsx` لعرض التنبيهات المستحقة فعليًا فقط (`at <= now` خلال آخر 48 ساعة) دون عرض التذكيرات المستقبلية قبل موعدها، مع تحديث دوري كل 30 ثانية واختبارات وحدة.
-  2. إضافة سجل تنقل داخلي و`window.hzHandleBack()` في `LifeOSContext.tsx` / `Shell.tsx` / `PdfReader.tsx` وربطه بـ `OnBackInvokedCallback` و`onBackPressed` في `MainActivity.java`، وإضافة `android:configChanges` لـ `MainActivity` في `AndroidManifest.xml` لمنع إعادة تحميل WebView عند تدوير الشاشة.
-  3. إنشاء `src/apps/pdfSpread.ts` وتطوير `src/apps/PdfReader.tsx` للتكبير التلقائي للصفحات المزدوجة (2-up landscape)، والبدء من نصف الصفحة المناسب للقراءة العربية، والسحب الأفقي السلس مع تقليب الصفحة تلقائيًا عند السحب بعد الحافة.
-  4. تحديث `ALLOWED_GOOGLE_EMAILS=*` على Cloud Run، وتشغيل جميع الاختبارات، ثم بناء ونشر `v0.11.1` على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي.
+- **الطلب الحالي المعتمد من المستخدم (24 ديسمبر 2026 — تحسين قارئ PDF: استغلال المساحة السفلية عند التكبير + أنيميشن تقليب الصفحات في وضع الصفحتين):**
+  1. استغلال كامل المساحة الرأسية (بما فيها المساحة السفلية) عند التكبير في قارئ PDF بدل قص الصفحة داخل إطار ثابت قصير.
+  2. تشغيل أنيميشن تقليب الورقة (`drawPdfCurl`) في وضع الصفحتين (`2-up spread`) مثل الصفحة الواحدة سواء عند السحب بعد الحافة أو عند الضغط على أزرار التالي/السابق.
+  3. اختبار الكل ونشر الإصدار **`0.11.2`** (`versionCode 32`) على جميع المنصات.
 - **الحالة الجارية:**
-  - **آخر خطوة مكتملة (الإصدار `0.11.1` / Android `versionCode 31` — 24 ديسمبر 2026):**
-    1. إضافة `buildDueNotifications` في `src/vault/summaries.ts` واستخدامها مع تحديث دوري في `src/store/LifeOSContext.tsx` لعرض التنبيهات المستحقة فعليًا فقط (`at <= now` خلال آخر 48 ساعة) دون إظهار تذكيرات المهام المستقبلية قبل موعدها، مع إضافة اختبارات `src/vault/summaries.test.ts`.
-    2. إضافة سجل التنقل الداخلي و`window.hzHandleBack()` و`registerBackHandler` في `src/vault/platform.ts` و`src/store/LifeOSContext.tsx` و`src/apps/PdfReader.tsx`، وربطها بـ `OnBackInvokedCallback` و`onBackPressed` في `MainActivity.java`، وإضافة `android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"` في `AndroidManifest.xml` لمنع إعادة تحميل WebView أو الخروج من الكتاب عند تدوير الهاتف.
-    3. إنشاء `src/apps/pdfSpread.ts` (+ اختبارات `src/apps/pdfSpread.test.ts`) وتحديث `src/apps/PdfReader.tsx` للتكبير التلقائي للصفحات المزدوجة (2-up landscape) بحيث تملأ الشاشة ارتفاعيًا وتبدأ من النصف الأيمن للقراءة العربية، مع سحب سلس بين نصفي الصفحة وتقليب تلقائي للصفحة التالية/السابقة عند السحب بعد الحافة.
-    4. فتح `ALLOWED_GOOGLE_EMAILS=*` على Google Cloud Run للسماح لأي حساب Gmail بالتسجيل دون تكلفة إضافية.
-    5. **التحقق المنفذ فعليًا:** اجتياز `tsc --noEmit` و`73/73` في `src/` و`20/20` في `platforms/`، بناء وتوقيع APK/AAB (`apksigner verify` ناجح)، نشر Apps Script (`@29`)، ونشر Cloud Run (`hz-life-os-fixes-0111` بـ 100% من المرور و`GET /` و`GET /assets/index-BiEpPrg8.js` = `200`).
-  - **ما يجري الآن (`0.11.1` / Android `versionCode 31` — مكتمل ومنشور بالكامل):** لا يوجد عمل مفتوح حاليًا؛ اكتمل النشر والتحقق عبر **جميع النسخ**:
-    - **Google Cloud Run الحي:** المراجعة **`hz-life-os-fixes-0111`** بـ 100% من المرور (`GET /` و`GET /assets/index-BiEpPrg8.js` = `200`) مع `ALLOWED_GOOGLE_EMAILS=*` (مفتوح لأي حساب Gmail دون تكلفة).
-    - **Google Apps Script الحي:** النشر `@29` على الرابط المعتاد.
-    - **GitHub Releases (`latest`):** إصدار **`v0.11.1`** (`daddae9`) بجميع الحزم الـ 9 (`uploaded`) ونجاح `distribution.yml` (`51596811419`) و`native-updates.yml` (`51597342387`).
-    - **Linux Flatpak المحلي:** محدّث إلى `0.11.1`.
-  - **ما بقي:** لا شيء؛ تم أيضًا تحويل **Google Auth Platform → Audience** من `Testing` إلى **`In production`** (بدون تقديمه لمراجعة Google، مجانًا بـ \$0 حتى 100 مستخدم)، وبذلك أصبح أي حساب Gmail قادرًا على تسجيل الدخول مباشرة دون خطأ `403 access_denied` ودون انتهاء الجلسة كل 7 أيام.
-  - **الخطوة التالية الدقيقة:** انتظار طلب التطوير التالي من المستخدم.
+  - **آخر خطوة مكتملة (`0.11.1` / Android `versionCode 31`):** إصلاح التنبيهات المبكرة + إيماءة الرجوع وتدوير Android + وضع الصفحتين في PDF + فتح `ALLOWED_GOOGLE_EMAILS=*` وتحويل Google OAuth إلى `In production`.
+  - **ما يجري الآن:** تنفيذ تحسينات قارئ PDF (`src/apps/pdfSpread.ts`, `src/apps/PdfReader.tsx`) لإصدار **`0.11.2`**.
+  - **ما بقي:** تشغيل الاختبارات ثم بناء ونشر `v0.11.2` على Cloud Run وApps Script وGitHub Releases وLinux Flatpak المحلي.
+  - **الخطوة التالية الدقيقة:** تحديث `src/apps/pdfSpread.ts` و`src/apps/PdfReader.tsx`.
 - **آخر ما أُنجز سابقًا (`0.11.0` / Android `versionCode 30` — 16 ديسمبر 2026):**
   - إضافة كتالوج أشكال الكروت المصرية للبنوك وشركات التمويل والدفع والترقية التلقائية للمحافظ الحالية، ونشر **`v0.11.0`** (`e3b02b3` / `fa86d97`) على Cloud Run (`hz-life-os-cards-0110b`) وApps Script (`@28`) وGitHub Releases (`v0.11.0` بجميع الحزم الـ 9) وLinux Flatpak المحلي.
 - **آخر ما أُنجز سابقًا (`0.10.6` / Android `versionCode 29` — 12 ديسمبر 2026):**

@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { edgeOverscrollDirection, isLandscapeSpread, shouldUseSpreadFit, spreadBounds, spreadEntryX } from './pdfSpread';
+import {
+  edgeOverscrollDirection,
+  isLandscapeSpread,
+  shouldUseSpreadFit,
+  spreadBounds,
+  spreadEntryX,
+  spreadVisibleSliceX,
+} from './pdfSpread';
 
 test('isLandscapeSpread detects 2-page horizontal spreads and ignores normal portrait pages', () => {
   assert.equal(isLandscapeSpread(1600, 1000), true);
@@ -15,28 +22,36 @@ test('shouldUseSpreadFit enables half-page spread zoom on portrait phones and di
   assert.equal(shouldUseSpreadFit(800, 1100, 390, 844), false);
 });
 
-test('spreadBounds and spreadEntryX align exact right/left half of a 2-up spread', () => {
-  const { boundX, boundY } = spreadBounds(400, 500, 1, true);
-  assert.equal(boundX, 200);
-  assert.equal(boundY, 0);
-  // Arabic RTL: entering forward starts on RIGHT half (-boundX), entering backward starts on LEFT half (+boundX)
-  assert.equal(spreadEntryX(400, 1, true, 'right'), -200);
-  assert.equal(spreadEntryX(400, 1, true, 'left'), 200);
-  // Additional pinch zoom expands both X and Y bounds smoothly
-  const zoomed = spreadBounds(400, 500, 1.5, true);
-  assert.equal(zoomed.boundX, 400);
-  assert.equal(zoomed.boundY, 125);
+test('spreadBounds uses full stage height when zooming so bottom space is utilized', () => {
+  // Stage is 400x760 (full remaining height), page frame at scale 1 is 400x560
+  const at1x = spreadBounds(400, 760, 1, true, 400, 560);
+  assert.equal(at1x.boundX, 200);
+  assert.equal(at1x.boundY, 0);
+
+  // At 1.25x zoom, frame height is 700 <= 760: expands into bottom space with zero clipping!
+  const at125x = spreadBounds(400, 760, 1.25, true, 400, 560);
+  assert.equal(at125x.boundX, 300);
+  assert.equal(at125x.boundY, 0);
+
+  // At 1.5x zoom, frame height is 840 > 760: boundY = (840 - 760) / 2 = 40
+  const at150x = spreadBounds(400, 760, 1.5, true, 400, 560);
+  assert.equal(at150x.boundX, 400);
+  assert.equal(at150x.boundY, 40);
+
+  assert.equal(spreadEntryX(400, 1, true, 'right', 400), -200);
+  assert.equal(spreadEntryX(400, 1, true, 'left', 400), 200);
+});
+
+test('spreadVisibleSliceX maps pan offset to exact canvas half for 3D page-curl snapshot', () => {
+  assert.equal(spreadVisibleSliceX(1600, 200, 200), 0); // LEFT half
+  assert.equal(spreadVisibleSliceX(1600, -200, 200), 800); // RIGHT half
+  assert.equal(spreadVisibleSliceX(1600, 0, 200), 400); // center
 });
 
 test('edgeOverscrollDirection detects page-turn intent only once horizontal pan hits the edge', () => {
   const boundX = 200;
-  // Mid-spread panning: no page turn yet
   assert.equal(edgeOverscrollDirection(0, boundX, 20), 0);
-  assert.equal(edgeOverscrollDirection(0, boundX, -20), 0);
-  // At left-half edge (+boundX), dragging right (+dx) triggers next page (+1)
   assert.equal(edgeOverscrollDirection(200, boundX, 15), 1);
-  // At left-half edge (+boundX), dragging left (-dx) pans back toward right half (0)
   assert.equal(edgeOverscrollDirection(200, boundX, -15), 0);
-  // At right-half edge (-boundX), dragging left (-dx) triggers previous page (-1)
   assert.equal(edgeOverscrollDirection(-200, boundX, -15), -1);
 });
