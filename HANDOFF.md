@@ -12,6 +12,27 @@
   5. إزالة نسخة Flatpak المحلية من جهاز CachyOS وتثبيت حزمة **AUR (`hz-life-os-bin`)** محليًا.
   6. **التوقف قبل جعل المستودع عامًا (Public) وقبل تقديم Google Verification** حتى يراجع المستخدم صفحة GitHub الجديدة أولًا!
 
+- **ما تم تنفيذه والتحقق منه فعليًا (`v0.13.0` / `versionCode 34`):**
+  - **الكود والاختبارات:**
+    - `tsc --noEmit`: 0 أخطاء؛ اختبارات `src/`: **74/74 ناجحة**؛ اختبارات `platforms/`: **21/21 ناجحة**.
+    - التشغيل التلقائي (`system.autostart`) والبدء في الخلفية (`--hidden`) في [main.cjs](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/platforms/linux/main.cjs) و[SyncSettingsApp.tsx](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/src/apps/SyncSettingsApp.tsx).
+    - المسار الظاهر لملفات Markdown (`~/Documents/HZ Life OS/<scope>`) مع الترحيل التلقائي الآمن واختيار/فتح/إعادة ضبط المسار من **تخصيص التطبيق**.
+    - إضافة المتصفح Manifest V3 في [platforms/browser-extension/](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/platforms/browser-extension/manifest.json).
+    - ملفات AUR ([PKGBUILD](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/platforms/aur/PKGBUILD)، [.SRCINFO](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/platforms/aur/.SRCINFO)، [aur-publish.workflow.yml](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/platforms/aur/aur-publish.workflow.yml)) وملفات Flathub ([io.github.hassanhozayen38_stack.HZLifeOS.yml](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/platforms/flathub/io.github.hassanhozayen38_stack.HZLifeOS.yml)، [metainfo.xml](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/platforms/flathub/io.github.hassanhozayen38_stack.HZLifeOS.metainfo.xml)) وسكربت حزم Linux ([package-linux-formats.sh](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/scripts/package-linux-formats.sh)).
+    - تحديث [README.md](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/README.md) بتصميم حديث للجمهور وبأيقونات التحميل في الأعلى وبدون أي روابط أو حزم لنسخ الويب.
+  - **النشر الحي (داخليًا للويب + GitHub Release `v0.13.0` للبورتات فقط):**
+    - Apps Script: منشور حيًا `@32`.
+    - Cloud Run: منشور حيًا `hz-life-os-ports-0130` (100% traffic، HTTP 200).
+    - GitHub Release `v0.13.0` (الأحدث `--latest`، وتم حذف حزمتي `cloud-run` و`apps-script` منه): يضم `Android APK/AAB`، `Windows x64/ARM64`، `macOS Apple Silicon/Intel`، `Linux Flatpak / AppImage / .deb / Arch .pkg.tar.zst / x86_64 & arm64 tar.gz`، وإضافة المتصفح `browser-extension.zip`، و`SHA256SUMS-native-0.13.0.txt`.
+    - تم تشغيل `native-updates.yml` بنجاح لتحديث قناة التحديث التلقائي.
+  - **النظام المحلي (CachyOS):**
+    - تم حذف نسخة Flatpak المحلية (`io.github.hassanhozayen38_stack.HZLifeOS`) مع إبقاء بيانات المستخدم آمنة.
+    - حزمة Arch/AUR مبنية محليًا وجاهزة للتثبيت الفوري عبر `sudo pacman -U` في `artifacts/hz-life-os-bin-0.13.0-1-x86_64.pkg.tar.zst`.
+
+- **الخطوة التالية الدقيقة (بانتظار مراجعة وموافقة المستخدم):**
+  1. يراجع المستخدم صفحة GitHub الجديدة (`README.md`) أولًا.
+  2. بعد الموافقة: جعل المستودع عامًا (`Public`)، ربط نشر AUR التلقائي (`AUR_SSH_PRIVATE_KEY`) وتقديم طلب Flathub PR، وبدء **Google OAuth App Verification** (مجاني \$0 لأن كل الصلاحيات Sensitive فقط).
+
 - **القواعد الدائمة المعتمدة (`AGENTS.md`):**
   - كل تعديل يُطبّق على جميع المنصات، يُختبر بالكامل، يُنشر على Cloud Run وApps Script (داخليًا) وGitHub Releases (البورتات فقط)، مع إرفاق رابط تحميل APK المباشر تلقائيًا في الرد النهائي.
   - لا يتم تعديل ملفات Markdown الخاصة بالمستخدم يدويًا من خارج التطبيق.
