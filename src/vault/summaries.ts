@@ -32,9 +32,11 @@ export function buildReminders(input: {
 
   for (const task of input.tasks) {
     if (task.deletedAt || task.status === 'done') continue;
+    const taskTitle = task.title?.trim();
+    const label = taskTitle ? `تذكير بمهمة: ${taskTitle}` : 'تذكير بمهمة';
     for (const at of reminderDateTimes(task)) {
       if (at > now - 15 * 60_000) reminders.push({
-        id: `task:${task.id}:${at}`, title: 'تذكير بمهمة', app: 'tasks', item: task.id, at,
+        id: `task:${task.id}:${at}`, title: label, app: 'tasks', item: task.id, at,
       });
     }
   }
@@ -101,10 +103,12 @@ export function buildDueNotifications(input: {
 
   for (const task of input.tasks) {
     if (task.deletedAt || task.status === 'done') continue;
+    const taskTitle = task.title?.trim();
+    const label = taskTitle ? `تذكير بمهمة: ${taskTitle}` : 'تذكير بمهمة';
     for (const at of reminderDateTimes(task)) {
       if (at <= now && at >= minAt) {
         due.push({
-          id: `task:${task.id}:${at}`, title: 'تذكير بمهمة', app: 'tasks', item: task.id, at, detail: task.title,
+          id: `task:${task.id}:${at}`, title: label, app: 'tasks', item: task.id, at, detail: taskTitle,
         });
       }
     }

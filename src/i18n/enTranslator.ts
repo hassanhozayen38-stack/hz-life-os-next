@@ -721,6 +721,7 @@ const PHRASES: [string, string][] = [
   ['دقيقة', 'min'],
   ['ج.م', 'EGP'],
   ['العناية الشخصية', 'Personal Care'],
+  ['تذكير بمهمة:', 'Task Reminder:'],
   ['مركز التنبيهات', 'Notification Center'],
   ['تفاصيل المصاريف', 'Expense Details'],
   ['الأولوية الافتراضية لقسم', 'Default priority for category'],

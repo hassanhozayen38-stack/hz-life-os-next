@@ -2,6 +2,12 @@
 
 > ملاحظة: نُقل سجل التسليم الداخلي من `README.md` إلى هذا الملف حتى تبقى صفحة GitHub الرئيسية (`README.md`) نظيفة وجاهزة للجمهور دون روابط نسخ الويب.
 
+## ملخص التسليم — 26 ديسمبر 2026 (`v0.13.5` / Android `versionCode 39`)
+
+- **ما تم تنفيذه والتحقق منه في `v0.13.5`:**
+  1. **عرض عنوان المهمة داخل إشعارات المهام على جميع المنصات**: تحديث `buildReminders` و`buildDueNotifications` في [summaries.ts](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/src/vault/summaries.ts) ليظهر عنوان المهمة مباشرة (`تذكير بمهمة: <عنوان المهمة>` / `Task Reminder: <title>`) في إشعارات Android وسطح المكتب والويب ومركز التنبيهات، مع إضافة اختبار وحدة في [summaries.test.ts](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/src/vault/summaries.test.ts).
+  2. **نافذة تحديث في منتصف الشاشة مع شريط تحميل حي**: تطوير [NativeUpdateControl.tsx](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/src/components/NativeUpdateControl.tsx) لعرض نافذة واضحة في منتصف الشاشة عند توفر إصدار جديد للتطبيق، وعند الضغط على «تحديث التطبيق الآن» يظهر شريط تحميل حي بالنسبة المئوية والميجابايت ومراحل التنزيل والتحقق والتثبيت، مع دعم تتبع التقدم الحقيقي في [NativeUpdate.java](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/platforms/android/app/src/main/java/io/github/hassanhozayen38_stack/hzlifeos/NativeUpdate.java) و[native-update.cjs](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/platforms/linux/native-update.cjs) و[main.cjs](file:///home/hassanhozayen/Projects/Personal%20Life%20OS/hz-life-os-next/platforms/linux/main.cjs).
+
 ## ملخص التسليم — 24 ديسمبر 2026 (`v0.13.4` / Android `versionCode 38`)
 
 - **إصلاح عاجل للمزامنة في جميع المنصات (`v0.13.4`):**

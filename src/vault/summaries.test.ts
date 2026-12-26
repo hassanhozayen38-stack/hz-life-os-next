@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDueNotifications } from './summaries';
+import { buildDueNotifications, buildReminders } from './summaries';
 import type { TaskItem } from '../types/lifeos';
 import type { FocusTimerState } from '../store/LifeOSContext';
 
@@ -58,7 +58,20 @@ test('buildDueNotifications does NOT emit future task reminders before their sch
   const due = buildDueNotifications(baseInput, afterReminder);
   assert.equal(due.length, 1);
   assert.equal(due[0].item, 'task-sunday');
+  assert.equal(due[0].title, 'تذكير بمهمة: مهمة يوم الأحد');
   assert.equal(due[0].detail, 'مهمة يوم الأحد');
+
+  // Scheduled reminders (Android / Desktop / Web) also carry the task title
+  const futureTask: TaskItem = {
+    ...sundayTask,
+    id: 'task-future-title',
+    title: 'مراجعة الفواتير الشهرية',
+    dueDate: '2099-12-27',
+    reminders: [{ kind: 'days-before', days: 1, time: '09:00' }],
+  };
+  const scheduled = buildReminders({ ...baseInput, tasks: [futureTask] });
+  assert.equal(scheduled.length, 1);
+  assert.equal(scheduled[0].title, 'تذكير بمهمة: مراجعة الفواتير الشهرية');
 
   // Tuesday 10:00 (> 48h after reminder): expired cleanly
   const expired = new Date('2026-12-29T10:00:00').getTime();

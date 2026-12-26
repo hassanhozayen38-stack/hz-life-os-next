@@ -25,6 +25,9 @@ public final class NativeUpdate extends BroadcastReceiver {
     private static final String ACTION = RELEASE_PACKAGE + ".NATIVE_UPDATE";
     private static final ExecutorService worker = Executors.newSingleThreadExecutor();
     private static String state = "idle";
+    private static volatile String phase = "idle";
+    private static volatile long downloadedBytes = 0L;
+    private static volatile long totalBytes = 0L;
     private static Intent confirmation;
     private static int sessionId = -1;
 
@@ -46,8 +49,20 @@ public final class NativeUpdate extends BroadcastReceiver {
             });
         }
         String result = state;
-        if (state.equals("failed")) state = "idle";
-        return new JSONObject().put("state", result);
+        String currentPhase = phase;
+        long dl = downloadedBytes;
+        long tot = totalBytes;
+        int pct = tot > 0 ? (int) Math.min(100L, Math.round((dl * 100.0) / tot)) : 0;
+        if (state.equals("failed")) {
+            state = "idle";
+            phase = "idle";
+        }
+        return new JSONObject()
+            .put("state", result)
+            .put("phase", currentPhase)
+            .put("downloaded", dl)
+            .put("total", tot)
+            .put("percent", pct);
     }
 
     static synchronized void install(MainActivity activity, JSONObject grant) throws Exception {
@@ -84,6 +99,9 @@ public final class NativeUpdate extends BroadcastReceiver {
             throw new IllegalArgumentException("حزمة التحديث غير صالحة.");
         }
         state = "installing";
+        phase = "downloading";
+        downloadedBytes = 0L;
+        totalBytes = size;
         Context context = activity.getApplicationContext();
         worker.execute(() -> stage(context, url, size, sha));
     }
@@ -126,12 +144,15 @@ public final class NativeUpdate extends BroadcastReceiver {
                         if ((read += count) > size || SystemClock.elapsedRealtime() > deadline) throw new IllegalStateException("حجم الحزمة غير صالح.");
                         digest.update(buffer, 0, count);
                         output.write(buffer, 0, count);
+                        downloadedBytes = read;
                     }
+                    phase = "verifying";
                     StringBuilder actual = new StringBuilder(64);
                     for (byte value : digest.digest()) actual.append(String.format(Locale.ROOT, "%02x", value & 0xff));
                     if (read != size || !sha.contentEquals(actual)) throw new IllegalStateException("فشل التحقق من الحزمة.");
                     session.fsync(output);
                 }
+                phase = "installing";
                 Intent result = new Intent(context, NativeUpdate.class).setAction(ACTION).putExtra("hzSession", sessionId);
                 int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
                 session.commit(PendingIntent.getBroadcast(context, sessionId, result, flags).getIntentSender());
@@ -150,6 +171,7 @@ public final class NativeUpdate extends BroadcastReceiver {
         sessionId = -1;
         confirmation = null;
         state = "failed";
+        phase = "failed";
     }
 
     @Override public void onReceive(Context context, Intent result) {
@@ -162,10 +184,14 @@ public final class NativeUpdate extends BroadcastReceiver {
                 confirmation = Build.VERSION.SDK_INT >= 33 ? result.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class)
                     : result.getParcelableExtra(Intent.EXTRA_INTENT);
                 if (confirmation == null) abandon(context);
-                else state = "confirmation";
+                else {
+                    state = "confirmation";
+                    phase = "confirmation";
+                }
                 return;
             }
             state = outcome == PackageInstaller.STATUS_SUCCESS ? "idle" : "failed";
+            phase = state;
             confirmation = null;
             sessionId = -1;
         }

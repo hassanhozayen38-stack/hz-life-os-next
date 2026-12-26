@@ -1,6 +1,6 @@
 pkgbase = hz-life-os-bin
 	pkgdesc = HZ Life OS — Personal Life Management & Markdown Workspace (Tasks, Finances, Library, Habits, Calendar)
-	pkgver = 0.13.4
+	pkgver = 0.13.5
 	pkgrel = 1
 	url = https://github.com/hassanhozayen38-stack/hz-life-os-next
 	arch = x86_64
@@ -15,7 +15,7 @@ pkgbase = hz-life-os-bin
 	conflicts = hz-life-os
 	options = !strip
 	options = !debug
-	source = HZ-Life-OS-linux-x86_64-0.13.4.tar.gz::https://github.com/hassanhozayen38-stack/hz-life-os-next/releases/download/v0.13.4/HZ-Life-OS-linux-x86_64-0.13.4.tar.gz
+	source = HZ-Life-OS-linux-x86_64-0.13.5.tar.gz::https://github.com/hassanhozayen38-stack/hz-life-os-next/releases/download/v0.13.5/HZ-Life-OS-linux-x86_64-0.13.5.tar.gz
 	sha256sums = b95cd6be3ab066cc7763abdb53cf1c893c41c4452eae10b283b9dba1cbd6f946
 
 pkgname = hz-life-os-bin

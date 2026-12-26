@@ -354,6 +354,7 @@ async function handle(operation, payload) {
       return shell.openExternal(url.href);
     }
     case 'updates.info': return { version: app.getVersion() };
+    case 'updates.status': return nativeUpdate.getStatus();
     case 'updates.install': {
       const result = await nativeUpdate.install(payload, app.getVersion());
       setTimeout(() => app.quit(), 650);

@@ -15,6 +15,15 @@ const marker = 'resources/app/distribution-files.json';
 const stagePattern = /^\.hz-life-os-update-[A-Za-z0-9]{6}$/;
 const versionPattern = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
 let busy = false;
+let progress = { state: 'idle', phase: 'idle', downloaded: 0, total: 0, percent: 0 };
+
+function setProgress(patch) {
+  progress = { ...progress, ...patch };
+}
+
+function getStatus() {
+  return { ...progress };
+}
 
 function compare(left, right) {
   if (!versionPattern.test(left) || !versionPattern.test(right)) throw new Error('رقم الإصدار غير صالح.');
@@ -73,16 +82,25 @@ async function download(grant, destination) {
     throw new Error('تعذّر تنزيل حزمة ويندوز.');
   }
   let length = 0;
+  setProgress({ state: 'installing', phase: 'downloading', downloaded: 0, total: grant.size, percent: 0 });
   const hash = createHash('sha256');
   const verify = new Transform({
     transform(chunk, _encoding, callback) {
       length += chunk.length;
       if (length > grant.size) return callback(new Error('حجم التحديث غير صالح.'));
       hash.update(chunk);
+      setProgress({
+        state: 'installing',
+        phase: 'downloading',
+        downloaded: length,
+        total: grant.size,
+        percent: Math.min(100, Math.round((length * 100) / grant.size)),
+      });
       callback(null, chunk);
     },
   });
   await pipeline(Readable.fromWeb(response.body), verify, createWriteStream(destination, { flags: 'wx' }));
+  setProgress({ state: 'installing', phase: 'verifying', downloaded: length, total: grant.size, percent: 100 });
   if (length !== grant.size || hash.digest('hex') !== grant.sha256) throw new Error('فشل التحقق من حزمة ويندوز.');
 }
 
@@ -189,11 +207,17 @@ async function install(grant, version) {
   }
   const verified = validate(grant, version, target);
   busy = true;
+  setProgress({ state: 'installing', phase: 'downloading', downloaded: 0, total: verified.size, percent: 0 });
   try {
-    return await (target === 'linux' ? updateLinux(verified) : updateWindows(verified, version));
+    const res = await (target === 'linux' ? updateLinux(verified) : updateWindows(verified, version));
+    setProgress({ state: res.state || 'restarting', phase: 'restarting', downloaded: verified.size, total: verified.size, percent: 100 });
+    return res;
+  } catch (error) {
+    setProgress({ state: 'failed', phase: 'failed' });
+    throw error;
   } finally {
     busy = false;
   }
 }
 
-module.exports = { install, acknowledgeWindowsUpdate, validate, safeArchiveName };
+module.exports = { install, getStatus, acknowledgeWindowsUpdate, validate, safeArchiveName };
